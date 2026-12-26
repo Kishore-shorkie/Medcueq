@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #f5f8f6;
+  --bg-surface: #ffffff;
+  --bg-muted: #eef4f6;
+  --bg-selected-card: #eaf4f8;
+  --bg-primary: #3478c8;
+  --bg-primary-hover: #2a66ae;
+  --bg-highlight: #96d7c6;
+
+  --text-primary: #17365d;
+  --text-secondary: #47627e;
+  --text-muted: #6b8299;
+  --text-brand: #3478c8;
+  --text-on-primary: #ffffff;
+
+  --border-subtle: #d8e5eb;
+  --border-alpha: rgba(23, 54, 93, 0.09);
+
+  /* Semantic status & overlay tokens */
+  --status-success: #2a9d8f;
+  --status-error: #be123c;
+  --status-error-bg: #fff1f2;
+  --status-error-border: #fecdd3;
+  --overlay-scrim: rgba(23, 54, 93, 0.35);
+
+  /* Stacked faint shadows matching the Figma clinical surface depth */
+  --shadow-card:
+    0px 1px 2px rgba(23, 54, 93, 0.04),
+    0px 4px 14px rgba(23, 54, 93, 0.06);
+  --shadow-primary-btn:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 2px 6px rgba(52, 120, 200, 0.22),
+    0 8px 18px rgba(52, 120, 200, 0.14);
+
+  --radius-card: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+
+  /* Compatibility aliases for parked admin/console/display views */
+  --ink-primary: #17365d;
+  --ink-muted: #47627e;
+  --accent-primary: #3478c8;
+  --accent-primary-hover: #2a66ae;
+  --accent-urgent: #c2410c;
+  --accent-waiting: #d97706;
+  --display-bg: #0f2540;
+  --display-surface: #17365d;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+.medicueq-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-alpha);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.medicueq-cta-primary {
+  background-color: var(--bg-primary);
+  color: var(--text-on-primary);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-primary-btn);
+  transition: background-color 160ms ease-out;
+}
+
+.medicueq-cta-primary:hover {
+  background-color: var(--bg-primary-hover);
+}
+
+.medicueq-shell {
+  width: 100%;
+  max-width: 430px;
+  min-height: 100dvh;
+  margin-inline: auto;
+  background-color: var(--bg-canvas);
+}
+
+@media (min-width: 640px) {
+  .medicueq-backdrop {
+    /* Smooth multi-stop eased gradient matching the clinical canvas undertone */
+    background: linear-gradient(
+      180deg,
+      #e6eef3 0%,
+      #eaf1f5 18%,
+      #eef4f6 42%,
+      #f2f6f6 70%,
+      #f5f8f6 100%
+    );
+    padding: 24px 16px;
+  }
+  .medicueq-shell {
+    min-height: calc(100dvh - 48px);
+    max-width: 390px;
+    border-radius: 28px;
+    border: 1px solid var(--border-alpha);
+    box-shadow:
+      0 2px 6px rgba(23, 54, 93, 0.04),
+      0 18px 50px rgba(23, 54, 93, 0.08);
+    overflow: hidden;
+  }
+}
+
+/* Eased multi-stop edge fade for horizontal filter chip scrollers */
+.scroller-fade-x {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 1) 84%,
+    rgba(0, 0, 0, 0.72) 91%,
+    rgba(0, 0, 0, 0.28) 96%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 1) 84%,
+    rgba(0, 0, 0, 0.72) 91%,
+    rgba(0, 0, 0, 0.28) 96%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+@keyframes pulseSoft {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.animate-live-dot {
+  animation: pulseSoft 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-live-dot {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .medicueq-backdrop {
+    background: #fff !important;
+    padding: 0 !important;
+  }
+  .medicueq-shell {
+    border: none !important;
+    box-shadow: none !important;
+    min-height: auto !important;
+  }
+}
