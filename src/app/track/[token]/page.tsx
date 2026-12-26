@@ -23,6 +23,8 @@ export default function TrackTokenPage() {
   const isLive = Boolean(token);
   const derivedStage: LiveQueueStage = !isLive
     ? previewStage
+    : token?.status === "completed"
+    ? "completed"
     : token?.status === "calling" || token?.status === "serving"
     ? "turn"
     : (waitingMatch?.patientsAhead ?? 6) <= 1
@@ -59,7 +61,17 @@ export default function TrackTokenPage() {
               : 23
           }
           stage={derivedStage}
+          completedAtLabel={
+            token?.completedAt
+              ? new Date(token.completedAt).toLocaleTimeString([], {
+                  hour: "numeric",
+                  minute: "2-digit",
+                })
+              : undefined
+          }
           onBack={() => router.push("/track")}
+          onDone={() => router.push("/")}
+          onBookAnother={() => router.push("/")}
           onStagePreview={setPreviewStage}
           showPreviewSwitcher={!isLive}
         />

@@ -334,6 +334,7 @@ export function PatientStepFlow() {
 
   const derivedLiveStage: LiveQueueStage = useMemo(() => {
     if (!isLiveBackend || !liveTokenMatch) return previewStage;
+    if (liveTokenMatch.status === "completed") return "completed";
     if (
       liveTokenMatch.status === "calling" ||
       liveTokenMatch.status === "serving"
@@ -1266,7 +1267,36 @@ export function PatientStepFlow() {
                     : 23
                 }
                 stage={derivedLiveStage}
+                completedAtLabel={
+                  liveTokenMatch?.completedAt
+                    ? new Date(liveTokenMatch.completedAt).toLocaleTimeString([], {
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })
+                    : undefined
+                }
                 onBack={() => goToStep("confirmed")}
+                onDone={() => {
+                  try {
+                    window.localStorage.removeItem(ACTIVE_TOKEN_KEY);
+                  } catch {
+                    // Ignore storage error
+                  }
+                  setSavedToken(null);
+                  setPreviewStage("waiting");
+                  goToStep("landing");
+                }}
+                onBookAnother={() => {
+                  try {
+                    window.localStorage.removeItem(ACTIVE_TOKEN_KEY);
+                  } catch {
+                    // Ignore storage error
+                  }
+                  setSavedToken(null);
+                  setPreviewStage("waiting");
+                  setReason("");
+                  goToStep("doctor");
+                }}
                 onShare={handleShareToken}
                 onStagePreview={(nextStage) => setPreviewStage(nextStage)}
                 showPreviewSwitcher={!isLiveBackend}

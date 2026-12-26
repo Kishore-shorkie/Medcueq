@@ -15,8 +15,11 @@ export interface LiveQueueViewProps {
   nowServing: string;
   etaMinutes: number;
   stage: LiveQueueStage;
+  completedAtLabel?: string;
   onBack?: () => void;
   onShare?: () => void;
+  onDone?: () => void;
+  onBookAnother?: () => void;
   onStagePreview?: (stage: LiveQueueStage) => void;
   showPreviewSwitcher?: boolean;
 }
@@ -41,8 +44,11 @@ export function LiveQueueView({
   nowServing,
   etaMinutes,
   stage,
+  completedAtLabel,
   onBack,
   onShare,
+  onDone,
+  onBookAnother,
   onStagePreview,
   showPreviewSwitcher = false,
 }: LiveQueueViewProps) {
@@ -131,6 +137,98 @@ export function LiveQueueView({
       )}
     </AnimatePresence>
   );
+
+  // 05D · Visit Completed
+  if (stage === "completed") {
+    const timeLabel =
+      completedAtLabel ||
+      new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+    return (
+      <div className="flex min-h-full flex-1 flex-col justify-between bg-[var(--bg-canvas)] px-[24px] pb-[24px] pt-[22px]">
+        <div className="flex flex-col items-center gap-[16px]">
+          <StepProgressHeader
+            step={5}
+            total={5}
+            stepLabel="VISIT COMPLETED"
+            onBack={onBack}
+          />
+
+          <motion.div
+            initial={prefersReduced ? false : { scale: 0.85, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: "spring", bounce: 0, duration: 0.34 }}
+            className="mt-1 flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[var(--bg-selected-card)] text-[var(--status-success)]"
+          >
+            <Check aria-hidden="true" className="h-[28px] w-[28px]" strokeWidth={2.8} />
+          </motion.div>
+
+          <div role="status" aria-live="polite" className="text-center">
+            <h1 className="text-balance text-[22px] font-bold text-[var(--text-primary)]">
+              Thank You for Visiting
+            </h1>
+            <p className="mt-1 text-[13px] font-medium text-[var(--text-secondary)]">
+              Your consultation with {doctorName} is complete.
+            </p>
+          </div>
+
+          <div className="medicueq-card flex w-full flex-col items-center gap-[12px] p-[20px] text-center">
+            <span className="text-[12px] font-semibold text-[var(--text-muted)]">
+              Token Completed
+            </span>
+            <p className="text-[40px] font-bold leading-none text-[var(--text-brand)] tabular-nums">
+              {tokenNumber}
+            </p>
+            <p className="text-[13px] font-semibold text-[var(--text-secondary)]">
+              {doctorName} · {cabin} · {departmentName}
+            </p>
+
+            <div className="mt-1 flex w-full items-center justify-between rounded-[12px] bg-[var(--bg-muted)]/60 px-3.5 py-2.5 text-start text-[12px]">
+              <div>
+                <p className="font-medium text-[var(--text-muted)]">Finished at</p>
+                <p className="font-bold text-[var(--text-primary)] tabular-nums">
+                  {timeLabel}
+                </p>
+              </div>
+              <div className="text-end">
+                <p className="font-medium text-[var(--text-muted)]">Next step</p>
+                <p className="font-bold text-[var(--text-primary)]">
+                  Pharmacy / Lab
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="w-full">
+            <JourneyStepper stage="completed" />
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-col gap-[10px]">
+          {showPreviewSwitcher && onStagePreview && (
+            <PreviewSwitcher stage={stage} onChange={onStagePreview} />
+          )}
+          <motion.button
+            type="button"
+            whileTap={tapSpring}
+            onClick={onDone || onBack}
+            className="medicueq-cta-primary flex min-h-[48px] w-full items-center justify-center px-[16px] text-[15px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
+          >
+            Done · Back to Clinic
+          </motion.button>
+          <motion.button
+            type="button"
+            whileTap={tapSpring}
+            onClick={onBookAnother || onDone || onBack}
+            className="flex min-h-[46px] w-full items-center justify-center rounded-[12px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-[14px] text-[14px] font-semibold text-[var(--text-brand)] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+          >
+            Book Another Visit
+          </motion.button>
+        </div>
+        {toastBanner}
+      </div>
+    );
+  }
 
   // 05C · Your Turn Now
   if (stage === "turn") {
@@ -399,9 +497,10 @@ function PreviewSwitcher({
     >
       {(
         [
-          { key: "waiting", label: "05A Waiting" },
-          { key: "next", label: "05B Next" },
-          { key: "turn", label: "05C Your Turn" },
+          { key: "waiting", label: "05A" },
+          { key: "next", label: "05B" },
+          { key: "turn", label: "05C" },
+          { key: "completed", label: "05D" },
         ] as const
       ).map((item) => {
         const active = stage === item.key;

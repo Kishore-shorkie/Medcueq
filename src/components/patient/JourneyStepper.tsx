@@ -2,17 +2,26 @@
 
 import { motion, useReducedMotion } from "motion/react";
 
-export type LiveQueueStage = "waiting" | "next" | "turn";
+export type LiveQueueStage = "waiting" | "next" | "turn" | "completed";
 
 export function JourneyStepper({ stage }: { stage: LiveQueueStage }) {
   const prefersReduced = useReducedMotion();
-  const scaleX = stage === "turn" ? 1 : stage === "next" ? 0.667 : 0.333;
+  const scaleX =
+    stage === "turn" || stage === "completed"
+      ? 1
+      : stage === "next"
+      ? 0.667
+      : 0.333;
 
   return (
     <div className="medicueq-card flex flex-col gap-[10px] p-[14px]">
       <div className="h-[6px] w-full overflow-hidden rounded-full bg-[var(--border-subtle)]">
         <motion.div
-          className="h-full w-full origin-left rounded-full bg-[var(--bg-primary)]"
+          className={`h-full w-full origin-left rounded-full ${
+            stage === "completed"
+              ? "bg-[var(--status-success)]"
+              : "bg-[var(--bg-primary)]"
+          }`}
           initial={false}
           animate={{ scaleX }}
           transition={
@@ -36,7 +45,7 @@ export function JourneyStepper({ stage }: { stage: LiveQueueStage }) {
           className={
             stage === "next"
               ? "font-bold text-[var(--text-brand)]"
-              : stage === "turn"
+              : stage === "turn" || stage === "completed"
               ? "font-medium text-[var(--text-brand)]"
               : "font-medium text-[var(--text-muted)]"
           }
@@ -47,10 +56,12 @@ export function JourneyStepper({ stage }: { stage: LiveQueueStage }) {
           className={
             stage === "turn"
               ? "font-bold text-[var(--text-brand)]"
+              : stage === "completed"
+              ? "font-bold text-[var(--status-success)]"
               : "font-medium text-[var(--text-muted)]"
           }
         >
-          Your Turn
+          {stage === "completed" ? "Completed" : "Your Turn"}
         </span>
       </div>
     </div>
