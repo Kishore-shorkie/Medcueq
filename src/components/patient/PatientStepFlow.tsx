@@ -159,6 +159,7 @@ const STEP_ORDER: Record<FlowStep, number> = {
 };
 
 const ACTIVE_TOKEN_KEY = "medcueq_active_token";
+const REASON_PRESETS = ["Fever", "Follow-up", "Pain", "Check-up"];
 
 function tagFromDepartment(name: string): string {
   const lower = name.toLowerCase();
@@ -392,9 +393,6 @@ export function PatientStepFlow() {
         flag("patientAge", "Enter the patient's age.");
       }
     } else {
-      if (!opNumber.trim()) {
-        flag("opNumber", "Enter your OP number from your last visit.");
-      }
       if (!patientAge.trim()) {
         flag("patientAge", "Enter the patient's age.");
       }
@@ -403,9 +401,6 @@ export function PatientStepFlow() {
       } else if (phoneDigits.length < 10) {
         flag("patientPhone", "Enter a valid 10-digit phone number.");
       }
-    }
-    if (!reason.trim()) {
-      flag("reason", "Briefly describe the reason for your visit.");
     }
 
     setFieldErrors(nextErrors);
@@ -602,14 +597,16 @@ export function PatientStepFlow() {
                 >
                   Get Your Token
                 </motion.button>
-                <motion.button
-                  type="button"
-                  whileTap={tapSpring}
-                  onClick={() => setShowClinicSheet(true)}
-                  className="flex min-h-[46px] w-full items-center justify-center rounded-[12px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-[14px] text-[14px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
-                >
-                  Clinic Details
-                </motion.button>
+                  <button
+                    type="button"
+                    onClick={() => setShowClinicSheet(true)}
+                    className="flex min-h-[46px] w-full items-center justify-center rounded-[12px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-[14px] text-[14px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                  >
+                    Clinic Details
+                  </button>
+                  <p className="pt-1 text-center text-[11px] font-medium text-[var(--text-muted)]">
+                    Medical emergency? Please go directly to the reception desk.
+                  </p>
               </div>
             </motion.div>
           )}
@@ -1006,23 +1003,17 @@ export function PatientStepFlow() {
                           htmlFor="op-number"
                           className="text-[12px] font-semibold text-[var(--text-primary)]"
                         >
-                          OP Number *
+                          OP Number (optional)
                         </label>
                         <input
                           ref={opRef}
                           id="op-number"
                           type="text"
-                          aria-invalid={Boolean(fieldErrors.opNumber)}
-                          aria-describedby={fieldErrors.opNumber ? "err-op" : undefined}
                           value={opNumber}
-                          onChange={(e) => {
-                            setOpNumber(e.target.value);
-                            clearFieldError("opNumber");
-                          }}
+                          onChange={(e) => setOpNumber(e.target.value)}
                           placeholder="OP-2026-4418"
-                          className={inputClass(Boolean(fieldErrors.opNumber))}
+                          className={inputClass(false)}
                         />
-                        <FieldError id="err-op" message={fieldErrors.opNumber} />
                       </div>
                       <div className="flex flex-col gap-[5px]">
                         <label
@@ -1080,28 +1071,41 @@ export function PatientStepFlow() {
                   </>
                 )}
 
-                <div className="flex flex-col gap-[5px]">
+                <div className="flex flex-col gap-[8px]">
                   <label
                     htmlFor="visit-reason"
                     className="text-[12px] font-semibold text-[var(--text-primary)]"
                   >
-                    Reason for Visit *
+                    Reason for Visit (optional)
                   </label>
+                  <div className="flex flex-wrap gap-[8px]">
+                    {REASON_PRESETS.map((preset) => {
+                      const active = reason.trim().toLowerCase() === preset.toLowerCase();
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setReason(active ? "" : preset)}
+                          className={`min-h-[34px] rounded-full border px-3 text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                            active
+                              ? "border-[var(--bg-primary)] bg-[var(--bg-selected-card)] text-[var(--text-brand)]"
+                              : "border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)]"
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <input
                     ref={reasonRef}
                     id="visit-reason"
                     type="text"
-                    aria-invalid={Boolean(fieldErrors.reason)}
-                    aria-describedby={fieldErrors.reason ? "err-reason" : undefined}
                     value={reason}
-                    onChange={(e) => {
-                      setReason(e.target.value);
-                      clearFieldError("reason");
-                    }}
-                    placeholder="e.g. Fever, routine check-up"
-                    className={inputClass(Boolean(fieldErrors.reason))}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="Or type briefly (e.g. headache, cough)"
+                    className={inputClass(false)}
                   />
-                  <FieldError id="err-reason" message={fieldErrors.reason} />
                 </div>
 
                 {formError && (
