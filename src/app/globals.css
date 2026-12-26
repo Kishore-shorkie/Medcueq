@@ -5,14 +5,14 @@
   --bg-surface: #ffffff;
   --bg-muted: #eef4f6;
   --bg-selected-card: #eaf4f8;
-  --bg-primary: #3478c8;
-  --bg-primary-hover: #2a66ae;
+  --bg-primary: #0e74e8;
+  --bg-primary-hover: #095ec0;
   --bg-highlight: #96d7c6;
 
   --text-primary: #17365d;
   --text-secondary: #47627e;
   --text-muted: #6b8299;
-  --text-brand: #3478c8;
+  --text-brand: #0e74e8;
   --text-on-primary: #ffffff;
 
   --border-subtle: #d8e5eb;
@@ -31,8 +31,8 @@
     0px 4px 14px rgba(23, 54, 93, 0.06);
   --shadow-primary-btn:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 2px 6px rgba(52, 120, 200, 0.22),
-    0 8px 18px rgba(52, 120, 200, 0.14);
+    0 2px 6px rgba(14, 116, 232, 0.24),
+    0 8px 18px rgba(14, 116, 232, 0.16);
 
   --radius-card: 20px;
   --radius-control: 12px;
@@ -41,8 +41,8 @@
   /* Compatibility aliases for parked admin/console/display views */
   --ink-primary: #17365d;
   --ink-muted: #47627e;
-  --accent-primary: #3478c8;
-  --accent-primary-hover: #2a66ae;
+  --accent-primary: #0e74e8;
+  --accent-primary-hover: #095ec0;
   --accent-urgent: #c2410c;
   --accent-waiting: #d97706;
   --display-bg: #0f2540;

@@ -32,8 +32,28 @@ export function StepProgressHeader({
     <div className="flex w-full flex-col gap-[10px]">
       <div className="flex min-h-[28px] items-center justify-between">
         {showBrand ? (
-          <span className="text-[15px] font-bold text-[var(--text-brand)]">
-            Medcueq
+          <span className="inline-flex items-center gap-[8px]">
+            <span
+              aria-hidden="true"
+              className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-gradient-to-br from-[#52cbb8] to-[#2374b5] shadow-xs"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 21s-7-4.35-9.33-8.5C1.1 9.7 2.4 6 6.2 5.4c2.1-.35 4.2.65 5.8 2.4 1.6-1.75 3.7-2.75 5.8-2.4C21.6 6 22.9 9.7 21.33 12.5 19 16.65 12 21 12 21Z"
+                  fill="white"
+                  fillOpacity="0.28"
+                />
+                <path
+                  d="M12 8v8M8 12h8"
+                  stroke="#ffffff"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </span>
+            <span className="text-[17px] font-extrabold tracking-tight text-[var(--text-primary)]">
+              Medcueq
+            </span>
           </span>
         ) : onBack ? (
           <motion.button

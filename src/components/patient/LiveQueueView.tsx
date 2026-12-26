@@ -1,7 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import {
+  ArrowRight,
+  Armchair,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  HeartPulse,
+  Home,
+  Info,
+  LogOut,
+  MapPin,
+  Stethoscope,
+  UserCheck,
+  Users,
+} from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { JourneyStepper, type LiveQueueStage } from "./JourneyStepper";
 import { StepProgressHeader } from "./StepProgressHeader";
@@ -145,8 +161,15 @@ export function LiveQueueView({
       new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
     return (
-      <div className="flex min-h-full flex-1 flex-col justify-between bg-[var(--bg-canvas)] px-[24px] pb-[24px] pt-[22px]">
-        <div className="flex flex-col items-center gap-[16px]">
+      <div
+        style={{
+          backgroundImage: "url('/images/mint-healthcare-bg.png')",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+        className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[18px] pt-[16px]"
+      >
+        <div className="flex flex-col items-center gap-[12px]">
           <StepProgressHeader
             step={5}
             total={5}
@@ -154,76 +177,171 @@ export function LiveQueueView({
             onBack={onBack}
           />
 
+          {/* Celebratory Royal Blue Checkmark Ring + Burst Rays */}
           <motion.div
-            initial={prefersReduced ? false : { scale: 0.85, opacity: 0 }}
+            initial={prefersReduced ? false : { scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: "spring", bounce: 0, duration: 0.34 }}
-            className="mt-1 flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[var(--bg-selected-card)] text-[var(--status-success)]"
+            transition={{ type: "spring", bounce: 0, duration: 0.32 }}
+            className="relative mt-1 flex h-[72px] w-[72px] items-center justify-center rounded-full border-[3.5px] border-[#b7dcff] bg-white text-[#1565d8] shadow-xs"
           >
-            <Check aria-hidden="true" className="h-[28px] w-[28px]" strokeWidth={2.8} />
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <motion.path
+                d="M5 12.5L9.5 17L19 7.5"
+                stroke="currentColor"
+                strokeWidth="3.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                initial={prefersReduced ? false : { pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={{ duration: 0.34, delay: 0.08, ease: "easeOut" }}
+              />
+            </svg>
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-8 -top-1 text-[#1565d8]"
+            >
+              <path d="M18 8L12 3M16 14L8 12M18 20L11 20" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+            </svg>
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-8 -top-1 text-[#1565d8]"
+            >
+              <path d="M6 8L12 3M8 14L16 12M6 20L13 20" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+            </svg>
           </motion.div>
 
           <div role="status" aria-live="polite" className="text-center">
-            <h1 className="text-balance text-[22px] font-bold text-[var(--text-primary)]">
+            <h1 className="text-balance text-[23px] font-extrabold tracking-tight text-[var(--text-primary)]">
               Thank You for Visiting
             </h1>
-            <p className="mt-1 text-[13px] font-medium text-[var(--text-secondary)]">
+            <p className="mt-[2px] text-[12.5px] font-medium text-[var(--text-secondary)]">
               Your consultation with {doctorName} is complete.
             </p>
           </div>
 
-          <div className="medicueq-card flex w-full flex-col items-center gap-[12px] p-[20px] text-center">
-            <span className="text-[12px] font-semibold text-[var(--text-muted)]">
-              Token Completed
-            </span>
-            <p className="text-[40px] font-bold leading-none text-[var(--text-brand)] tabular-nums">
+          {/* Completed Token Summary Card */}
+          <motion.div
+            initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", bounce: 0, duration: 0.3, delay: 0.1 }}
+            className="medicueq-card flex w-full flex-col items-center gap-[10px] px-[14px] py-[18px] text-center"
+          >
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard?.writeText(tokenNumber).catch(() => {});
+                showToast(`Copied token ${tokenNumber}.`);
+              }}
+              className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--text-secondary)] cursor-pointer hover:text-[var(--text-primary)]"
+            >
+              <span>Token Number</span>
+              <Copy aria-hidden="true" className="h-[13.5px] w-[13.5px] text-[#1565d8]" />
+            </button>
+
+            <p className="py-0.5 text-[44px] font-extrabold leading-[1.05] tracking-tight text-[#1565d8] tabular-nums">
               {tokenNumber}
             </p>
-            <p className="text-[13px] font-semibold text-[var(--text-secondary)]">
-              {doctorName} · {cabin} · {departmentName}
-            </p>
 
-            <div className="mt-1 flex w-full items-center justify-between rounded-[12px] bg-[var(--bg-muted)]/60 px-3.5 py-2.5 text-start text-[12px]">
-              <div>
-                <p className="font-medium text-[var(--text-muted)]">Finished at</p>
-                <p className="font-bold text-[var(--text-primary)] tabular-nums">
-                  {timeLabel}
-                </p>
+            <div className="flex flex-wrap items-center justify-center gap-x-[10px] gap-y-1 text-[12px] font-semibold text-[var(--text-primary)]">
+              <span className="inline-flex items-center gap-[4px]">
+                <UserCheck aria-hidden="true" className="h-[14px] w-[14px] text-[#1565d8]" />
+                {doctorName}
+              </span>
+              <span aria-hidden="true" className="h-[13px] w-px bg-[#cbd8e4]" />
+              <span className="inline-flex items-center gap-[4px]">
+                <Armchair aria-hidden="true" className="h-[14px] w-[14px] text-[#1565d8]" />
+                {cabin}
+              </span>
+              <span aria-hidden="true" className="h-[13px] w-px bg-[#cbd8e4]" />
+              <span className="inline-flex items-center gap-[4px]">
+                <Stethoscope aria-hidden="true" className="h-[14px] w-[14px] text-[#1565d8]" />
+                {departmentName}
+              </span>
+            </div>
+
+            <div className="mt-1 grid w-full grid-cols-2 items-center rounded-[14px] bg-[#eaf4fb] px-[12px] py-[10px] text-start">
+              <div className="flex items-center gap-[8px]">
+                <Clock aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-[#1565d8]" />
+                <div>
+                  <p className="text-[10.5px] font-medium text-[var(--text-muted)]">
+                    Finished at
+                  </p>
+                  <p className="text-[13px] font-extrabold text-[var(--text-primary)] tabular-nums">
+                    {timeLabel}
+                  </p>
+                </div>
               </div>
-              <div className="text-end">
-                <p className="font-medium text-[var(--text-muted)]">Next step</p>
-                <p className="font-bold text-[var(--text-primary)]">
-                  Pharmacy / Lab
-                </p>
+              <div className="flex items-center gap-[8px] border-l border-[#cfe2f0] pl-[12px]">
+                <CheckCircle2 aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-[#1565d8]" />
+                <div>
+                  <p className="text-[10.5px] font-medium text-[var(--text-muted)]">
+                    Next Visit
+                  </p>
+                  <p className="text-[13px] font-extrabold text-[var(--text-primary)]">
+                    As Scheduled
+                  </p>
+                </div>
               </div>
             </div>
+          </motion.div>
+
+          {/* Closing Message with Subtle Curved Accent */}
+          <div className="flex flex-col items-center pt-1 text-center">
+            <p className="text-[14.5px] font-bold text-[var(--text-primary)]">
+              We look forward to seeing you again!
+            </p>
+            <svg width="140" height="8" viewBox="0 0 140 8" fill="none" aria-hidden="true" className="mt-1 text-[#7ac7e8]">
+              <path d="M2 6C42 1 98 1 138 6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+            </svg>
           </div>
 
-          <div className="w-full">
-            <JourneyStepper stage="completed" />
+          <div className="flex w-full flex-col gap-[10px] pt-1">
+            <motion.button
+              type="button"
+              whileTap={tapSpring}
+              onClick={onBookAnother || onDone || onBack}
+              className="medicueq-cta-primary relative flex min-h-[48px] w-full items-center justify-center gap-2 !rounded-full px-[16px] text-[15px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
+            >
+              <Calendar aria-hidden="true" className="h-[17px] w-[17px]" />
+              <span>Book Another Visit</span>
+              <ArrowRight aria-hidden="true" className="absolute right-[18px] h-[17px] w-[17px]" />
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileTap={tapSpring}
+              onClick={onDone || onBack}
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-[#1565d8] bg-[var(--bg-surface)] px-[14px] text-[14px] font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+            >
+              <Home aria-hidden="true" className="h-[16px] w-[16px] text-[#1565d8]" />
+              <span>Back to Home</span>
+            </motion.button>
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col gap-[10px]">
+        <div className="mt-3 flex flex-col gap-[10px]">
+          <div className="flex flex-col items-center gap-1.5 pt-1">
+            <div className="flex w-full items-center gap-3 px-6">
+              <span className="h-px flex-1 bg-[#c7e4e8]" />
+              <HeartPulse aria-hidden="true" className="h-[24px] w-[24px] text-[#35b8a6]" />
+              <span className="h-px flex-1 bg-[#c7e4e8]" />
+            </div>
+            <p className="text-[13.5px] font-semibold tracking-wide text-[var(--text-primary)]">
+              Take Care · Stay Healthy
+            </p>
+          </div>
+
           {showPreviewSwitcher && onStagePreview && (
             <PreviewSwitcher stage={stage} onChange={onStagePreview} />
           )}
-          <motion.button
-            type="button"
-            whileTap={tapSpring}
-            onClick={onDone || onBack}
-            className="medicueq-cta-primary flex min-h-[48px] w-full items-center justify-center px-[16px] text-[15px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
-          >
-            Done · Back to Clinic
-          </motion.button>
-          <motion.button
-            type="button"
-            whileTap={tapSpring}
-            onClick={onBookAnother || onDone || onBack}
-            className="flex min-h-[46px] w-full items-center justify-center rounded-[12px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-[14px] text-[14px] font-semibold text-[var(--text-brand)] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
-          >
-            Book Another Visit
-          </motion.button>
         </div>
         {toastBanner}
       </div>
@@ -233,59 +351,175 @@ export function LiveQueueView({
   // 05C · Your Turn Now
   if (stage === "turn") {
     return (
-      <div className="flex min-h-full flex-1 flex-col justify-between bg-[var(--bg-primary)] px-[24px] pb-[24px] pt-[22px] text-[var(--text-on-primary)]">
-        <div className="flex flex-col gap-[14px]">
-          <StepProgressHeader
-            step={5}
-            total={5}
-            stepLabel={`YOUR VISIT · ${cabin.toUpperCase()}`}
-            onBack={onBack}
-            dark
-          />
+      <div
+        style={{
+          backgroundImage: "url('/images/mint-healthcare-bg.png')",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+        className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[20px] pt-[16px]"
+      >
+        <StepProgressHeader
+          step={5}
+          total={5}
+          stepLabel={`YOUR VISIT : ${cabin.toUpperCase()}`}
+          onBack={onBack}
+        />
 
-          <div
+        {/* Vertically Centered Arched ID-Card */}
+        <div className="flex flex-1 flex-col items-center justify-center py-4">
+          <motion.div
             role="status"
             aria-live="assertive"
-            className="mt-4 flex flex-col items-center gap-[16px]"
+            initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", bounce: 0, duration: 0.32 }}
+            className="relative mt-[64px] flex w-full flex-col items-center gap-[14px] rounded-b-[28px] rounded-t-none bg-gradient-to-b from-[#1a73e8] to-[#0b53c1] px-[18px] pb-[22px] pt-[28px] text-center text-white shadow-[var(--shadow-primary-btn)]"
           >
-            <span className="inline-flex items-center gap-[6px] rounded-full bg-[var(--bg-highlight)] px-[12px] py-[6px] text-[12px] font-semibold text-[var(--text-primary)] whitespace-nowrap">
-              <span
-                aria-hidden="true"
-                className="h-[6px] w-[6px] rounded-full bg-[var(--text-primary)] animate-live-dot"
+            {/* Smooth Corner-to-Corner Arch Top Cap */}
+            <svg
+              viewBox="0 0 350 64"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-[62px] left-0 h-[64px] w-full text-[#1a73e8]"
+            >
+              <path
+                d="M0 64V46C0 34 6 26 20 22C115 -2 235 -2 330 22C344 26 350 34 350 46V64H0Z"
+                fill="currentColor"
               />
-              YOUR TURN NOW
-            </span>
+            </svg>
 
-            <p className="text-[60px] font-bold leading-none tracking-tight text-[var(--text-on-primary)] tabular-nums">
-              {tokenNumber}
-            </p>
+            {/* Floating White Checkmark Circle + Radial Burst Rays */}
+            <motion.div
+              initial={prefersReduced ? false : { scale: 0.78, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", bounce: 0, duration: 0.32, delay: 0.06 }}
+              className="absolute -top-[82px] left-1/2 z-10 flex h-[76px] w-[76px] -translate-x-1/2 items-center justify-center rounded-full border-[3px] border-[#9bcfff] bg-white text-[#1565d8] ring-[3px] ring-white shadow-md"
+            >
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <motion.path
+                  d="M5 12.5L9.5 17L19 7.5"
+                  stroke="currentColor"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  initial={prefersReduced ? false : { pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: 1, opacity: 1 }}
+                  transition={{ duration: 0.34, delay: 0.12, ease: "easeOut" }}
+                />
+              </svg>
+              {/* Left & Right Radial Burst Rays */}
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 28 28"
+                fill="none"
+                aria-hidden="true"
+                className="pointer-events-none absolute -left-10 -top-1 text-[#1565d8]"
+              >
+                <path d="M22 6L17 1M17 13L10 9M17 20L9 20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+              </svg>
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 28 28"
+                fill="none"
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-10 -top-1 text-[#1565d8]"
+              >
+                <path d="M6 6L11 1M11 13L18 9M11 20L19 20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+              </svg>
+            </motion.div>
 
-            <div className="medicueq-card flex w-full flex-col items-center gap-[8px] p-[20px] text-center">
-              <p className="inline-flex items-center gap-1.5 text-[20px] font-bold text-[var(--text-brand)]">
-                <span>Proceed to {cabin}</span>
-                <ArrowRight aria-hidden="true" className="h-5 w-5" strokeWidth={2.5} />
-              </p>
-              <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                {doctorName} is ready to see you now.
+            <div>
+              <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-white">
+                Your Turn Now!
+              </h1>
+              <p className="mt-[2px] text-[15px] font-semibold text-white/95">
+                Proceed to {cabin}
               </p>
             </div>
-          </div>
 
-          <JourneyStepper stage="turn" />
+            {/* Inner Pure White Token Card */}
+            <div className="medicueq-card flex w-full flex-col items-center gap-[8px] px-[14px] py-[18px] text-center">
+              <span className="text-[13px] font-semibold text-[var(--text-muted)]">
+                Your Token
+              </span>
+              <p className="py-0.5 text-[44px] font-extrabold leading-[1.05] tracking-tight text-[#1565d8] tabular-nums">
+                {tokenNumber}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-x-[10px] gap-y-1 pt-0.5 text-[12px] font-semibold text-[var(--text-primary)]">
+                <span className="inline-flex items-center gap-[4px]">
+                  <UserCheck aria-hidden="true" className="h-[14px] w-[14px] text-[#1565d8]" />
+                  {doctorName}
+                </span>
+                <span aria-hidden="true" className="h-[13px] w-px bg-[#cbd8e4]" />
+                <span className="inline-flex items-center gap-[4px]">
+                  <Armchair aria-hidden="true" className="h-[14px] w-[14px] text-[#1565d8]" />
+                  {cabin}
+                </span>
+                <span aria-hidden="true" className="h-[13px] w-px bg-[#cbd8e4]" />
+                <span className="inline-flex items-center gap-[4px]">
+                  <Stethoscope aria-hidden="true" className="h-[14px] w-[14px] text-[#1565d8]" />
+                  {departmentName}
+                </span>
+              </div>
+            </div>
+
+            <span aria-hidden="true" className="h-px w-full bg-white/20" />
+
+            {/* Clock Instruction */}
+            <div className="flex w-full items-center gap-[12px] px-1 text-left">
+              <Clock aria-hidden="true" className="h-[24px] w-[24px] shrink-0 text-white/95" />
+              <div>
+                <p className="text-[13.5px] font-bold leading-snug text-white">
+                  Please proceed now to {cabin}.
+                </p>
+                <p className="text-[12px] font-medium text-white/85">
+                  Your consultation is ready.
+                </p>
+              </div>
+            </div>
+
+            {/* Translucent Blue Milestone Stepper */}
+            <div className="w-full rounded-[16px] bg-white/15 px-[16px] py-[12px]">
+              <div className="relative flex items-center justify-between">
+                <span aria-hidden="true" className="absolute left-3 right-3 top-[10px] h-[2px] bg-white/75" />
+                {(["Waiting", "Next", "Your Turn"] as const).map((lbl, idx) => (
+                  <div key={lbl} className="relative z-10 flex flex-col items-center gap-[5px]">
+                    <span
+                      className={`flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[#1565d8] ${
+                        idx === 2 ? "ring-4 ring-white/35" : ""
+                      }`}
+                    >
+                      <Check aria-hidden="true" className="h-[13px] w-[13px]" strokeWidth={3.2} />
+                    </span>
+                    <span className={`text-[11px] ${idx === 2 ? "font-bold text-white" : "font-medium text-white/90"}`}>
+                      {lbl}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* White Pill CTA */}
+            <motion.button
+              type="button"
+              whileTap={tapSpring}
+              onClick={handleNearCabin}
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-white px-[16px] text-[15px] font-bold text-[var(--text-primary)] shadow-sm transition-colors hover:bg-[#f4f8fc] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white whitespace-nowrap"
+            >
+              <MapPin aria-hidden="true" className="h-[17px] w-[17px] text-[#1565d8]" />
+              <span>{nearCabin ? `Heading to ${cabin}` : `Go to ${cabin}`}</span>
+              <ArrowRight aria-hidden="true" className="h-[17px] w-[17px] text-[#1565d8]" />
+            </motion.button>
+          </motion.div>
         </div>
 
-        <div className="mt-8 flex flex-col gap-[10px]">
+        <div className="mt-4 flex flex-col gap-[10px]">
           {showPreviewSwitcher && onStagePreview && (
-            <PreviewSwitcher stage={stage} onChange={onStagePreview} dark />
+            <PreviewSwitcher stage={stage} onChange={onStagePreview} />
           )}
-          <div className="rounded-[20px] bg-[var(--bg-selected-card)] p-[14px] shadow-[var(--shadow-card)]">
-            <p className="text-[13px] font-bold text-[var(--text-primary)]">
-              Need wheelchair or assistance?
-            </p>
-            <p className="mt-[4px] text-[12px] text-[var(--text-secondary)]">
-              Show this screen at the OPD reception desk.
-            </p>
-          </div>
         </div>
         {toastBanner}
       </div>
@@ -295,7 +529,14 @@ export function LiveQueueView({
   // 05B · You are Next
   if (stage === "next") {
     return (
-      <div className="flex min-h-full flex-1 flex-col justify-between bg-[var(--bg-canvas)] px-[24px] pb-[24px] pt-[22px]">
+      <div
+        style={{
+          backgroundImage: "url('/images/mint-healthcare-bg.png')",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+        className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[20px] pt-[16px]"
+      >
         <div className="flex flex-col gap-[14px]">
           <StepProgressHeader
             step={5}
@@ -386,8 +627,15 @@ export function LiveQueueView({
   const etaHigh = Math.max(etaLow + 5, etaMinutes + 2);
 
   return (
-    <div className="flex min-h-full flex-1 flex-col justify-between bg-[var(--bg-canvas)] px-[24px] pb-[24px] pt-[22px]">
-      <div className="flex flex-col gap-[14px]">
+    <div
+      style={{
+        backgroundImage: "url('/images/mint-healthcare-bg.png')",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}
+      className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[20px] pt-[16px]"
+    >
+      <div className="flex flex-col gap-[12px]">
         <StepProgressHeader
           step={5}
           total={5}
@@ -396,57 +644,85 @@ export function LiveQueueView({
         />
 
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-[22px] font-bold text-[var(--text-primary)]">
+          <h1 className="text-[22px] font-extrabold text-[var(--text-primary)]">
             Live Queue
           </h1>
-          <span className="inline-flex items-center gap-[6px] rounded-full bg-[var(--bg-selected-card)] px-[12px] py-[6px] text-[12px] font-semibold text-[var(--text-brand)] whitespace-nowrap">
+          <span className="inline-flex items-center gap-[6px] rounded-full bg-[#e3f1fc] px-[12px] py-[5px] text-[11.5px] font-semibold text-[#1d64d2] whitespace-nowrap">
             <span
               aria-hidden="true"
-              className="h-[6px] w-[6px] rounded-full bg-[var(--bg-primary)] animate-live-dot"
+              className="h-[6px] w-[6px] rounded-full bg-[#1d64d2] animate-live-dot"
             />
             Live · Auto-updating
           </span>
         </div>
 
-        <div
+        {/* Hero Token Card */}
+        <motion.div
           role="status"
           aria-live="polite"
-          className="flex flex-col items-center gap-[6px] rounded-[20px] bg-[var(--bg-primary)] p-[20px] text-center text-[var(--text-on-primary)] shadow-[var(--shadow-primary-btn)]"
+          initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+          className="flex flex-col items-center gap-[6px] rounded-[20px] bg-gradient-to-br from-[#2b74d6] to-[#1355b8] px-[18px] py-[20px] text-center text-white shadow-[var(--shadow-primary-btn)]"
         >
-          <span className="text-[12px] font-semibold text-[var(--bg-highlight)] tabular-nums">
-            Your Token: {tokenNumber}
+          <span className="text-[13px] font-medium text-white/90 tabular-nums">
+            Your Token: <strong className="font-bold text-white">{tokenNumber}</strong>
           </span>
-          <p className="text-[42px] font-bold leading-tight tabular-nums">
+          <p className="text-[40px] font-extrabold leading-tight tracking-tight tabular-nums">
             {patientsAhead} Ahead
           </p>
-          <p className="text-[13px] font-medium text-white/95">
-            Est. Call ~{estimatedClockTime(etaMinutes)} · {doctorName} · {cabin}
+          <p className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/95">
+            <Clock aria-hidden="true" className="h-[14px] w-[14px] shrink-0" />
+            <span>
+              Est. Call – {estimatedClockTime(etaMinutes)} · {doctorName} · {cabin}
+            </span>
           </p>
-        </div>
+        </motion.div>
 
+        {/* Now Serving & Rolling ETA Cards */}
         <div className="grid grid-cols-2 gap-[12px]">
-          <div className="medicueq-card flex flex-col items-center gap-[4px] p-[14px]">
-            <span className="text-[12px] font-medium text-[var(--text-muted)]">
-              Now Serving
-            </span>
-            <span className="text-[22px] font-bold text-[var(--text-primary)] tabular-nums">
-              {nowServing}
-            </span>
+          <div className="medicueq-card flex items-center gap-[10px] px-[12px] py-[14px]">
+            <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[#e6f1fc] text-[#1d64d2]">
+              <Stethoscope aria-hidden="true" className="h-[18px] w-[18px]" />
+            </div>
+            <div>
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                Now Serving
+              </p>
+              <p className="text-[19px] font-extrabold leading-tight text-[var(--text-primary)] tabular-nums">
+                {nowServing}
+              </p>
+            </div>
           </div>
-          <div className="medicueq-card flex flex-col items-center gap-[4px] p-[14px]">
-            <span className="text-[12px] font-medium text-[var(--text-muted)]">
-              Rolling ETA
-            </span>
-            <span className="text-[22px] font-bold text-[var(--text-primary)] tabular-nums">
-              {etaLow}–{etaHigh}m
-            </span>
+
+          <div className="medicueq-card flex items-center gap-[10px] px-[12px] py-[14px]">
+            <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[#e6f1fc] text-[#1d64d2]">
+              <Clock aria-hidden="true" className="h-[18px] w-[18px]" />
+            </div>
+            <div>
+              <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                Rolling ETA
+              </p>
+              <p className="text-[19px] font-extrabold leading-tight text-[var(--text-primary)] tabular-nums">
+                {etaLow}–{etaHigh}m
+              </p>
+            </div>
           </div>
         </div>
 
         <JourneyStepper stage="waiting" />
+
+        {/* Info Callout Banner */}
+        <div className="flex items-center gap-[12px] rounded-[16px] border border-[#d6e8f5] bg-[#eaf4fb] px-[14px] py-[12px]">
+          <Info aria-hidden="true" className="h-[22px] w-[22px] shrink-0 text-[#1d64d2]" />
+          <p className="text-[12.5px] font-medium leading-snug text-[var(--text-primary)]">
+            Please stay nearby.{" "}
+            <strong className="font-bold">Your token</strong> will be called shortly.
+          </p>
+        </div>
       </div>
 
-      <div className="mt-8 flex flex-col gap-[10px]">
+      <div className="mt-4 flex flex-col gap-[10px]">
         {showPreviewSwitcher && onStagePreview && (
           <PreviewSwitcher stage={stage} onChange={onStagePreview} />
         )}
@@ -454,23 +730,27 @@ export function LiveQueueView({
           type="button"
           whileTap={tapSpring}
           onClick={handleSteppingOut}
-          className={`flex min-h-[46px] w-full items-center justify-center rounded-[12px] border px-[14px] text-[14px] font-semibold tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap ${
+          className={`flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] border px-[14px] text-[14px] font-bold tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap ${
             steppedOutSeconds !== null
               ? "border-[var(--bg-primary)] bg-[var(--bg-selected-card)] text-[var(--text-brand)]"
-              : "border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+              : "border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[#1d64d2] shadow-xs hover:bg-[var(--bg-muted)]"
           }`}
         >
-          {steppedOutSeconds !== null
-            ? `Stepping out · ${formatCountdown(steppedOutSeconds)} left (I'm back)`
-            : "Stepping Out (5 min)"}
+          <LogOut aria-hidden="true" className="h-[16px] w-[16px]" />
+          <span>
+            {steppedOutSeconds !== null
+              ? `Stepping out · ${formatCountdown(steppedOutSeconds)} left (I'm back)`
+              : "Stepping Out (5 min)"}
+          </span>
         </motion.button>
         <motion.button
           type="button"
           whileTap={tapSpring}
           onClick={handleShare}
-          className="flex min-h-[46px] w-full items-center justify-center rounded-[12px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-[14px] text-[14px] font-semibold text-[var(--text-brand)] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-[#1d64d2] bg-[var(--bg-surface)] px-[14px] text-[14px] font-bold text-[#1d64d2] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
         >
-          Share Token with Family
+          <Users aria-hidden="true" className="h-[17px] w-[17px]" />
+          <span>Share Token with Family</span>
         </motion.button>
       </div>
       {toastBanner}
@@ -491,8 +771,8 @@ function PreviewSwitcher({
 
   return (
     <div
-      className={`relative flex items-center justify-between gap-1 rounded-[12px] p-1 text-[11px] font-semibold ${
-        dark ? "bg-white/15" : "bg-[var(--bg-muted)]"
+      className={`relative flex items-center justify-between gap-1 rounded-full p-1 text-[11.5px] font-bold ${
+        dark ? "bg-white/15" : "bg-[#eaf3f8]"
       }`}
     >
       {(
@@ -509,11 +789,9 @@ function PreviewSwitcher({
             key={item.key}
             type="button"
             onClick={() => onChange(item.key)}
-            className={`relative flex-1 min-h-[36px] rounded-[8px] px-2 py-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+            className={`relative flex-1 min-h-[34px] rounded-full px-2 py-1 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
               active
-                ? dark
-                  ? "text-[var(--text-brand)]"
-                  : "text-[var(--text-primary)]"
+                ? "text-[#1d64d2]"
                 : dark
                 ? "text-white/85 hover:text-white"
                 : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -527,7 +805,7 @@ function PreviewSwitcher({
                     ? { duration: 0 }
                     : { type: "spring", bounce: 0, duration: 0.24 }
                 }
-                className="absolute inset-0 rounded-[8px] bg-[var(--bg-surface)] shadow-sm"
+                className="absolute inset-0 rounded-full border-[1.5px] border-[#1d64d2] bg-[var(--bg-surface)] shadow-xs"
               />
             )}
             <span className="relative z-10">{item.label}</span>

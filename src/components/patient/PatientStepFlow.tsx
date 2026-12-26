@@ -4,22 +4,45 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  Armchair,
+  ArrowRight,
   ArrowUpDown,
+  BarChart2,
+  Briefcase,
+  Calendar,
   Check,
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
   Clock,
   Copy,
+  Hash,
+  Headset,
+  Info,
   MapPin,
+  Pencil,
+  Phone,
   Plus,
   Printer,
+  ScanLine,
   Search,
+  Stethoscope,
+  Thermometer,
+  User,
   UserCheck,
   UserPlus,
+  Users,
   X,
+  Zap,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
 import { LiveQueueView } from "./LiveQueueView";
 import type { LiveQueueStage } from "./JourneyStepper";
 import { StepProgressHeader } from "./StepProgressHeader";
+import {
+  HospitalHeroIllustration,
+  TokenStarBadge,
+} from "./HospitalHeroIllustration";
 
 interface DoctorOption {
   id: string;
@@ -132,13 +155,13 @@ function DoctorAvatar({
   const ringColor = selected ? "var(--bg-selected-card)" : "var(--bg-surface)";
   return (
     <div
-      className="relative flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full text-[15px] font-bold tracking-tight select-none"
+      className="relative flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold tracking-tight select-none border border-white/80 shadow-xs"
       style={{ backgroundColor: tone.bg, color: tone.fg }}
       aria-hidden="true"
     >
       {getDoctorInitials(name)}
       <span
-        className="absolute bottom-0 right-0 h-[10px] w-[10px] rounded-full"
+        className="absolute bottom-0.5 right-0.5 h-[11px] w-[11px] rounded-full"
         style={{
           backgroundColor: isAvailable ? "var(--status-success)" : "var(--text-muted)",
           boxShadow: `0 0 0 2px ${ringColor}`,
@@ -159,7 +182,12 @@ const STEP_ORDER: Record<FlowStep, number> = {
 };
 
 const ACTIVE_TOKEN_KEY = "medcueq_active_token";
-const REASON_PRESETS = ["Fever", "Follow-up", "Pain", "Check-up"];
+const REASON_PRESETS = [
+  { label: "Fever", icon: Thermometer },
+  { label: "Follow-up", icon: UserCheck },
+  { label: "Pain", icon: Zap },
+  { label: "Check-up", icon: Stethoscope },
+] as const;
 
 function tagFromDepartment(name: string): string {
   const lower = name.toLowerCase();
@@ -196,6 +224,9 @@ export function PatientStepFlow() {
   // Saved active token for quick resume on Step 01
   const [savedToken, setSavedToken] = useState<string | null>(null);
 
+  // Step 01 · Landing selected doctor preview
+  const [selectedLandingDocId, setSelectedLandingDocId] = useState<string>("");
+
   // Step 02 · Select Doctor
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedChip, setSelectedChip] = useState("All");
@@ -223,6 +254,7 @@ export function PatientStepFlow() {
 
   // Step 04 & 05 · Confirmed & Live Queue
   const [issuedTokenNumber, setIssuedTokenNumber] = useState("D-025");
+  const [copiedToken, setCopiedToken] = useState(false);
   const [previewStage, setPreviewStage] = useState<LiveQueueStage>("waiting");
   const [toast, setToast] = useState<string | null>(null);
 
@@ -321,6 +353,77 @@ export function PatientStepFlow() {
     ? `${Math.max(5, (snapshot?.stats.avgWaitMin ?? 20) - 5)} - ${(snapshot?.stats.avgWaitMin ?? 20) + 10} min`
     : "25 - 35 min";
 
+  const landingDoctors = useMemo(() => {
+    if (!isLiveBackend || !snapshot) {
+      return [
+        {
+          id: "doc-kumar",
+          name: "Dr. Kumar",
+          series: "D-Series",
+          statusLabel: "Now Serving",
+          token: "D-018",
+          etaMin: 12,
+          waitRange: "25 - 35 min",
+          inQueue: 12,
+          isServing: true,
+        },
+        {
+          id: "doc-priya",
+          name: "Dr. Sharma",
+          series: "D-Series",
+          statusLabel: "Next",
+          token: "D-019",
+          etaMin: 18,
+          waitRange: "15 - 22 min",
+          inQueue: 6,
+          isServing: false,
+        },
+        {
+          id: "doc-arjun",
+          name: "Dr. Patel",
+          series: "D-Series",
+          statusLabel: "Next",
+          token: "D-020",
+          etaMin: 22,
+          waitRange: "20 - 28 min",
+          inQueue: 9,
+          isServing: false,
+        },
+      ];
+    }
+    return snapshot.doctors.slice(0, 3).map((d, idx) => {
+      const activeCall = snapshot.activeCalls.find((c) => c.doctorId === d.id);
+      const nextWaiting = snapshot.waitingTokens.find((t) => t.doctorId === d.id);
+      const rawPrefix =
+        activeCall?.tokenNumber?.split("-")[0] ??
+        nextWaiting?.tokenNumber?.split("-")[0] ??
+        tagFromDepartment(d.departmentName || d.specialty).charAt(0).toUpperCase();
+      const prefix = rawPrefix || "D";
+      const token =
+        activeCall?.tokenNumber ??
+        nextWaiting?.tokenNumber ??
+        `${prefix}-0${18 + idx}`;
+      const waiting = d.waitingCount ?? 0;
+      const etaMin = Math.max(8, (waiting + 1) * d.avgConsultMin);
+      const waitRange = `${Math.max(5, etaMin - 4)} - ${etaMin + 6} min`;
+      return {
+        id: d.id,
+        name: d.name,
+        series: `${prefix}-Series`,
+        statusLabel: idx === 0 || activeCall ? "Now Serving" : "Next",
+        token,
+        etaMin,
+        waitRange,
+        inQueue: waiting,
+        isServing: idx === 0 || Boolean(activeCall),
+      };
+    });
+  }, [isLiveBackend, snapshot]);
+
+  const activeLandingDoctor =
+    landingDoctors.find((d) => d.id === selectedLandingDocId) ??
+    landingDoctors[0];
+
   const liveTokenMatch = isLiveBackend
     ? snapshot?.tokens.find(
         (t) => t.tokenNumber.toUpperCase() === issuedTokenNumber.toUpperCase()
@@ -394,6 +497,9 @@ export function PatientStepFlow() {
         flag("patientAge", "Enter the patient's age.");
       }
     } else {
+      if (!opNumber.trim()) {
+        flag("opNumber", "Enter your OP number.");
+      }
       if (!patientAge.trim()) {
         flag("patientAge", "Enter the patient's age.");
       }
@@ -402,6 +508,9 @@ export function PatientStepFlow() {
       } else if (phoneDigits.length < 10) {
         flag("patientPhone", "Enter a valid 10-digit phone number.");
       }
+    }
+    if (!reason.trim()) {
+      flag("reason", "Select or enter your reason for visit.");
     }
 
     setFieldErrors(nextErrors);
@@ -492,77 +601,190 @@ export function PatientStepFlow() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: direction * -slideDistance }}
               transition={viewTransition}
-              className="flex min-h-full flex-1 flex-col justify-between px-[24px] pb-[24px] pt-[20px]"
+              style={{
+                backgroundImage: "url('/images/mint-healthcare-bg.png')",
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+              }}
+              className="relative flex min-h-full flex-1 flex-col justify-between overflow-hidden pb-[18px] pt-[16px]"
             >
-              <div className="flex flex-col items-center gap-[16px]">
-                <StepProgressHeader step={1} total={5} showBrand />
-
-                <div className="mt-2 flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[var(--bg-primary)] text-[var(--text-on-primary)] shadow-[var(--shadow-primary-btn)]">
-                  <Plus aria-hidden="true" className="h-[32px] w-[32px]" strokeWidth={2.8} />
+              <div className="flex flex-col">
+                {/* Top Brand & Progress Header */}
+                <div className="px-[20px]">
+                  <StepProgressHeader step={1} total={5} showBrand />
                 </div>
 
-                <div className="flex flex-col items-center gap-[6px] text-center">
-                  <h1 className="text-balance text-[24px] font-bold leading-tight text-[var(--text-primary)]">
-                    Apollo City OPD
-                  </h1>
-                  <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-                    Greams Road, Chennai
-                  </p>
-                  <span className="mt-0.5 inline-flex items-center gap-[6px] rounded-full bg-[var(--bg-selected-card)] px-[12px] py-[6px] text-[12px] font-semibold text-[var(--text-brand)] whitespace-nowrap">
-                    <span
-                      aria-hidden="true"
-                      className="h-[6px] w-[6px] rounded-full bg-[var(--bg-primary)] animate-live-dot"
-                    />
-                    Open Now
-                  </span>
+                {/* Hero: Hospital Building (Left) + Clinic Title & Open Now (Right) */}
+                <div className="relative mt-[8px] flex items-center justify-between pr-[18px]">
+                  <div className="-ml-[4px] shrink-0">
+                    <HospitalHeroIllustration />
+                  </div>
+
+                  <div className="flex flex-1 flex-col items-center text-center">
+                    <h1 className="text-balance text-[22px] font-extrabold leading-[1.15] tracking-tight text-[var(--text-primary)]">
+                      Apollo City OPD
+                    </h1>
+                    <p className="mt-[4px] inline-flex items-center gap-[4px] text-[12px] font-medium text-[var(--text-secondary)]">
+                      Greams Road, Chennai
+                      <MapPin
+                        aria-hidden="true"
+                        className="h-[12px] w-[12px] shrink-0 text-[#2a9d8f]"
+                      />
+                    </p>
+                    <span className="mt-[8px] inline-flex items-center gap-[6px] rounded-full bg-[#d7f3ea] px-[12px] py-[4px] text-[11.5px] font-semibold text-[#177a69] whitespace-nowrap">
+                      <span
+                        aria-hidden="true"
+                        className="h-[6px] w-[6px] rounded-full bg-[#1fa18d] animate-live-dot"
+                      />
+                      Open Now
+                    </span>
+                  </div>
                 </div>
 
-                {/* Layout-matched queue card / skeleton */}
-                <div className="medicueq-card mt-1 flex w-full flex-col gap-[12px] p-[18px]">
-                  <h2 className="text-center text-[15px] font-bold text-[var(--text-primary)]">
-                    Today&apos;s Queue
-                  </h2>
-
-                  {loading && !snapshot ? (
-                    <div className="space-y-[12px] animate-pulse" aria-hidden="true">
-                      <div className="grid grid-cols-2 gap-[12px]">
-                        <div className="h-[77px] rounded-[12px] bg-[var(--bg-muted)]" />
-                        <div className="h-[77px] rounded-[12px] bg-[var(--bg-muted)]" />
-                      </div>
-                      <div className="h-[75px] rounded-[12px] bg-[var(--bg-selected-card)]" />
+                {/* Live Queue Card */}
+                <div className="px-[16px] -mt-[12px] relative z-10">
+                  <div className="medicueq-card flex w-full flex-col gap-[10px] p-[14px]">
+                    <div className="flex items-center justify-between">
+                      <h2 className="inline-flex items-center gap-[7px] text-[16px] font-bold text-[var(--text-primary)]">
+                        <Users
+                          aria-hidden="true"
+                          className="h-[18px] w-[18px] text-[var(--text-brand)]"
+                        />
+                        Live Queue
+                      </h2>
+                      <span className="inline-flex items-center gap-[5px] rounded-full bg-[#d7f3ea] px-[10px] py-[4px] text-[11px] font-semibold text-[#177a69] whitespace-nowrap">
+                        <span
+                          aria-hidden="true"
+                          className="h-[6px] w-[6px] rounded-full bg-[#1fa18d] animate-live-dot"
+                        />
+                        Real-Time
+                      </span>
                     </div>
-                  ) : (
-                    <>
-                      <div className="grid grid-cols-2 gap-[12px]">
-                        <div className="flex flex-col items-center gap-[4px] rounded-[12px] bg-[var(--bg-muted)] px-[12px] py-[14px]">
-                          <span className="text-[12px] font-medium text-[var(--text-secondary)]">
-                            Now Serving
-                          </span>
-                          <span className="text-[24px] font-bold text-[var(--text-primary)] tabular-nums">
-                            {liveNowServing}
-                          </span>
-                        </div>
-                        <div className="flex flex-col items-center gap-[4px] rounded-[12px] bg-[var(--bg-muted)] px-[12px] py-[14px]">
-                          <span className="text-[12px] font-medium text-[var(--text-secondary)]">
-                            Waiting
-                          </span>
-                          <span className="text-[24px] font-bold text-[var(--text-primary)] tabular-nums">
-                            {liveWaitingCount}
-                          </span>
-                        </div>
-                      </div>
 
-                      <div className="flex flex-col items-center gap-[4px] rounded-[12px] bg-[var(--bg-selected-card)] p-[14px]">
-                        <span className="text-[12px] font-semibold text-[var(--text-brand)]">
-                          Est. Wait Time
-                        </span>
-                        <span className="text-[22px] font-bold text-[var(--text-primary)] tabular-nums">
-                          {liveEstRange}
-                        </span>
+                    {loading && !snapshot ? (
+                      <div className="space-y-[8px] animate-pulse" aria-hidden="true">
+                        <div className="h-[58px] rounded-[14px] bg-[#e5f5f0]" />
+                        <div className="h-[58px] rounded-[14px] bg-[#f4f8fb]" />
+                        <div className="h-[58px] rounded-[14px] bg-[#f4f8fb]" />
+                        <div className="h-[54px] rounded-[14px] bg-[#eaf4fb]" />
                       </div>
-                    </>
-                  )}
+                    ) : (
+                      <>
+                        <div className="flex flex-col gap-[8px]">
+                          {landingDoctors.map((doc) => {
+                            const isSelected = activeLandingDoctor?.id === doc.id;
+                            return (
+                              <motion.button
+                                key={doc.id}
+                                type="button"
+                                whileTap={tapSpring}
+                                aria-pressed={isSelected}
+                                onClick={() => {
+                                  setSelectedLandingDocId(doc.id);
+                                  setSelectedDoctorId(doc.id);
+                                }}
+                                className={`flex w-full items-center justify-between rounded-[14px] px-[10px] py-[9px] text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                                  isSelected
+                                    ? "border border-[#bfe9dc] border-l-[4px] border-l-[#1b998b] bg-[#e5f5f0]"
+                                    : "border border-[#e6eff5] bg-[#f4f8fb] hover:bg-[#edf5f9]"
+                                }`}
+                              >
+                                <div className="flex min-w-0 items-center gap-[9px]">
+                                  <div
+                                    className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full ${
+                                      isSelected
+                                        ? "bg-[#c5ede2] text-[#177e70]"
+                                        : "bg-[#dceafa] text-[#3478c8]"
+                                    }`}
+                                  >
+                                    <Stethoscope
+                                      aria-hidden="true"
+                                      className="h-[17px] w-[17px]"
+                                    />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="truncate text-[13.5px] font-bold text-[var(--text-primary)]">
+                                      {doc.name}
+                                    </p>
+                                    <p className="text-[11px] font-medium text-[var(--text-secondary)]">
+                                      {doc.series}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-[10px]">
+                                  <div className="border-l border-[var(--border-subtle)] pl-[10px] text-left">
+                                    <p className="text-[10px] font-medium text-[var(--text-muted)]">
+                                      {doc.statusLabel}
+                                    </p>
+                                    <p className="text-[16px] font-extrabold leading-tight text-[var(--text-primary)] tabular-nums">
+                                      {doc.token}
+                                    </p>
+                                  </div>
+
+                                  <span
+                                    className={`inline-flex items-center gap-[4px] rounded-full px-[9px] py-[5px] text-[11px] font-semibold tabular-nums whitespace-nowrap ${
+                                      isSelected
+                                        ? "bg-[#c7eee3] text-[#176b5e]"
+                                        : "bg-[#e4effa] text-[#285a99]"
+                                    }`}
+                                  >
+                                    {doc.isServing ? (
+                                      <Users aria-hidden="true" className="h-[12px] w-[12px]" />
+                                    ) : (
+                                      <Clock aria-hidden="true" className="h-[12px] w-[12px]" />
+                                    )}
+                                    {doc.etaMin} min
+                                  </span>
+                                </div>
+                              </motion.button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Estimated Wait Time & In Queue Summary Bar */}
+                        <div className="flex items-center justify-between rounded-[14px] bg-[#eaf4fb] px-[12px] py-[10px]">
+                          <div className="flex items-center gap-[8px]">
+                            <Clock
+                              aria-hidden="true"
+                              className="h-[18px] w-[18px] shrink-0 text-[var(--text-brand)]"
+                            />
+                            <div>
+                              <p className="text-[10.5px] font-medium text-[var(--text-secondary)]">
+                                {activeLandingDoctor
+                                  ? `${activeLandingDoctor.name} · Est. Wait`
+                                  : "Your Estimated Wait Time"}
+                              </p>
+                              <p className="text-[14.5px] font-extrabold leading-tight text-[var(--text-primary)] tabular-nums">
+                                {activeLandingDoctor?.waitRange ?? liveEstRange}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-[8px] border-l border-[#d1e3ef] pl-[12px]">
+                            <Users
+                              aria-hidden="true"
+                              className="h-[17px] w-[17px] shrink-0 text-[var(--text-brand)]"
+                            />
+                            <div>
+                              <p className="text-[10.5px] font-medium text-[var(--text-secondary)]">
+                                In Queue
+                              </p>
+                              <p className="text-[14.5px] font-extrabold leading-tight text-[var(--text-primary)] tabular-nums">
+                                #{activeLandingDoctor?.inQueue ?? liveWaitingCount}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
+              </div>
+
+              {/* Bottom: Already have a token? + Get Your Token + Clinic Details + Emergency */}
+              <div className="mt-[14px] flex flex-col items-center px-[18px]">
+                <TokenStarBadge />
 
                 {savedToken ? (
                   <button
@@ -571,43 +793,53 @@ export function PatientStepFlow() {
                       setIssuedTokenNumber(savedToken);
                       goToStep("live");
                     }}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--bg-selected-card)] px-4 text-[12px] font-semibold text-[var(--text-brand)] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] tabular-nums"
+                    className="mt-[2px] flex flex-col items-center text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-lg px-2 py-1"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="h-[6px] w-[6px] rounded-full bg-[var(--bg-primary)] animate-live-dot"
-                    />
-                    Resume your token {savedToken}
+                    <span className="text-[16px] font-bold text-[var(--text-primary)]">
+                      Resume token {savedToken}?
+                    </span>
+                    <span className="text-[12.5px] font-medium text-[var(--text-brand)] hover:underline">
+                      Track live queue status
+                    </span>
                   </button>
                 ) : (
                   <Link
                     href="/track"
-                    className="inline-flex min-h-[44px] items-center rounded-lg px-2 text-[12px] font-semibold text-[var(--text-brand)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                    className="mt-[2px] flex flex-col items-center text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-lg px-2 py-1"
                   >
-                    Already have a token? Track live queue
+                    <span className="text-[16px] font-bold text-[var(--text-primary)]">
+                      Already have a token?
+                    </span>
+                    <span className="text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-brand)]">
+                      Track live queue status
+                    </span>
                   </Link>
                 )}
-              </div>
 
-              <div className="mt-6 flex flex-col gap-[10px]">
                 <motion.button
                   type="button"
                   whileTap={tapSpring}
                   onClick={() => goToStep("doctor")}
-                  className="medicueq-cta-primary flex min-h-[48px] w-full items-center justify-center px-[16px] text-[15px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
+                  className="medicueq-cta-primary mt-[12px] flex min-h-[50px] w-full items-center justify-center gap-[10px] px-[16px] text-[15px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
                 >
+                  <ScanLine aria-hidden="true" className="h-[18px] w-[18px]" />
                   Get Your Token
                 </motion.button>
-                  <button
-                    type="button"
-                    onClick={() => setShowClinicSheet(true)}
-                    className="flex min-h-[46px] w-full items-center justify-center rounded-[12px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-[14px] text-[14px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-muted)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
-                  >
-                    Clinic Details
-                  </button>
-                  <p className="pt-1 text-center text-[11px] font-medium text-[var(--text-muted)]">
-                    Medical emergency? Please go directly to the reception desk.
-                  </p>
+
+                <button
+                  type="button"
+                  onClick={() => setShowClinicSheet(true)}
+                  className="mt-[10px] inline-flex min-h-[36px] items-center gap-[6px] rounded-lg px-3 text-[13.5px] font-bold text-[var(--text-primary)] transition-colors hover:bg-white/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                >
+                  <Info aria-hidden="true" className="h-[15px] w-[15px] text-[var(--text-brand)]" />
+                  Clinic Details
+                  <ChevronRight aria-hidden="true" className="h-[14px] w-[14px]" />
+                </button>
+
+                <p className="mt-[4px] inline-flex items-center justify-center gap-[5px] text-center text-[10.5px] font-medium text-[var(--text-secondary)]">
+                  <Headset aria-hidden="true" className="h-[13px] w-[13px] shrink-0 text-[var(--text-secondary)]" />
+                  In case of medical emergency? Please go directly to the reception desk.
+                </p>
               </div>
             </motion.div>
           )}
@@ -620,7 +852,12 @@ export function PatientStepFlow() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: direction * -slideDistance }}
               transition={viewTransition}
-              className="flex min-h-full flex-1 flex-col justify-between px-[24px] pb-[22px] pt-[20px]"
+              style={{
+                backgroundImage: "url('/images/mint-healthcare-bg.png')",
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+              }}
+              className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[20px] pt-[16px]"
             >
               <div className="flex flex-col gap-[12px]">
                 <StepProgressHeader
@@ -643,11 +880,11 @@ export function PatientStepFlow() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search doctor by name..."
                     aria-label="Search doctor by name"
-                    className="min-h-[44px] w-full rounded-[12px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] ps-[40px] pe-[14px] text-[13px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus-visible:border-[var(--bg-primary)] focus-visible:ring-2 focus-visible:ring-[var(--bg-selected-card)]"
+                    className="min-h-[44px] w-full rounded-[14px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] ps-[40px] pe-[14px] text-[13px] text-[var(--text-primary)] shadow-xs outline-none placeholder:text-[var(--text-muted)] focus-visible:border-[var(--bg-primary)] focus-visible:ring-2 focus-visible:ring-[var(--bg-selected-card)]"
                   />
                 </div>
 
-                {/* Filter chips with shared layoutId spring pill */}
+                {/* Filter chips with Deep Navy active pill */}
                 <div className="scroller-fade-x flex items-center gap-[8px] overflow-x-auto pb-0.5 pe-4">
                   {filterChips.map((chip) => {
                     const active = selectedChip === chip;
@@ -656,10 +893,10 @@ export function PatientStepFlow() {
                         key={chip}
                         type="button"
                         onClick={() => setSelectedChip(chip)}
-                        className={`relative min-h-[36px] shrink-0 rounded-full px-[16px] text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                        className={`relative min-h-[34px] shrink-0 rounded-full px-[16px] text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
                           active
                             ? "text-[var(--text-on-primary)]"
-                            : "border border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)]"
+                            : "border border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
                         }`}
                       >
                         {active && (
@@ -670,7 +907,7 @@ export function PatientStepFlow() {
                                 ? { duration: 0 }
                                 : { type: "spring", bounce: 0, duration: 0.24 }
                             }
-                            className="absolute inset-0 rounded-full bg-[var(--bg-primary)]"
+                            className="absolute inset-0 rounded-full bg-[var(--text-primary)]"
                           />
                         )}
                         <span className="relative z-10">{chip}</span>
@@ -680,8 +917,9 @@ export function PatientStepFlow() {
                 </div>
 
                 {/* Meta row */}
-                <div className="flex items-center justify-between pt-0.5 text-[12px]">
-                  <span className="font-bold text-[var(--text-primary)] tabular-nums">
+                <div className="flex items-center justify-between pt-0.5 text-[12.5px]">
+                  <span className="inline-flex items-center gap-[6px] font-bold text-[var(--text-primary)] tabular-nums">
+                    <Users aria-hidden="true" className="h-[15px] w-[15px] text-[var(--text-primary)]" />
                     Available Doctors ({filteredDoctors.length})
                   </span>
                   <button
@@ -691,17 +929,18 @@ export function PatientStepFlow() {
                   >
                     <ArrowUpDown aria-hidden="true" className="h-3.5 w-3.5" />
                     <span>{sortByShortest ? "Shortest Wait" : "Default Order"}</span>
+                    <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
-                {/* Doctor cards with smooth layout glide */}
-                <div className="flex flex-col gap-[12px]">
+                {/* Doctor cards */}
+                <div className="flex flex-col gap-[10px]">
                   {loading && !snapshot ? (
                     [1, 2, 3].map((i) => (
                       <div
                         key={i}
                         aria-hidden="true"
-                        className="h-[148px] rounded-[20px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] animate-pulse"
+                        className="h-[144px] rounded-[20px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] animate-pulse"
                       />
                     ))
                   ) : filteredDoctors.length === 0 ? (
@@ -721,26 +960,28 @@ export function PatientStepFlow() {
                           type="button"
                           whileTap={tapSpring}
                           onClick={() => setSelectedDoctorId(doc.id)}
-                          className={`w-full rounded-[20px] border p-[15px] text-start transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                          className={`w-full rounded-[20px] border p-[14px] text-start transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
                             selected
-                              ? "border-[var(--bg-primary)] bg-[var(--bg-selected-card)] shadow-[var(--shadow-card)]"
-                              : "border-[var(--border-alpha)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] hover:border-[var(--border-subtle)]"
+                              ? "border-[1.5px] border-[var(--bg-primary)] bg-[#eef5fc] shadow-[var(--shadow-card)]"
+                              : isFastest
+                                ? "border-[1.5px] border-[#8ad6c3] bg-[#f4fbf8] shadow-[var(--shadow-card)] hover:border-[#5cc4ab]"
+                                : "border-[var(--border-alpha)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] hover:border-[var(--border-subtle)]"
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-[10px]">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-[12px]">
                               <DoctorAvatar
                                 name={doc.name}
                                 isAvailable={doc.isAvailable}
                                 selected={selected}
                               />
                               <div>
-                                <div className="flex items-center gap-1.5">
-                                  <p className="text-[15px] font-bold text-[var(--text-primary)]">
+                                <div className="flex items-center gap-2">
+                                  <p className="text-[15.5px] font-bold text-[var(--text-primary)]">
                                     {doc.name}
                                   </p>
                                   {isFastest && (
-                                    <span className="rounded-full bg-[var(--bg-highlight)] px-2 py-0.5 text-[10px] font-bold text-[var(--text-primary)] whitespace-nowrap">
+                                    <span className="rounded-full bg-[var(--bg-highlight)] px-2.5 py-0.5 text-[10.5px] font-bold text-[#144a42] whitespace-nowrap">
                                       Fastest
                                     </span>
                                   )}
@@ -748,11 +989,15 @@ export function PatientStepFlow() {
                                 <p className="text-[12px] font-medium text-[var(--text-secondary)]">
                                   {doc.specialty}
                                 </p>
+                                <p className="mt-[4px] inline-flex items-center gap-[5px] text-[11.5px] font-medium text-[var(--text-secondary)]">
+                                  <Briefcase aria-hidden="true" className="h-[12px] w-[12px] text-[var(--text-muted)]" />
+                                  {doc.experience} · {doc.cabin}
+                                </p>
                               </div>
                             </div>
 
                             <span
-                              className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border transition-colors ${
+                              className={`mt-1 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border transition-colors ${
                                 selected
                                   ? "border-[var(--bg-primary)] bg-[var(--bg-primary)] text-[var(--text-on-primary)]"
                                   : "border-[var(--border-subtle)] bg-[var(--bg-surface)]"
@@ -764,26 +1009,28 @@ export function PatientStepFlow() {
                             </span>
                           </div>
 
-                          <p className="mt-[10px] text-[12px] font-medium text-[var(--text-muted)]">
-                            {doc.experience} · {doc.cabin}
-                          </p>
-
-                          <div className="mt-[12px] flex items-center justify-between rounded-[12px] bg-[var(--bg-muted)]/60 px-3 py-2.5">
-                            <div>
-                              <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                                Estimated wait
-                              </p>
-                              <p className="text-[13px] font-bold text-[var(--text-primary)] tabular-nums">
-                                {doc.waitRange}
-                              </p>
+                          <div className="mt-[10px] grid grid-cols-2 items-center rounded-[12px] bg-[#f1f6fb] px-3 py-2.5">
+                            <div className="flex items-center gap-[8px]">
+                              <Clock aria-hidden="true" className="h-[15px] w-[15px] shrink-0 text-[var(--text-brand)]" />
+                              <div>
+                                <p className="text-[10.5px] font-medium text-[var(--text-muted)]">
+                                  Estimated wait
+                                </p>
+                                <p className="text-[13px] font-extrabold text-[var(--text-primary)] tabular-nums">
+                                  {doc.waitRange}
+                                </p>
+                              </div>
                             </div>
-                            <div className="w-[120px]">
-                              <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                                Queue
-                              </p>
-                              <p className="text-[13px] font-bold text-[var(--text-primary)] tabular-nums">
-                                {doc.patientsAhead} patients ahead
-                              </p>
+                            <div className="flex items-center gap-[8px] border-l border-[#dbe6f0] pl-3">
+                              <Users aria-hidden="true" className="h-[15px] w-[15px] shrink-0 text-[var(--text-brand)]" />
+                              <div>
+                                <p className="text-[10.5px] font-medium text-[var(--text-muted)]">
+                                  Queue
+                                </p>
+                                <p className="text-[13px] font-extrabold text-[var(--text-primary)] tabular-nums">
+                                  {doc.patientsAhead} patients ahead
+                                </p>
+                              </div>
                             </div>
                           </div>
                         </motion.button>
@@ -793,22 +1040,26 @@ export function PatientStepFlow() {
                 </div>
               </div>
 
-              {/* Bottom Continue Card */}
-              <div className="medicueq-card mt-5 flex flex-col gap-[10px] p-[15px]">
-                <p className="text-[12px] font-semibold text-[var(--text-secondary)]">
-                  Selected doctor:{" "}
-                  <span className="text-[var(--text-primary)]">
-                    {selectedDoctor.name}
-                  </span>
-                </p>
+              {/* Bottom Continue & Help Pill */}
+              <div className="mt-4 flex flex-col items-center gap-[10px]">
                 <motion.button
                   type="button"
                   whileTap={tapSpring}
                   onClick={() => goToStep("register")}
-                  className="medicueq-cta-primary flex min-h-[48px] w-full items-center justify-center px-[16px] text-[15px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
+                  className="medicueq-cta-primary flex min-h-[50px] w-full items-center justify-center gap-1.5 px-[16px] text-[15px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
                 >
                   Continue
+                  <ChevronRight aria-hidden="true" className="h-[17px] w-[17px]" />
                 </motion.button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowClinicSheet(true)}
+                  className="inline-flex min-h-[36px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                >
+                  <Info aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
+                  Need help? Contact reception desk.
+                </button>
               </div>
             </motion.div>
           )}
@@ -821,311 +1072,413 @@ export function PatientStepFlow() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: direction * -slideDistance }}
               transition={viewTransition}
-              className="flex min-h-full flex-1 flex-col gap-[14px] px-[20px] pb-[24px] pt-[18px]"
+              style={{
+                backgroundImage: "url('/images/mint-healthcare-bg.png')",
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+              }}
+              className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[20px] pt-[16px]"
             >
-              <StepProgressHeader
-                step={3}
-                total={5}
-                title="Patient Registration"
-                subtitle="Choose how you want to register."
-                onBack={() => goToStep("doctor")}
-              />
-
-              {/* Patient Type Toggle with shared layoutId highlight */}
-              <div className="grid grid-cols-2 gap-[12px]">
-                {(
-                  [
-                    { key: "new", label: "New Patient", icon: UserPlus },
-                    { key: "existing", label: "Existing Patient", icon: UserCheck },
-                  ] as const
-                ).map((tab) => {
-                  const Icon = tab.icon;
-                  const active = patientType === tab.key;
-                  return (
-                    <motion.button
-                      key={tab.key}
-                      type="button"
-                      whileTap={tapSpring}
-                      onClick={() => {
-                        setPatientType(tab.key);
-                        setFieldErrors({});
-                      }}
-                      className={`relative flex min-h-[82px] flex-col items-center justify-center gap-[8px] rounded-[16px] border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
-                        active
-                          ? "border-[var(--bg-primary)] text-[var(--text-brand)]"
-                          : "border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="patient-type-bg"
-                          transition={
-                            prefersReduced
-                              ? { duration: 0 }
-                              : { type: "spring", bounce: 0, duration: 0.26 }
-                          }
-                          className="absolute inset-0 rounded-[15px] bg-[var(--bg-selected-card)]"
-                        />
-                      )}
-                      <Icon aria-hidden="true" className="relative z-10 h-[22px] w-[22px]" />
-                      <span className="relative z-10 text-[14px] font-bold whitespace-nowrap">
-                        {tab.label}
-                      </span>
-                    </motion.button>
-                  );
-                })}
-              </div>
-
-              {/* Form Card with full inline validation */}
               <form
                 noValidate
                 onSubmit={handleRegistrationSubmit}
-                className="medicueq-card flex flex-col gap-[12px] p-[18px]"
+                className="flex flex-1 flex-col justify-between gap-[14px]"
               >
-                <div>
-                  <h2 className="text-[17px] font-bold text-[var(--text-primary)]">
-                    {patientType === "new"
-                      ? "New Patient Registration"
-                      : "Existing Patient Check-In"}
-                  </h2>
-                  <p className="mt-[4px] text-[12px] text-[var(--text-secondary)]">
-                    {patientType === "new"
-                      ? "Enter your details to register with the clinic."
-                      : "Enter your OP number and visit details."}
-                  </p>
-                </div>
-
-                <div className="flex flex-col gap-[5px]">
-                  <label
-                    htmlFor="patient-name"
-                    className="text-[12px] font-semibold text-[var(--text-primary)]"
-                  >
-                    Patient Name *
-                  </label>
-                  <input
-                    ref={nameRef}
-                    id="patient-name"
-                    type="text"
-                    autoComplete="name"
-                    aria-invalid={Boolean(fieldErrors.patientName)}
-                    aria-describedby={fieldErrors.patientName ? "err-name" : undefined}
-                    value={patientName}
-                    onChange={(e) => {
-                      setPatientName(e.target.value);
-                      clearFieldError("patientName");
-                    }}
-                    placeholder="Enter your full name"
-                    className={inputClass(Boolean(fieldErrors.patientName))}
+                <div className="flex flex-col gap-[12px]">
+                  <StepProgressHeader
+                    step={3}
+                    total={5}
+                    title="Patient Registration"
+                    subtitle="Choose how you want to register."
+                    onBack={() => goToStep("doctor")}
                   />
-                  <FieldError id="err-name" message={fieldErrors.patientName} />
-                </div>
 
-                {patientType === "new" ? (
-                  <>
-                    <div className="flex flex-col gap-[5px]">
-                      <label
-                        htmlFor="patient-phone"
-                        className="text-[12px] font-semibold text-[var(--text-primary)]"
-                      >
-                        Phone Number (OTP) *
-                      </label>
-                      <input
-                        ref={phoneRef}
-                        id="patient-phone"
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="tel"
-                        aria-invalid={Boolean(fieldErrors.patientPhone)}
-                        aria-describedby={fieldErrors.patientPhone ? "err-phone" : undefined}
-                        value={patientPhone}
-                        onChange={(e) => {
-                          setPatientPhone(e.target.value);
-                          clearFieldError("patientPhone");
-                        }}
-                        placeholder="+91 98765 43210"
-                        className={inputClass(Boolean(fieldErrors.patientPhone))}
-                      />
-                      <FieldError id="err-phone" message={fieldErrors.patientPhone} />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-[10px]">
-                      <div className="flex flex-col gap-[5px]">
-                        <label
-                          htmlFor="patient-age"
-                          className="text-[12px] font-semibold text-[var(--text-primary)]"
-                        >
-                          Age *
-                        </label>
-                        <input
-                          ref={ageRef}
-                          id="patient-age"
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={120}
-                          aria-invalid={Boolean(fieldErrors.patientAge)}
-                          aria-describedby={fieldErrors.patientAge ? "err-age" : undefined}
-                          value={patientAge}
-                          onChange={(e) => {
-                            setPatientAge(e.target.value);
-                            clearFieldError("patientAge");
-                          }}
-                          placeholder="28"
-                          className={inputClass(Boolean(fieldErrors.patientAge))}
-                        />
-                        <FieldError id="err-age" message={fieldErrors.patientAge} />
-                      </div>
-                      <div className="flex flex-col gap-[5px]">
-                        <label
-                          htmlFor="patient-gender"
-                          className="text-[12px] font-semibold text-[var(--text-primary)]"
-                        >
-                          Gender
-                        </label>
-                        <select
-                          id="patient-gender"
-                          value={patientGender}
-                          onChange={(e) => setPatientGender(e.target.value)}
-                          className={inputClass(false)}
-                        >
-                          <option value="">Select</option>
-                          <option value="Male">Male</option>
-                          <option value="Female">Female</option>
-                          <option value="Other">Other</option>
-                        </select>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="grid grid-cols-2 gap-[10px]">
-                      <div className="flex flex-col gap-[5px]">
-                        <label
-                          htmlFor="op-number"
-                          className="text-[12px] font-semibold text-[var(--text-primary)]"
-                        >
-                          OP Number (optional)
-                        </label>
-                        <input
-                          ref={opRef}
-                          id="op-number"
-                          type="text"
-                          value={opNumber}
-                          onChange={(e) => setOpNumber(e.target.value)}
-                          placeholder="OP-2026-4418"
-                          className={inputClass(false)}
-                        />
-                      </div>
-                      <div className="flex flex-col gap-[5px]">
-                        <label
-                          htmlFor="existing-age"
-                          className="text-[12px] font-semibold text-[var(--text-primary)]"
-                        >
-                          Age *
-                        </label>
-                        <input
-                          ref={ageRef}
-                          id="existing-age"
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={120}
-                          aria-invalid={Boolean(fieldErrors.patientAge)}
-                          aria-describedby={fieldErrors.patientAge ? "err-age-ex" : undefined}
-                          value={patientAge}
-                          onChange={(e) => {
-                            setPatientAge(e.target.value);
-                            clearFieldError("patientAge");
-                          }}
-                          placeholder="28"
-                          className={inputClass(Boolean(fieldErrors.patientAge))}
-                        />
-                        <FieldError id="err-age-ex" message={fieldErrors.patientAge} />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-[5px]">
-                      <label
-                        htmlFor="existing-phone"
-                        className="text-[12px] font-semibold text-[var(--text-primary)]"
-                      >
-                        Phone Number *
-                      </label>
-                      <input
-                        ref={phoneRef}
-                        id="existing-phone"
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="tel"
-                        aria-invalid={Boolean(fieldErrors.patientPhone)}
-                        aria-describedby={fieldErrors.patientPhone ? "err-phone-ex" : undefined}
-                        value={patientPhone}
-                        onChange={(e) => {
-                          setPatientPhone(e.target.value);
-                          clearFieldError("patientPhone");
-                        }}
-                        placeholder="+91 98765 43210"
-                        className={inputClass(Boolean(fieldErrors.patientPhone))}
-                      />
-                      <FieldError id="err-phone-ex" message={fieldErrors.patientPhone} />
-                    </div>
-                  </>
-                )}
-
-                <div className="flex flex-col gap-[8px]">
-                  <label
-                    htmlFor="visit-reason"
-                    className="text-[12px] font-semibold text-[var(--text-primary)]"
-                  >
-                    Reason for Visit (optional)
-                  </label>
-                  <div className="flex flex-wrap gap-[8px]">
-                    {REASON_PRESETS.map((preset) => {
-                      const active = reason.trim().toLowerCase() === preset.toLowerCase();
+                  {/* Segmented Horizontal Toggle: New Patient / Existing Patient */}
+                  <div className="grid grid-cols-2 rounded-[18px] bg-white/80 p-[4px] shadow-xs border border-[var(--border-alpha)]">
+                    {(
+                      [
+                        { key: "new", label: "New Patient", icon: UserPlus },
+                        { key: "existing", label: "Existing Patient", icon: UserCheck },
+                      ] as const
+                    ).map((tab) => {
+                      const Icon = tab.icon;
+                      const active = patientType === tab.key;
                       return (
-                        <button
-                          key={preset}
+                        <motion.button
+                          key={tab.key}
                           type="button"
-                          onClick={() => setReason(active ? "" : preset)}
-                          className={`min-h-[34px] rounded-full border px-3 text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                          whileTap={tapSpring}
+                          onClick={() => {
+                            setPatientType(tab.key);
+                            setFieldErrors({});
+                          }}
+                          className={`relative flex min-h-[44px] items-center justify-center gap-[8px] rounded-[14px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
                             active
-                              ? "border-[var(--bg-primary)] bg-[var(--bg-selected-card)] text-[var(--text-brand)]"
-                              : "border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-muted)]"
+                              ? "text-[var(--text-primary)]"
+                              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                           }`}
                         >
-                          {preset}
-                        </button>
+                          {active && (
+                            <motion.span
+                              layoutId="patient-type-bg"
+                              transition={
+                                prefersReduced
+                                  ? { duration: 0 }
+                                  : { type: "spring", bounce: 0, duration: 0.26 }
+                              }
+                              className="absolute inset-0 rounded-[14px] border border-[#79cfb9] bg-[#c9f0e6]"
+                            />
+                          )}
+                          <Icon aria-hidden="true" className="relative z-10 h-[17px] w-[17px]" />
+                          <span className="relative z-10 text-[13.5px] font-bold whitespace-nowrap">
+                            {tab.label}
+                          </span>
+                        </motion.button>
                       );
                     })}
                   </div>
-                  <input
-                    ref={reasonRef}
-                    id="visit-reason"
-                    type="text"
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    placeholder="Or type briefly (e.g. headache, cough)"
-                    className={inputClass(false)}
-                  />
+
+                  {/* Form Card */}
+                  <div className="medicueq-card flex flex-col gap-[12px] p-[16px]">
+                    <div className="flex items-center gap-[10px]">
+                      <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[#e6f3fa] text-[var(--text-brand)]">
+                        <User aria-hidden="true" className="h-[18px] w-[18px]" />
+                      </div>
+                      <div>
+                        <h2 className="text-[16px] font-bold text-[var(--text-primary)]">
+                          {patientType === "new"
+                            ? "New Patient Registration"
+                            : "Existing Patient Check-In"}
+                        </h2>
+                        <p className="text-[11.5px] text-[var(--text-secondary)]">
+                          {patientType === "new"
+                            ? "Enter your details to register with the clinic."
+                            : "Enter your OP number and visit details."}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Patient Name */}
+                    <div className="flex flex-col gap-[5px]">
+                      <label
+                        htmlFor="patient-name"
+                        className="text-[12px] font-semibold text-[var(--text-primary)]"
+                      >
+                        Patient Name *
+                      </label>
+                      <div className="relative">
+                        <User
+                          aria-hidden="true"
+                          className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
+                        />
+                        <input
+                          ref={nameRef}
+                          id="patient-name"
+                          type="text"
+                          autoComplete="name"
+                          aria-invalid={Boolean(fieldErrors.patientName)}
+                          aria-describedby={fieldErrors.patientName ? "err-name" : undefined}
+                          value={patientName}
+                          onChange={(e) => {
+                            setPatientName(e.target.value);
+                            clearFieldError("patientName");
+                          }}
+                          placeholder="Enter your full name"
+                          className={`${inputClass(Boolean(fieldErrors.patientName))} ps-[36px]`}
+                        />
+                      </div>
+                      <FieldError id="err-name" message={fieldErrors.patientName} />
+                    </div>
+
+                    {patientType === "new" ? (
+                      <>
+                        {/* Phone Number */}
+                        <div className="flex flex-col gap-[5px]">
+                          <label
+                            htmlFor="patient-phone"
+                            className="text-[12px] font-semibold text-[var(--text-primary)]"
+                          >
+                            Phone Number *
+                          </label>
+                          <div className="relative">
+                            <Phone
+                              aria-hidden="true"
+                              className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
+                            />
+                            <input
+                              ref={phoneRef}
+                              id="patient-phone"
+                              type="tel"
+                              inputMode="tel"
+                              autoComplete="tel"
+                              aria-invalid={Boolean(fieldErrors.patientPhone)}
+                              aria-describedby={fieldErrors.patientPhone ? "err-phone" : undefined}
+                              value={patientPhone}
+                              onChange={(e) => {
+                                setPatientPhone(e.target.value);
+                                clearFieldError("patientPhone");
+                              }}
+                              placeholder="+91 98765 43210"
+                              className={`${inputClass(Boolean(fieldErrors.patientPhone))} ps-[36px]`}
+                            />
+                          </div>
+                          <FieldError id="err-phone" message={fieldErrors.patientPhone} />
+                        </div>
+
+                        {/* Age & Gender */}
+                        <div className="grid grid-cols-2 gap-[10px]">
+                          <div className="flex flex-col gap-[5px]">
+                            <label
+                              htmlFor="patient-age"
+                              className="text-[12px] font-semibold text-[var(--text-primary)]"
+                            >
+                              Age *
+                            </label>
+                            <div className="relative">
+                              <Calendar
+                                aria-hidden="true"
+                                className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
+                              />
+                              <input
+                                ref={ageRef}
+                                id="patient-age"
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                max={120}
+                                aria-invalid={Boolean(fieldErrors.patientAge)}
+                                aria-describedby={fieldErrors.patientAge ? "err-age" : undefined}
+                                value={patientAge}
+                                onChange={(e) => {
+                                  setPatientAge(e.target.value);
+                                  clearFieldError("patientAge");
+                                }}
+                                placeholder="28"
+                                className={`${inputClass(Boolean(fieldErrors.patientAge))} ps-[36px]`}
+                              />
+                            </div>
+                            <FieldError id="err-age" message={fieldErrors.patientAge} />
+                          </div>
+
+                          <div className="flex flex-col gap-[5px]">
+                            <label
+                              htmlFor="patient-gender"
+                              className="text-[12px] font-semibold text-[var(--text-primary)]"
+                            >
+                              Gender
+                            </label>
+                            <div className="relative">
+                              <Users
+                                aria-hidden="true"
+                                className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
+                              />
+                              <select
+                                id="patient-gender"
+                                value={patientGender}
+                                onChange={(e) => setPatientGender(e.target.value)}
+                                className={`${inputClass(false)} ps-[36px]`}
+                              >
+                                <option value="">Select</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {/* Existing Patient: OP Number & Age */}
+                        <div className="grid grid-cols-2 gap-[10px]">
+                          <div className="flex flex-col gap-[5px]">
+                            <label
+                              htmlFor="op-number"
+                              className="text-[12px] font-semibold text-[var(--text-primary)]"
+                            >
+                              OP Number *
+                            </label>
+                            <div className="relative">
+                              <Hash
+                                aria-hidden="true"
+                                className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
+                              />
+                              <input
+                                ref={opRef}
+                                id="op-number"
+                                type="text"
+                                aria-invalid={Boolean(fieldErrors.opNumber)}
+                                aria-describedby={fieldErrors.opNumber ? "err-op" : undefined}
+                                value={opNumber}
+                                onChange={(e) => {
+                                  setOpNumber(e.target.value);
+                                  clearFieldError("opNumber");
+                                }}
+                                placeholder="OP-2026-4418"
+                                className={`${inputClass(Boolean(fieldErrors.opNumber))} ps-[34px]`}
+                              />
+                            </div>
+                            <FieldError id="err-op" message={fieldErrors.opNumber} />
+                          </div>
+                          <div className="flex flex-col gap-[5px]">
+                            <label
+                              htmlFor="existing-age"
+                              className="text-[12px] font-semibold text-[var(--text-primary)]"
+                            >
+                              Age *
+                            </label>
+                            <div className="relative">
+                              <Calendar
+                                aria-hidden="true"
+                                className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
+                              />
+                              <input
+                                ref={ageRef}
+                                id="existing-age"
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                max={120}
+                                aria-invalid={Boolean(fieldErrors.patientAge)}
+                                aria-describedby={fieldErrors.patientAge ? "err-age-ex" : undefined}
+                                value={patientAge}
+                                onChange={(e) => {
+                                  setPatientAge(e.target.value);
+                                  clearFieldError("patientAge");
+                                }}
+                                placeholder="28"
+                                className={`${inputClass(Boolean(fieldErrors.patientAge))} ps-[36px]`}
+                              />
+                            </div>
+                            <FieldError id="err-age-ex" message={fieldErrors.patientAge} />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-[5px]">
+                          <label
+                            htmlFor="existing-phone"
+                            className="text-[12px] font-semibold text-[var(--text-primary)]"
+                          >
+                            Phone Number *
+                          </label>
+                          <div className="relative">
+                            <Phone
+                              aria-hidden="true"
+                              className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
+                            />
+                            <input
+                              ref={phoneRef}
+                              id="existing-phone"
+                              type="tel"
+                              inputMode="tel"
+                              autoComplete="tel"
+                              aria-invalid={Boolean(fieldErrors.patientPhone)}
+                              aria-describedby={fieldErrors.patientPhone ? "err-phone-ex" : undefined}
+                              value={patientPhone}
+                              onChange={(e) => {
+                                setPatientPhone(e.target.value);
+                                clearFieldError("patientPhone");
+                              }}
+                              placeholder="+91 98765 43210"
+                              className={`${inputClass(Boolean(fieldErrors.patientPhone))} ps-[36px]`}
+                            />
+                          </div>
+                          <FieldError id="err-phone-ex" message={fieldErrors.patientPhone} />
+                        </div>
+                      </>
+                    )}
+
+                    {/* Reason for Visit */}
+                    <div className="flex flex-col gap-[8px]">
+                      <label
+                        htmlFor="visit-reason"
+                        className="inline-flex items-center gap-[6px] text-[12px] font-semibold text-[var(--text-primary)]"
+                      >
+                        <ClipboardList aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
+                        <span>Reason for Visit *</span>
+                      </label>
+
+                      <div className="flex flex-wrap gap-[7px]">
+                        {REASON_PRESETS.map((preset) => {
+                          const PresetIcon = preset.icon;
+                          const active =
+                            reason.trim().toLowerCase() === preset.label.toLowerCase();
+                          return (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() => {
+                                setReason(active ? "" : preset.label);
+                                clearFieldError("reason");
+                              }}
+                              className={`inline-flex min-h-[34px] items-center gap-[5px] rounded-full border px-3 text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                                active
+                                  ? "border-[#79cfb9] bg-[#c9f0e6] text-[#144a42]"
+                                  : "border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                              }`}
+                            >
+                              <PresetIcon aria-hidden="true" className="h-[13px] w-[13px]" />
+                              {preset.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="relative">
+                        <Pencil
+                          aria-hidden="true"
+                          className="pointer-events-none absolute start-[12px] top-1/2 h-[14px] w-[14px] -translate-y-1/2 text-[var(--text-muted)]"
+                        />
+                        <input
+                          ref={reasonRef}
+                          id="visit-reason"
+                          type="text"
+                          aria-invalid={Boolean(fieldErrors.reason)}
+                          aria-describedby={fieldErrors.reason ? "err-reason" : undefined}
+                          value={reason}
+                          onChange={(e) => {
+                            setReason(e.target.value);
+                            clearFieldError("reason");
+                          }}
+                          placeholder="Or type briefly (e.g. headache, cough)"
+                          className={`${inputClass(Boolean(fieldErrors.reason))} ps-[34px]`}
+                        />
+                      </div>
+                      <FieldError id="err-reason" message={fieldErrors.reason} />
+                    </div>
+
+                    {formError && (
+                      <p
+                        role="alert"
+                        className="rounded-[10px] border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3 py-2 text-[12px] font-semibold text-[var(--status-error)]"
+                      >
+                        {formError}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
-                {formError && (
-                  <p
-                    role="alert"
-                    className="rounded-[10px] border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3 py-2 text-[12px] font-semibold text-[var(--status-error)]"
+                {/* Bottom Continue & Reception Help Pill */}
+                <div className="flex flex-col items-center gap-[10px]">
+                  <motion.button
+                    type="submit"
+                    disabled={submitting}
+                    whileTap={tapSpring}
+                    className="medicueq-cta-primary flex min-h-[50px] w-full items-center justify-center gap-2 px-[16px] text-[15px] font-bold disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
                   >
-                    {formError}
-                  </p>
-                )}
+                    {submitting ? "Generating Token..." : "Continue"}
+                    {!submitting && <ArrowRight aria-hidden="true" className="h-[17px] w-[17px]" />}
+                  </motion.button>
 
-                <motion.button
-                  type="submit"
-                  disabled={submitting}
-                  whileTap={tapSpring}
-                  className="medicueq-cta-primary mt-1 flex min-h-[48px] w-full items-center justify-center px-[16px] text-[15px] font-semibold disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
-                >
-                  {submitting ? "Generating Token..." : "Continue"}
-                </motion.button>
+                  <button
+                    type="button"
+                    onClick={() => setShowClinicSheet(true)}
+                    className="inline-flex min-h-[36px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                  >
+                    <Info aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
+                    Need help? Contact reception desk.
+                  </button>
+                </div>
               </form>
             </motion.div>
           )}
@@ -1138,9 +1491,14 @@ export function PatientStepFlow() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: direction * -slideDistance }}
               transition={viewTransition}
-              className="flex min-h-full flex-1 flex-col justify-between px-[24px] pb-[24px] pt-[20px]"
+              style={{
+                backgroundImage: "url('/images/mint-healthcare-bg.png')",
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+              }}
+              className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[24px] pt-[16px]"
             >
-              <div className="flex flex-col items-center gap-[16px]">
+              <div className="flex flex-col items-center gap-[14px]">
                 <StepProgressHeader
                   step={4}
                   total={5}
@@ -1148,79 +1506,182 @@ export function PatientStepFlow() {
                   onBack={() => goToStep("register")}
                 />
 
+                {/* Celebratory Mint Checkmark Ring with SVG Stroke-Draw */}
                 <motion.div
-                  initial={prefersReduced ? false : { scale: 0.85, opacity: 0 }}
+                  initial={prefersReduced ? false : { scale: 0.8, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: "spring", bounce: 0, duration: 0.34 }}
-                  className="mt-2 flex h-[64px] w-[64px] items-center justify-center rounded-full bg-[var(--bg-selected-card)] text-[var(--status-success)]"
+                  transition={{ type: "spring", bounce: 0, duration: 0.32 }}
+                  className="relative mt-2 flex h-[74px] w-[74px] items-center justify-center rounded-full border-[3px] border-[#d3f2e7] bg-gradient-to-b from-[#e8faf3] to-[#ccf2e4] text-[#0f9d58] shadow-xs"
                 >
-                  <Check aria-hidden="true" className="h-[28px] w-[28px]" strokeWidth={2.8} />
+                  <svg
+                    width="34"
+                    height="34"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <motion.path
+                      d="M5 12.5L9.5 17L19 7.5"
+                      stroke="currentColor"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      initial={prefersReduced ? false : { pathLength: 0, opacity: 0 }}
+                      animate={{ pathLength: 1, opacity: 1 }}
+                      transition={{ duration: 0.34, delay: 0.08, ease: "easeOut" }}
+                    />
+                  </svg>
+                  <motion.svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    aria-hidden="true"
+                    initial={prefersReduced ? false : { scale: 0.5, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: "spring", bounce: 0, duration: 0.28, delay: 0.24 }}
+                    className="pointer-events-none absolute -right-4 -top-1 text-[#0f9d58]"
+                  >
+                    <path
+                      d="M4 12L10 6M7 16L15 15"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                    />
+                  </motion.svg>
                 </motion.div>
 
-                <h2 className="text-balance text-center text-[22px] font-bold text-[var(--text-primary)]">
+                <motion.h2
+                  initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.26, delay: 0.08, ease: "easeOut" }}
+                  className="text-balance text-center text-[22px] font-extrabold text-[var(--text-primary)]"
+                >
                   Your Token is Confirmed!
-                </h2>
+                </motion.h2>
 
+                {/* Token Number Card with Freshly-Issued Sheen & Copy Morph */}
                 <motion.button
                   type="button"
+                  initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ type: "spring", bounce: 0, duration: 0.32, delay: 0.14 }}
                   whileTap={tapSpring}
                   onClick={async () => {
                     await navigator.clipboard?.writeText(issuedTokenNumber).catch(() => {});
+                    setCopiedToken(true);
                     showToast(`Copied token ${issuedTokenNumber}.`);
+                    setTimeout(() => setCopiedToken(false), 2000);
                   }}
                   aria-label={`Copy token number ${issuedTokenNumber}`}
-                  className="medicueq-card flex w-full flex-col items-center gap-[12px] p-[24px] text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                  className="medicueq-card relative flex w-full flex-col items-center gap-[12px] overflow-hidden px-[16px] py-[22px] text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
                 >
-                  <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--text-muted)]">
+                  {!prefersReduced && (
+                    <motion.span
+                      aria-hidden="true"
+                      initial={{ x: "-120%" }}
+                      animate={{ x: "240%" }}
+                      transition={{ duration: 0.9, delay: 0.3, ease: "easeInOut" }}
+                      className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+                    />
+                  )}
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-secondary)]">
                     <span>Token Number</span>
-                    <Copy aria-hidden="true" className="h-3.5 w-3.5" />
+                    {copiedToken ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#d7f3ea] px-2 py-0.5 text-[11px] font-bold text-[#177a69]">
+                        <Check aria-hidden="true" className="h-[11px] w-[11px]" strokeWidth={3} />
+                        Copied
+                      </span>
+                    ) : (
+                      <Copy aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-muted)]" />
+                    )}
                   </span>
-                  <p className="text-[48px] font-bold leading-none text-[var(--text-brand)] tabular-nums">
+                  <p className="py-1 text-[46px] font-extrabold leading-[1.05] tracking-tight text-[#1565d8] tabular-nums">
                     {issuedTokenNumber}
                   </p>
-                  <p className="text-[13px] font-semibold text-[var(--text-secondary)]">
-                    {selectedDoctor.name} · {selectedDoctor.cabin} ·{" "}
-                    {selectedDoctor.departmentName}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-x-[12px] gap-y-1.5 pt-0.5 text-[12.5px] font-semibold text-[var(--text-primary)]">
+                    <span className="inline-flex items-center gap-[5px]">
+                      <User aria-hidden="true" className="h-[15px] w-[15px] text-[#1565d8]" />
+                      {selectedDoctor.name}
+                    </span>
+                    <span aria-hidden="true" className="h-[14px] w-px bg-[#cbd8e4]" />
+                    <span className="inline-flex items-center gap-[5px]">
+                      <Armchair aria-hidden="true" className="h-[15px] w-[15px] text-[#1565d8]" />
+                      {selectedDoctor.cabin}
+                    </span>
+                    <span aria-hidden="true" className="h-[14px] w-px bg-[#cbd8e4]" />
+                    <span className="inline-flex items-center gap-[5px]">
+                      <Stethoscope aria-hidden="true" className="h-[15px] w-[15px] text-[#1565d8]" />
+                      {selectedDoctor.departmentName}
+                    </span>
+                  </div>
                 </motion.button>
 
-                <p className="text-center text-[12px] font-medium text-[var(--text-secondary)]">
-                  Please arrive near {selectedDoctor.cabin} about 10 minutes before your estimated call.
-                </p>
+                {/* Arrival Callout Banner */}
+                <motion.div
+                  initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.26, delay: 0.22, ease: "easeOut" }}
+                  className="flex w-full items-center gap-[12px] rounded-[14px] bg-[#e6f6f4] px-[14px] py-[12px] border border-[#cdece7]"
+                >
+                  <Clock
+                    aria-hidden="true"
+                    className="h-[22px] w-[22px] shrink-0 text-[var(--text-brand)] animate-live-dot"
+                  />
+                  <p className="text-[12.5px] font-medium leading-snug text-[var(--text-primary)]">
+                    Please arrive near{" "}
+                    <span className="font-bold text-[var(--text-brand)]">
+                      {selectedDoctor.cabin}
+                    </span>{" "}
+                    about{" "}
+                    <span className="font-bold text-[var(--text-brand)]">
+                      10 minutes
+                    </span>{" "}
+                    before your estimated call.
+                  </p>
+                </motion.div>
 
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="no-print inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold text-[var(--text-brand)] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                  className="no-print inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-[13px] font-bold text-[var(--text-brand)] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
                 >
-                  <Printer aria-hidden="true" className="h-3.5 w-3.5" />
+                  <Printer aria-hidden="true" className="h-[15px] w-[15px]" />
                   <span>Print or save slip</span>
                 </button>
 
                 {!isLiveBackend && (
-                  <p className="text-center text-[11px] font-medium text-[var(--text-muted)]">
-                    Preview mode — connect PostgreSQL in{" "}
-                    <code className="font-semibold">.env</code> to save live tokens.
-                  </p>
+                  <div className="flex w-full items-center gap-3 px-2">
+                    <span className="h-px flex-1 bg-[var(--border-subtle)]" />
+                    <p className="text-center text-[11px] font-medium text-[var(--text-muted)]">
+                      Preview mode — connect PostgreSQL in{" "}
+                      <code className="font-semibold">.env</code> to save live tokens.
+                    </p>
+                    <span className="h-px flex-1 bg-[var(--border-subtle)]" />
+                  </div>
                 )}
               </div>
 
-              <div className="mt-8 flex flex-col gap-[10px]">
+              {/* Bottom Thumb-Zone Actions */}
+              <div className="mt-4 flex flex-col gap-[10px]">
                 <motion.button
                   type="button"
                   whileTap={tapSpring}
                   onClick={() => goToStep("live")}
-                  className="medicueq-cta-primary flex min-h-[48px] w-full items-center justify-center px-[16px] text-[15px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
+                  className="medicueq-cta-primary relative flex min-h-[50px] w-full items-center justify-center gap-2 px-[16px] text-[15px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
                 >
-                  Track Live Queue
+                  <BarChart2 aria-hidden="true" className="h-[17px] w-[17px]" />
+                  <span>Track Live Queue</span>
+                  <ChevronRight aria-hidden="true" className="absolute right-[16px] h-[17px] w-[17px]" />
                 </motion.button>
                 <motion.button
                   type="button"
                   whileTap={tapSpring}
                   onClick={handleShareToken}
-                  className="flex min-h-[46px] w-full items-center justify-center rounded-[12px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-[14px] text-[14px] font-semibold text-[var(--text-brand)] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-[var(--bg-primary)] bg-[var(--bg-surface)] px-[14px] text-[14px] font-bold text-[var(--text-brand)] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
                 >
-                  Share Token with Family
+                  <Users aria-hidden="true" className="h-[17px] w-[17px]" />
+                  <span>Share Token with Family</span>
                 </motion.button>
               </div>
             </motion.div>
