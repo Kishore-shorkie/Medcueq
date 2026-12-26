@@ -1,0 +1,98 @@
+// MediCueQ — Database-portable Prisma schema (default: PostgreSQL)
+// Works seamlessly with Supabase, Neon, Railway, AWS RDS, or local PostgreSQL.
+// To switch to another database provider (e.g. mysql, sqlite, sqlserver),
+// change `provider` below, update `DATABASE_URL`, and run `npx prisma db push`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  // For Supabase connection pooling (PgBouncer), you can also uncomment:
+  // directUrl = env("DIRECT_URL")
+}
+
+enum DoctorStatus {
+  active
+  break
+  offline
+}
+
+enum TokenPriority {
+  normal
+  priority
+  emergency
+}
+
+enum TokenStatus {
+  waiting
+  calling
+  serving
+  hold
+  completed
+  skipped
+}
+
+model Department {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  name          String
+  floor         String
+  avgServiceMin Int      @default(10) @map("avg_service_min")
+  color         String   @default("#0B6E69")
+  description   String   @default("")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  doctors Doctor[]
+  tokens  Token[]
+
+  @@map("departments")
+}
+
+model Doctor {
+  id            String       @id @default(cuid())
+  name          String
+  specialty     String
+  departmentId  String       @map("department_id")
+  cabin         String
+  status        DoctorStatus @default(active)
+  avgConsultMin Int          @default(10) @map("avg_consult_min")
+  createdAt     DateTime     @default(now()) @map("created_at")
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  tokens     Token[]
+
+  @@map("doctors")
+}
+
+model Token {
+  id           Int           @id @default(autoincrement())
+  tokenNumber  String        @map("token_number")
+  sequence     Int
+  departmentId String        @map("department_id")
+  doctorId     String?       @map("doctor_id")
+  patientName  String        @map("patient_name")
+  patientPhone String?       @map("patient_phone")
+  patientType  String        @default("new") @map("patient_type")
+  patientAge   Int?          @map("patient_age")
+  patientGender String?      @map("patient_gender")
+  opNumber     String?       @map("op_number")
+  reason       String?
+  priority     TokenPriority @default(normal)
+  status       TokenStatus   @default(waiting)
+  recallCount  Int           @default(0) @map("recall_count")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  calledAt     DateTime?     @map("called_at")
+  servingAt    DateTime?     @map("serving_at")
+  completedAt  DateTime?     @map("completed_at")
+  dayKey       String        @map("day_key")
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  doctor     Doctor?    @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+
+  @@index([dayKey, status], map: "idx_tokens_day_status")
+  @@index([tokenNumber], map: "idx_tokens_number")
+  @@map("tokens")
+}
