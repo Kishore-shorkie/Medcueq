@@ -640,6 +640,50 @@ export default function ConsolePage() {
       {/* Main Dashboard Workspace */}
       <main className="flex-1 px-[16px] py-[20px] sm:px-[28px] sm:py-[22px]">
         <div className="mx-auto flex max-w-[1220px] flex-col gap-[18px]">
+          {/* Tablet & Mobile Navigation Pill Bar (< lg) */}
+          <nav
+            aria-label="Receptionist mobile navigation"
+            className="lg:hidden flex items-center gap-2 overflow-x-auto pb-1"
+          >
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.key;
+              return (
+                <button
+                  key={`mob-${item.key}`}
+                  type="button"
+                  onClick={() => setActiveTab(item.key)}
+                  className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                    active
+                      ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)]"
+                      : "border border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                  }`}
+                >
+                  <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                  {typeof item.badge === "number" && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums ${
+                        active
+                          ? "bg-[var(--bg-surface)] text-[var(--text-brand)]"
+                          : "bg-[var(--bg-selected-card)] text-[var(--text-brand)]"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            <Link
+              href="/display"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-4 text-[13px] font-semibold text-[var(--text-secondary)] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+            >
+              <MonitorPlay aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <span>TV Display</span>
+            </Link>
+          </nav>
+
           {/* Header Row */}
           <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>

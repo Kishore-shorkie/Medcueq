@@ -445,7 +445,7 @@ export default function AdminDashboardPage() {
       }}
     >
       {/* Left Sidebar */}
-      <aside className="w-[212px] xl:w-[232px] shrink-0 bg-white/92 backdrop-blur-md border-r border-[#DCEAF7] flex flex-col justify-between px-3.5 py-4 select-none">
+      <aside className="hidden md:flex w-[212px] xl:w-[232px] shrink-0 bg-white/92 backdrop-blur-md border-r border-[#DCEAF7] flex-col justify-between px-3.5 py-4 select-none">
         <div className="space-y-4">
           {/* Brand */}
           <div className="px-1">
@@ -592,7 +592,48 @@ export default function AdminDashboardPage() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 px-5 xl:px-7 py-4 flex flex-col gap-4">
+      <main className="flex-1 min-w-0 px-4 sm:px-5 xl:px-7 py-4 flex flex-col gap-4">
+        {/* Tablet Portrait & Mobile Navigation Pill Bar (< md) */}
+        <nav
+          aria-label="Admin mobile navigation"
+          className="md:hidden flex items-center gap-2 overflow-x-auto pb-1"
+        >
+          {(
+            [
+              { key: "settings", label: "Admin Settings" },
+              { key: "reports", label: "Reports" },
+            ] as const
+          ).map((item) => {
+            const active = activeTab === item.key;
+            return (
+              <button
+                key={`mob-${item.key}`}
+                type="button"
+                onClick={() => setActiveTab(item.key)}
+                className={`inline-flex min-h-[44px] shrink-0 items-center rounded-full px-4 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                  active
+                    ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)]"
+                    : "border border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+          <Link
+            href="/doctor"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-4 text-[13px] font-semibold text-[var(--text-secondary)] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+          >
+            Doctor View
+          </Link>
+          <Link
+            href="/display"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-4 text-[13px] font-semibold text-[var(--text-secondary)] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+          >
+            TV Display
+          </Link>
+        </nav>
+
         {/* Top Header */}
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
