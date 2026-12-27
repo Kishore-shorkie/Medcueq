@@ -35,7 +35,11 @@ export function StepProgressHeader({
           <span className="inline-flex items-center gap-[8px]">
             <span
               aria-hidden="true"
-              className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-gradient-to-br from-[#52cbb8] to-[#2374b5] shadow-xs"
+              className="flex h-[26px] w-[26px] items-center justify-center rounded-full shadow-xs"
+              style={{
+                background:
+                  "linear-gradient(135deg, var(--brand-grad-start), var(--brand-grad-end))",
+              }}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
                 <path

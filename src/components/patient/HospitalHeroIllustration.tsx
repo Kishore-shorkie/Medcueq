@@ -1,6 +1,10 @@
 "use client";
 
-export function HospitalHeroIllustration() {
+export function HospitalHeroIllustration({
+  label = "Apollo Hospitals",
+}: {
+  label?: string;
+} = {}) {
   return (
     <svg
       viewBox="0 0 185 135"
@@ -59,7 +63,7 @@ export function HospitalHeroIllustration() {
         fontFamily="Plus Jakarta Sans, sans-serif"
         transform="rotate(14.5 62 31)"
       >
-        Apollo Hospitals
+        {label}
       </text>
 
       {/* Main blue glass curtain wall */}

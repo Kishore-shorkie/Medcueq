@@ -602,7 +602,7 @@ export function PatientStepFlow() {
               exit={{ opacity: 0, x: direction * -slideDistance }}
               transition={viewTransition}
               style={{
-                backgroundImage: "url('/images/mint-healthcare-bg.png')",
+                backgroundImage: "url('/images/mint-healthcare-bg.webp')",
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
@@ -853,7 +853,7 @@ export function PatientStepFlow() {
               exit={{ opacity: 0, x: direction * -slideDistance }}
               transition={viewTransition}
               style={{
-                backgroundImage: "url('/images/mint-healthcare-bg.png')",
+                backgroundImage: "url('/images/mint-healthcare-bg.webp')",
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
@@ -1055,7 +1055,7 @@ export function PatientStepFlow() {
                 <button
                   type="button"
                   onClick={() => setShowClinicSheet(true)}
-                  className="inline-flex min-h-[36px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                  className="inline-flex min-h-[36px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-[var(--bg-surface)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
                 >
                   <Info aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
                   Need help? Contact reception desk.
@@ -1073,7 +1073,7 @@ export function PatientStepFlow() {
               exit={{ opacity: 0, x: direction * -slideDistance }}
               transition={viewTransition}
               style={{
-                backgroundImage: "url('/images/mint-healthcare-bg.png')",
+                backgroundImage: "url('/images/mint-healthcare-bg.webp')",
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
@@ -1473,7 +1473,7 @@ export function PatientStepFlow() {
                   <button
                     type="button"
                     onClick={() => setShowClinicSheet(true)}
-                    className="inline-flex min-h-[36px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                    className="inline-flex min-h-[36px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-[var(--bg-surface)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
                   >
                     <Info aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
                     Need help? Contact reception desk.
@@ -1492,7 +1492,7 @@ export function PatientStepFlow() {
               exit={{ opacity: 0, x: direction * -slideDistance }}
               transition={viewTransition}
               style={{
-                backgroundImage: "url('/images/mint-healthcare-bg.png')",
+                backgroundImage: "url('/images/mint-healthcare-bg.webp')",
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
