@@ -666,7 +666,7 @@ export function PatientStepFlow() {
                         <div className="h-[58px] rounded-[14px] bg-[#e5f5f0]" />
                         <div className="h-[58px] rounded-[14px] bg-[#f4f8fb]" />
                         <div className="h-[58px] rounded-[14px] bg-[#f4f8fb]" />
-                        <div className="h-[54px] rounded-[14px] bg-[#eaf4fb]" />
+                        <div className="h-[54px] rounded-[14px] bg-[var(--bg-selected-card)]" />
                       </div>
                     ) : (
                       <>
@@ -743,7 +743,7 @@ export function PatientStepFlow() {
                         </div>
 
                         {/* Estimated Wait Time & In Queue Summary Bar */}
-                        <div className="flex items-center justify-between rounded-[14px] bg-[#eaf4fb] px-[12px] py-[10px]">
+                        <div className="flex items-center justify-between rounded-[14px] bg-[var(--bg-selected-card)] px-[12px] py-[10px]">
                           <div className="flex items-center gap-[8px]">
                             <Clock
                               aria-hidden="true"
@@ -1596,22 +1596,22 @@ export function PatientStepFlow() {
                       <Copy aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-muted)]" />
                     )}
                   </span>
-                  <p className="py-1 text-[46px] font-extrabold leading-[1.05] tracking-tight text-[#1565d8] tabular-nums">
+                  <p className="py-1 text-[46px] font-extrabold leading-[1.05] tracking-tight text-[var(--text-brand)] tabular-nums">
                     {issuedTokenNumber}
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-x-[12px] gap-y-1.5 pt-0.5 text-[12.5px] font-semibold text-[var(--text-primary)]">
                     <span className="inline-flex items-center gap-[5px]">
-                      <User aria-hidden="true" className="h-[15px] w-[15px] text-[#1565d8]" />
+                      <User aria-hidden="true" className="h-[15px] w-[15px] text-[var(--text-brand)]" />
                       {selectedDoctor.name}
                     </span>
-                    <span aria-hidden="true" className="h-[14px] w-px bg-[#cbd8e4]" />
+                    <span aria-hidden="true" className="h-[14px] w-px bg-[var(--border-subtle)]" />
                     <span className="inline-flex items-center gap-[5px]">
-                      <Armchair aria-hidden="true" className="h-[15px] w-[15px] text-[#1565d8]" />
+                      <Armchair aria-hidden="true" className="h-[15px] w-[15px] text-[var(--text-brand)]" />
                       {selectedDoctor.cabin}
                     </span>
-                    <span aria-hidden="true" className="h-[14px] w-px bg-[#cbd8e4]" />
+                    <span aria-hidden="true" className="h-[14px] w-px bg-[var(--border-subtle)]" />
                     <span className="inline-flex items-center gap-[5px]">
-                      <Stethoscope aria-hidden="true" className="h-[15px] w-[15px] text-[#1565d8]" />
+                      <Stethoscope aria-hidden="true" className="h-[15px] w-[15px] text-[var(--text-brand)]" />
                       {selectedDoctor.departmentName}
                     </span>
                   </div>

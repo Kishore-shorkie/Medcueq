@@ -40,12 +40,12 @@ export function StepProgressHeader({
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
                 <path
                   d="M12 21s-7-4.35-9.33-8.5C1.1 9.7 2.4 6 6.2 5.4c2.1-.35 4.2.65 5.8 2.4 1.6-1.75 3.7-2.75 5.8-2.4C21.6 6 22.9 9.7 21.33 12.5 19 16.65 12 21 12 21Z"
-                  fill="white"
+                  fill="var(--text-on-primary)"
                   fillOpacity="0.28"
                 />
                 <path
                   d="M12 8v8M8 12h8"
-                  stroke="#ffffff"
+                  stroke="var(--text-on-primary)"
                   strokeWidth="2.6"
                   strokeLinecap="round"
                 />
