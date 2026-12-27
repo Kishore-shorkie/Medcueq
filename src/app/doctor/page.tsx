@@ -892,7 +892,85 @@ export default function DoctorPortalPage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
+              {/* Mobile stacked queue cards (< sm) */}
+              <div className="sm:hidden space-y-2.5">
+                {liveCurrent &&
+                  (!queueSearch.trim() ||
+                    liveCurrent.tokenNumber.toLowerCase().includes(queueSearch.toLowerCase()) ||
+                    liveCurrent.patientName.toLowerCase().includes(queueSearch.toLowerCase())) && (
+                    <div className="rounded-2xl border border-[var(--border-info)] bg-[#EEF6FF]/70 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[15px] font-extrabold text-[var(--text-brand)] tabular-nums">
+                          {liveCurrent.tokenNumber}
+                        </span>
+                        <span className="rounded-full bg-[#9EF2DA] text-[#0A5344] px-2.5 py-0.5 text-[11px] font-bold">
+                          In Consultation
+                        </span>
+                      </div>
+                      <p className="text-[14px] font-bold text-[var(--text-primary)]">
+                        {liveCurrent.patientName}
+                      </p>
+                      <p className="text-[12px] text-[var(--text-secondary)]">
+                        {liveCurrent.ageLabel} · {liveCurrent.genderLabel} · {liveCurrent.reason}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("doctor")}
+                        className="mt-1 min-h-[44px] w-full rounded-xl bg-[var(--text-primary)] text-[var(--text-on-primary)] px-4 py-2 text-[13px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                      >
+                        Consult
+                      </button>
+                    </div>
+                  )}
+
+                {liveUpNext
+                  .filter(
+                    (item) =>
+                      !queueSearch.trim() ||
+                      item.tokenNumber.toLowerCase().includes(queueSearch.toLowerCase()) ||
+                      item.patientName.toLowerCase().includes(queueSearch.toLowerCase())
+                  )
+                  .map((item) => (
+                    <div
+                      key={`mob-${item.id}`}
+                      className="rounded-2xl border border-[#E8F1FA] bg-[var(--bg-surface)] p-3.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[15px] font-extrabold text-[var(--text-primary)] tabular-nums">
+                          {item.tokenNumber}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            item.tagLabel === "Senior Priority"
+                              ? "bg-[#BFEFE4] text-[#0D5B4E]"
+                              : "bg-[#EBF4FE] text-[#17559E]"
+                          }`}
+                        >
+                          {item.tagLabel}
+                        </span>
+                      </div>
+                      <p className="text-[14px] font-bold text-[var(--text-primary)]">
+                        {item.patientName}
+                      </p>
+                      <p className="text-[12px] text-[var(--text-secondary)]">
+                        {item.ageLabel} · {item.genderLabel} · {item.reason}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          handleCallSpecific(item);
+                          setActiveTab("doctor");
+                        }}
+                        className="mt-1 min-h-[44px] w-full rounded-xl bg-[var(--bg-primary)] hover:bg-[var(--bg-primary-hover)] text-[var(--text-on-primary)] px-4 py-2 text-[13px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                      >
+                        Call {item.tokenNumber}
+                      </button>
+                    </div>
+                  ))}
+              </div>
+
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full text-start border-collapse">
                   <thead>
                     <tr className="border-b border-[#E8F1FA] text-[11.5px] font-bold uppercase tracking-wider text-[#5B7493]">
@@ -985,7 +1063,7 @@ export default function DoctorPortalPage() {
                                 handleCallSpecific(item);
                                 setActiveTab("doctor");
                               }}
-                              className="rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] px-4 py-1.5 text-[12px] font-semibold"
+                              className="min-h-[44px] rounded-xl bg-[var(--bg-primary)] hover:bg-[var(--bg-primary-hover)] text-[var(--text-on-primary)] px-4 py-2 text-[12px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
                             >
                               Call
                             </button>

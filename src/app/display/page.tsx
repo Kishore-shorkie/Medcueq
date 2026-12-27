@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
 import { playCallChime } from "@/lib/utils";
+import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import {
   DEFAULT_CLINIC_BOOKING_STATUS,
   loadClinicBookingStatus,
@@ -96,7 +97,7 @@ export default function DisplayBoardPage() {
   } | null>(null);
   const lastChimedTokenRef = useRef<string>("D-018");
 
-  const { snapshot } = useQueueStream({
+  const { snapshot, connected } = useQueueStream({
     onEvent: (event) => {
       if (event.type === "token_called" && event.tokenNumber) {
         lastChimedTokenRef.current = event.tokenNumber;
@@ -255,12 +256,11 @@ export default function DisplayBoardPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <div className="inline-flex items-center gap-2.5 rounded-full bg-white/95 border border-[#DCEAF7] px-4 py-2 shadow-sm text-[13px] font-bold text-[var(--text-primary)]">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#13A47B] animate-pulse" />
-            <span>Live</span>
-            <span className="text-[#C4D6EA]">|</span>
+          <div className="inline-flex items-center gap-2.5 rounded-full bg-white/95 border border-[#DCEAF7] px-3 py-1.5 shadow-sm text-[13px] font-bold text-[var(--text-primary)]">
+            <ConnectionStatusPill connected={connected} />
+            <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
             <span className="tabular-nums text-[#355273] font-semibold">
-              Today: 27 Dec 2026
+              Today: {new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
             </span>
           </div>
 
