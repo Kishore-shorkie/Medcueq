@@ -99,6 +99,7 @@ export function PatientStepFlow() {
   const ageRef = useRef<HTMLInputElement>(null);
   const opRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLInputElement>(null);
+  const bookingIdempotencyKeyRef = useRef<string | null>(null);
 
   // Step 04 & 05 · Confirmed & Live Queue
   const [issuedTokenNumber, setIssuedTokenNumber] = useState("D-025");
@@ -434,9 +435,18 @@ export function PatientStepFlow() {
     try {
       let tokenNum = "D-025";
       if (isLiveBackend) {
+        if (!bookingIdempotencyKeyRef.current) {
+          bookingIdempotencyKeyRef.current =
+            typeof crypto !== "undefined" && "randomUUID" in crypto
+              ? crypto.randomUUID()
+              : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        }
         const res = await fetch("/api/tokens", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": bookingIdempotencyKeyRef.current,
+          },
           body: JSON.stringify({
             departmentId: selectedDoctor.departmentId,
             doctorId: selectedDoctor.id,
@@ -460,6 +470,7 @@ export function PatientStepFlow() {
       setIssuedTokenNumber(tokenNum);
       setSavedToken(tokenNum);
       setHasSavedProfile(true);
+      bookingIdempotencyKeyRef.current = null;
       try {
         window.localStorage.setItem(ACTIVE_TOKEN_KEY, tokenNum);
         window.localStorage.setItem(

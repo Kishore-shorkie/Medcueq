@@ -68,9 +68,10 @@ model Doctor {
 }
 
 model Token {
-  id           Int           @id @default(autoincrement())
-  tokenNumber  String        @map("token_number")
-  sequence     Int
+  id               Int           @id @default(autoincrement())
+  tokenNumber      String        @map("token_number")
+  idempotencyKey   String?       @unique @map("idempotency_key")
+  sequence         Int
   departmentId String        @map("department_id")
   doctorId     String?       @map("doctor_id")
   patientName  String        @map("patient_name")
@@ -94,6 +95,7 @@ model Token {
   department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   doctor     Doctor?    @relation(fields: [doctorId], references: [id], onDelete: SetNull)
 
+  @@unique([departmentId, dayKey, sequence], map: "uq_tokens_dept_day_seq")
   @@index([dayKey, status], map: "idx_tokens_day_status")
   @@index([tokenNumber], map: "idx_tokens_number")
   @@map("tokens")
