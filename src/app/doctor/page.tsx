@@ -335,6 +335,47 @@ export default function DoctorPortalPage() {
     ? activeDoctor.status === "break"
     : isPaused;
 
+  const syncDemoQueueToDisplay = (
+    nextCurrent: DoctorQueueItem | null,
+    nextQueue: DoctorQueueItem[],
+    paused: boolean
+  ) => {
+    const payload = {
+      nowServing: nextCurrent
+        ? {
+            tokenNumber: nextCurrent.tokenNumber,
+            patientName: nextCurrent.patientName,
+            doctorName: activeDoctor.name,
+            cabin: activeDoctor.cabin,
+          }
+        : {
+            tokenNumber: "—",
+            patientName: "Waiting",
+            doctorName: activeDoctor.name,
+            cabin: activeDoctor.cabin,
+          },
+      upNext: nextQueue.map((q, idx) => ({
+        tokenNumber: q.tokenNumber,
+        patientName: q.patientName,
+        cabin: activeDoctor.cabin,
+        doctorName: activeDoctor.name,
+        status: paused ? ("paused" as const) : idx === 0 ? ("next" as const) : ("waiting" as const),
+      })),
+    };
+    fetch("/api/live-demo-queue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+    try {
+      const ch = new BroadcastChannel("medcueq-queue");
+      ch.postMessage(payload);
+      ch.close();
+    } catch {
+      // ignore if BroadcastChannel unavailable
+    }
+  };
+
   const handleCompleteAndCallNext = async () => {
     if (busy) return;
     setBusy(true);
@@ -359,18 +400,18 @@ export default function DoctorPortalPage() {
           setCompletedList((prev) => [finished, ...prev]);
         }
         const [next, ...rest] = upNextList;
-        setCurrentPatient(
-          next
-            ? {
-                ...next,
-                startedAt: new Date().toLocaleTimeString("en-US", {
-                  hour: "numeric",
-                  minute: "2-digit",
-                }),
-              }
-            : null
-        );
+        const nextCurrent = next
+          ? {
+              ...next,
+              startedAt: new Date().toLocaleTimeString("en-US", {
+                hour: "numeric",
+                minute: "2-digit",
+              }),
+            }
+          : null;
+        setCurrentPatient(nextCurrent);
         setUpNextList(rest);
+        syncDemoQueueToDisplay(nextCurrent, rest, isPaused);
       }
       setClinicalNote("");
       showToast(
@@ -406,15 +447,18 @@ export default function DoctorPortalPage() {
           };
           setCompletedList((prev) => [finished, ...prev]);
         }
-        setCurrentPatient({
+        const nextCurrent = {
           ...item,
           startedAt: new Date().toLocaleTimeString("en-US", {
             hour: "numeric",
             minute: "2-digit",
           }),
-        });
-        setUpNextList((prev) => prev.filter((x) => x.id !== item.id));
+        };
+        const nextQueue = upNextList.filter((x) => x.id !== item.id);
+        setCurrentPatient(nextCurrent);
+        setUpNextList(nextQueue);
         setClinicalNote("");
+        syncDemoQueueToDisplay(nextCurrent, nextQueue, isPaused);
       }
       showToast(`Called ${item.tokenNumber} (${item.patientName}) to ${activeDoctor.cabin}.`);
     } finally {
@@ -432,7 +476,9 @@ export default function DoctorPortalPage() {
       });
       await refresh();
     } else {
-      setIsPaused((p) => !p);
+      const nextPaused = !isPaused;
+      setIsPaused(nextPaused);
+      syncDemoQueueToDisplay(currentPatient, upNextList, nextPaused);
     }
     showToast(
       nextStatus === "break"

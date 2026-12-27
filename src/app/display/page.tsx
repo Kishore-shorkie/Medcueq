@@ -90,6 +90,10 @@ export default function DisplayBoardPage() {
   const [bookingStatus, setBookingStatus] = useState<ClinicBookingStatus>(
     DEFAULT_CLINIC_BOOKING_STATUS
   );
+  const [demoLiveQueue, setDemoLiveQueue] = useState<{
+    nowServing: typeof DEMO_NOW_SERVING;
+    upNext: DisplayQueueRow[];
+  } | null>(null);
   const lastChimedTokenRef = useRef<string>("D-018");
 
   const { snapshot } = useQueueStream({
@@ -125,6 +129,42 @@ export default function DisplayBoardPage() {
         if (d?.status) setBookingStatus(d.status);
       })
       .catch(() => {});
+
+    const fetchDemoQueue = () => {
+      fetch("/api/live-demo-queue", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.queue?.nowServing) {
+            setDemoLiveQueue({
+              nowServing: d.queue.nowServing,
+              upNext: d.queue.upNext || DEMO_UP_NEXT,
+            });
+          }
+        })
+        .catch(() => {});
+    };
+
+    fetchDemoQueue();
+    const timer = window.setInterval(fetchDemoQueue, 1500);
+    let ch: BroadcastChannel | null = null;
+    try {
+      ch = new BroadcastChannel("medcueq-queue");
+      ch.onmessage = (ev) => {
+        if (ev.data?.nowServing) {
+          setDemoLiveQueue({
+            nowServing: ev.data.nowServing,
+            upNext: ev.data.upNext || DEMO_UP_NEXT,
+          });
+        }
+      };
+    } catch {
+      // ignore
+    }
+
+    return () => {
+      window.clearInterval(timer);
+      ch?.close();
+    };
   }, []);
 
   useEffect(() => {
@@ -143,8 +183,8 @@ export default function DisplayBoardPage() {
         cabin: top.cabin || "Cabin 2",
       };
     }
-    return DEMO_NOW_SERVING;
-  }, [snapshot]);
+    return demoLiveQueue?.nowServing || DEMO_NOW_SERVING;
+  }, [snapshot, demoLiveQueue]);
 
   const upNextRows: DisplayQueueRow[] = useMemo(() => {
     if (snapshot && (snapshot.waitingTokens.length > 0 || snapshot.heldTokens.length > 0)) {
@@ -164,8 +204,8 @@ export default function DisplayBoardPage() {
       }));
       return [...waiting, ...held];
     }
-    return DEMO_UP_NEXT;
-  }, [snapshot]);
+    return demoLiveQueue?.upNext || DEMO_UP_NEXT;
+  }, [snapshot, demoLiveQueue]);
 
   // Play chime whenever the active token changes
   useEffect(() => {
