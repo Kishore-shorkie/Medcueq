@@ -1,11 +1,26 @@
 import { NextResponse } from "next/server";
 import { issueToken, QueueError } from "@/lib/db";
 import { getServerClinicStatus } from "@/lib/clinicStatusServer";
+import { checkRateLimit } from "@/lib/rateLimit";
 import type { TokenPriority } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const rl = checkRateLimit(req, "tokens-create", 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many booking requests. Please wait a moment.", code: "RATE_LIMITED" },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": String(rl.retryAfterSec),
+        },
+      }
+    );
+  }
+
   try {
     const clinicStatus = getServerClinicStatus();
     if (!clinicStatus.isOpen) {

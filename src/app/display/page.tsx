@@ -532,7 +532,12 @@ export default function DisplayBoardPage() {
               </button>
             </div>
             <div className="space-y-2 max-h-[55vh] overflow-y-auto">
-              {upNextRows.map((row) => (
+              {upNextRows.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[#F8FBFE] px-4 py-8 text-center text-[13px] font-medium text-[#5B7493]">
+                  All patients are currently served. New tokens will appear here automatically.
+                </div>
+              ) : (
+                upNextRows.map((row) => (
                 <div
                   key={row.tokenNumber}
                   className="rounded-xl border border-[#E2EEF9] bg-[#F8FBFE] px-4 py-2.5 flex items-center justify-between"
@@ -547,7 +552,8 @@ export default function DisplayBoardPage() {
                     {row.cabin} · {row.status.toUpperCase()}
                   </span>
                 </div>
-              ))}
+              ))
+              )}
             </div>
           </div>
         </div>
