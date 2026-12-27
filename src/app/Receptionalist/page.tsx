@@ -585,7 +585,7 @@ export default function ConsolePage() {
                   onClick={() => setActiveTab(item.key)}
                   className={`flex min-h-[42px] w-full items-center justify-between rounded-[11px] px-[12px] text-[13.5px] font-semibold transition-colors cursor-pointer ${
                     active
-                      ? "bg-[#0e74e8] text-white shadow-xs"
+                      ? "bg-[#0e74e8] text-[var(--text-on-primary)] shadow-xs"
                       : "text-[#47627e] hover:bg-[#f2f7fb] hover:text-[#17365d]"
                   }`}
                 >
@@ -596,7 +596,7 @@ export default function ConsolePage() {
                   {typeof item.badge === "number" && (
                     <span
                       className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                        active ? "bg-white text-[#0e74e8]" : "bg-[#0e74e8] text-white"
+                        active ? "bg-[var(--bg-surface)] text-[#0e74e8]" : "bg-[#0e74e8] text-[var(--text-on-primary)]"
                       }`}
                     >
                       {item.badge}
@@ -640,6 +640,50 @@ export default function ConsolePage() {
       {/* Main Dashboard Workspace */}
       <main className="flex-1 px-[16px] py-[20px] sm:px-[28px] sm:py-[22px]">
         <div className="mx-auto flex max-w-[1220px] flex-col gap-[18px]">
+          {/* Tablet & Mobile Navigation Pill Bar (< lg) */}
+          <nav
+            aria-label="Receptionist mobile navigation"
+            className="lg:hidden flex items-center gap-2 overflow-x-auto pb-1"
+          >
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.key;
+              return (
+                <button
+                  key={`mob-${item.key}`}
+                  type="button"
+                  onClick={() => setActiveTab(item.key)}
+                  className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                    active
+                      ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)]"
+                      : "border border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                  }`}
+                >
+                  <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                  {typeof item.badge === "number" && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums ${
+                        active
+                          ? "bg-[var(--bg-surface)] text-[var(--text-brand)]"
+                          : "bg-[var(--bg-selected-card)] text-[var(--text-brand)]"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            <Link
+              href="/display"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-4 text-[13px] font-semibold text-[var(--text-secondary)] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+            >
+              <MonitorPlay aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <span>TV Display</span>
+            </Link>
+          </nav>
+
           {/* Header Row */}
           <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -652,7 +696,7 @@ export default function ConsolePage() {
             </div>
 
             <div className="relative flex items-center gap-[10px]">
-              <div className="inline-flex items-center gap-[8px] rounded-full border border-[#dce8f0] bg-white px-[14px] py-[7px] text-[12px] font-semibold text-[#17365d] shadow-xs">
+              <div className="inline-flex items-center gap-[8px] rounded-full border border-[#dce8f0] bg-[var(--bg-surface)] px-[14px] py-[7px] text-[12px] font-semibold text-[#17365d] shadow-xs">
                 <span
                   className={`h-[8px] w-[8px] rounded-full ${
                     connected || !isLiveBackend ? "bg-[#10b981] animate-live-dot" : "bg-amber-500"
@@ -667,13 +711,13 @@ export default function ConsolePage() {
                 type="button"
                 aria-label="Activity history"
                 onClick={() => setShowActivity((v) => !v)}
-                className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#dce8f0] bg-white text-[#17365d] shadow-xs hover:bg-[#f2f7fb] cursor-pointer"
+                className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#dce8f0] bg-[var(--bg-surface)] text-[#17365d] shadow-xs hover:bg-[#f2f7fb] cursor-pointer"
               >
                 <Bell aria-hidden="true" className="h-[17px] w-[17px]" />
               </button>
 
               {showActivity && (
-                <div className="absolute right-0 top-[46px] z-40 w-[300px] rounded-[16px] border border-[#dce8f0] bg-white p-3 shadow-lg">
+                <div className="absolute right-0 top-[46px] z-40 w-[300px] rounded-[16px] border border-[#dce8f0] bg-[var(--bg-surface)] p-3 shadow-lg">
                   <p className="text-[12px] font-bold text-[#17365d]">
                     Recent Activity History
                   </p>
@@ -805,7 +849,7 @@ export default function ConsolePage() {
                         type="button"
                         whileTap={tapSpring}
                         onClick={() => handleRowAction(row, "resume")}
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[10px] border border-[#dce8f0] bg-white px-3 text-[12px] font-bold text-[#0e74e8] hover:bg-[#eaf4fb] cursor-pointer"
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[10px] border border-[#dce8f0] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[#0e74e8] hover:bg-[#eaf4fb] cursor-pointer"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         Reopen Visit
@@ -917,7 +961,7 @@ export default function ConsolePage() {
                             setWalkInError(null);
                           }}
                           placeholder="Enter full name"
-                          className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] pl-8.5 pr-3 text-[12.5px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-white"
+                          className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-8.5 pe-3 text-[12.5px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
                         />
                       </div>
                     </div>
@@ -940,7 +984,7 @@ export default function ConsolePage() {
                                 setWalkInError(null);
                               }}
                               placeholder="+91 98765 43210"
-                              className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] pl-8.5 pr-3 text-[12.5px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-white"
+                              className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-8.5 pe-3 text-[12.5px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
                             />
                           </div>
                         </div>
@@ -963,7 +1007,7 @@ export default function ConsolePage() {
                                   setWalkInError(null);
                                 }}
                                 placeholder="28"
-                                className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] pl-8 pr-2 text-[12.5px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-white"
+                                className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-8 pe-2 text-[12.5px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
                               />
                             </div>
                           </div>
@@ -975,7 +1019,7 @@ export default function ConsolePage() {
                               id="walkin-gender"
                               value={walkInGender}
                               onChange={(e) => setWalkInGender(e.target.value)}
-                              className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] px-2.5 text-[12.5px] font-medium text-[#17365d] outline-none focus:border-[#0e74e8] focus:bg-white"
+                              className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] px-2.5 text-[12.5px] font-medium text-[#17365d] outline-none focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
                             >
                               <option value="">Select</option>
                               <option value="Male">Male</option>
@@ -1004,7 +1048,7 @@ export default function ConsolePage() {
                                   setWalkInError(null);
                                 }}
                                 placeholder="OP-2026-4418"
-                                className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] pl-8 pr-2 text-[12px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-white"
+                                className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-8 pe-2 text-[12px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
                               />
                             </div>
                           </div>
@@ -1025,7 +1069,7 @@ export default function ConsolePage() {
                                   setWalkInError(null);
                                 }}
                                 placeholder="28"
-                                className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] pl-8 pr-2 text-[12.5px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-white"
+                                className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-8 pe-2 text-[12.5px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
                               />
                             </div>
                           </div>
@@ -1046,7 +1090,7 @@ export default function ConsolePage() {
                                 setWalkInError(null);
                               }}
                               placeholder="+91 98765 43210"
-                              className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] pl-8.5 pr-3 text-[12.5px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-white"
+                              className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-8.5 pe-3 text-[12.5px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
                             />
                           </div>
                         </div>
@@ -1064,7 +1108,7 @@ export default function ConsolePage() {
                           id="walkin-doctor"
                           value={activeWalkInDoctor?.id || ""}
                           onChange={(e) => setWalkInDoctorId(e.target.value)}
-                          className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] pl-8.5 pr-3 text-[12.5px] font-semibold text-[#17365d] outline-none focus:border-[#0e74e8] focus:bg-white"
+                          className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-8.5 pe-3 text-[12.5px] font-semibold text-[#17365d] outline-none focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
                         >
                           {doctors.map((doc) => (
                             <option key={doc.id} value={doc.id}>
@@ -1095,7 +1139,7 @@ export default function ConsolePage() {
                               className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                                 active
                                   ? "border-[#79cfb9] bg-[#c9f0e6] text-[#144a42]"
-                                  : "border-[#dce8f0] bg-white text-[#47627e] hover:bg-[#f4f8fb]"
+                                  : "border-[#dce8f0] bg-[var(--bg-surface)] text-[#47627e] hover:bg-[#f4f8fb]"
                               }`}
                             >
                               {chip}
@@ -1112,7 +1156,7 @@ export default function ConsolePage() {
                           setWalkInError(null);
                         }}
                         placeholder="Or type briefly (e.g. fever, check-up)"
-                        className="min-h-[38px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] px-3 text-[12px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-white"
+                        className="min-h-[38px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] px-3 text-[12px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
                       />
                     </div>
 
@@ -1122,7 +1166,7 @@ export default function ConsolePage() {
                       role="switch"
                       aria-checked={walkInPriority}
                       onClick={() => setWalkInPriority((v) => !v)}
-                      className={`flex min-h-[48px] w-full items-center justify-between rounded-[11px] border px-[12px] py-[6px] text-left transition-colors cursor-pointer ${
+                      className={`flex min-h-[48px] w-full items-center justify-between rounded-[11px] border px-[12px] py-[6px] text-start transition-colors cursor-pointer ${
                         walkInPriority
                           ? "border-[#0e74e8] bg-[#eaf4fb]"
                           : "border-[#e2edf3] bg-[#f8fbfd]"
@@ -1140,7 +1184,7 @@ export default function ConsolePage() {
                         }`}
                       >
                         <span
-                          className={`inline-block h-[16px] w-[16px] transform rounded-full bg-white shadow-xs transition-transform ${
+                          className={`inline-block h-[16px] w-[16px] transform rounded-full bg-[var(--bg-surface)] shadow-xs transition-transform ${
                             walkInPriority ? "translate-x-[20px]" : "translate-x-[3px]"
                           }`}
                         />
@@ -1185,7 +1229,7 @@ export default function ConsolePage() {
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="Search token or patient"
-                          className="min-h-[38px] w-[185px] rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] pl-8 pr-3 text-[12px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-white"
+                          className="min-h-[38px] w-[185px] rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-8 pe-3 text-[12px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
                         />
                       </div>
 
@@ -1194,7 +1238,7 @@ export default function ConsolePage() {
                         <select
                           value={doctorFilter}
                           onChange={(e) => setDoctorFilter(e.target.value)}
-                          className="min-h-[38px] rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] pl-7 pr-3 text-[12px] font-semibold text-[#17365d] outline-none focus:border-[#0e74e8]"
+                          className="min-h-[38px] rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-7 pe-3 text-[12px] font-semibold text-[#17365d] outline-none focus:border-[#0e74e8]"
                         >
                           <option value="all">All Doctors</option>
                           {doctors.map((d) => (
@@ -1211,7 +1255,7 @@ export default function ConsolePage() {
                           setSearchQuery("");
                           setDoctorFilter("all");
                         }}
-                        className="min-h-[38px] rounded-[10px] border border-[#0e74e8] bg-white px-3.5 text-[12px] font-bold text-[#0e74e8] hover:bg-[#eaf4fb] cursor-pointer"
+                        className="min-h-[38px] rounded-[10px] border border-[#0e74e8] bg-[var(--bg-surface)] px-3.5 text-[12px] font-bold text-[#0e74e8] hover:bg-[#eaf4fb] cursor-pointer"
                       >
                         Clear
                       </button>
@@ -1224,7 +1268,7 @@ export default function ConsolePage() {
                     <span>PATIENT</span>
                     <span>DOCTOR / CABIN</span>
                     <span>QUEUE STATUS</span>
-                    <span className="text-right">ACTIONS</span>
+                    <span className="text-end">ACTIONS</span>
                   </div>
 
                   {/* Table Rows */}
@@ -1271,7 +1315,7 @@ export default function ConsolePage() {
                                   disabled={isBusy}
                                   whileTap={tapSpring}
                                   onClick={() => handleRowAction(row, "complete")}
-                                  className="inline-flex min-h-[32px] items-center gap-1 rounded-[8px] bg-[#0f294d] px-3 text-[11.5px] font-bold text-white hover:bg-[#17365d] cursor-pointer whitespace-nowrap"
+                                  className="inline-flex min-h-[32px] items-center gap-1 rounded-[8px] bg-[#0f294d] px-3 text-[11.5px] font-bold text-[var(--text-on-primary)] hover:bg-[#17365d] cursor-pointer whitespace-nowrap"
                                 >
                                   <Check aria-hidden="true" className="h-3.5 w-3.5" />
                                   <span>Complete</span>
@@ -1283,7 +1327,7 @@ export default function ConsolePage() {
                                     disabled={isBusy}
                                     whileTap={tapSpring}
                                     onClick={() => handleRowAction(row, "call")}
-                                    className="min-h-[32px] rounded-[8px] bg-[#0e74e8] px-3 text-[11.5px] font-bold text-white hover:bg-[#095ec0] cursor-pointer whitespace-nowrap"
+                                    className="min-h-[32px] rounded-[8px] bg-[#0e74e8] px-3 text-[11.5px] font-bold text-[var(--text-on-primary)] hover:bg-[#095ec0] cursor-pointer whitespace-nowrap"
                                   >
                                     Call
                                   </motion.button>
@@ -1297,7 +1341,7 @@ export default function ConsolePage() {
                                         row.status === "hold" ? "resume" : "hold"
                                       )
                                     }
-                                    className="min-h-[32px] rounded-[8px] border border-[#dce8f0] bg-white px-2.5 text-[11.5px] font-semibold text-[#17365d] hover:bg-[#f4f8fb] cursor-pointer whitespace-nowrap"
+                                    className="min-h-[32px] rounded-[8px] border border-[#dce8f0] bg-[var(--bg-surface)] px-2.5 text-[11.5px] font-semibold text-[#17365d] hover:bg-[#f4f8fb] cursor-pointer whitespace-nowrap"
                                   >
                                     {row.status === "hold" ? "Resume" : "Hold"}
                                   </motion.button>
@@ -1306,7 +1350,7 @@ export default function ConsolePage() {
                                     disabled={isBusy}
                                     whileTap={tapSpring}
                                     onClick={() => handleRowAction(row, "skip")}
-                                    className="min-h-[32px] rounded-[8px] border border-[#dce8f0] bg-white px-2.5 text-[11.5px] font-semibold text-[#47627e] hover:bg-[#f4f8fb] cursor-pointer whitespace-nowrap"
+                                    className="min-h-[32px] rounded-[8px] border border-[#dce8f0] bg-[var(--bg-surface)] px-2.5 text-[11.5px] font-semibold text-[#47627e] hover:bg-[#f4f8fb] cursor-pointer whitespace-nowrap"
                                   >
                                     Skip
                                   </motion.button>
@@ -1318,27 +1362,27 @@ export default function ConsolePage() {
                                 onClick={() =>
                                   setOpenMoreId((curr) => (curr === row.id ? null : row.id))
                                 }
-                                className="inline-flex min-h-[32px] items-center gap-0.5 rounded-[8px] border border-[#dce8f0] bg-white px-2 text-[11.5px] font-semibold text-[#47627e] hover:bg-[#f4f8fb] cursor-pointer whitespace-nowrap"
+                                className="inline-flex min-h-[32px] items-center gap-0.5 rounded-[8px] border border-[#dce8f0] bg-[var(--bg-surface)] px-2 text-[11.5px] font-semibold text-[#47627e] hover:bg-[#f4f8fb] cursor-pointer whitespace-nowrap"
                               >
                                 <span>More</span>
                                 <ChevronDown aria-hidden="true" className="h-3 w-3" />
                               </button>
 
                               {openMoreId === row.id && (
-                                <div className="absolute right-0 top-[36px] z-30 w-[140px] rounded-[10px] border border-[#dce8f0] bg-white p-1 shadow-md">
+                                <div className="absolute right-0 top-[36px] z-30 w-[140px] rounded-[10px] border border-[#dce8f0] bg-[var(--bg-surface)] p-1 shadow-md">
                                   {isCalled ? (
                                     <>
                                       <button
                                         type="button"
                                         onClick={() => handleRowAction(row, "hold")}
-                                        className="w-full rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-semibold text-[#17365d] hover:bg-[#f4f8fb] cursor-pointer"
+                                        className="w-full rounded-[6px] px-2.5 py-1.5 text-start text-[12px] font-semibold text-[#17365d] hover:bg-[#f4f8fb] cursor-pointer"
                                       >
                                         Put on Hold
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => handleRowAction(row, "skip")}
-                                        className="w-full rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-semibold text-[#47627e] hover:bg-[#f4f8fb] cursor-pointer"
+                                        className="w-full rounded-[6px] px-2.5 py-1.5 text-start text-[12px] font-semibold text-[#47627e] hover:bg-[#f4f8fb] cursor-pointer"
                                       >
                                         Skip Patient
                                       </button>
@@ -1347,7 +1391,7 @@ export default function ConsolePage() {
                                     <button
                                       type="button"
                                       onClick={() => handleRowAction(row, "complete")}
-                                      className="w-full rounded-[6px] px-2.5 py-1.5 text-left text-[12px] font-semibold text-[#17365d] hover:bg-[#f4f8fb] cursor-pointer"
+                                      className="w-full rounded-[6px] px-2.5 py-1.5 text-start text-[12px] font-semibold text-[#17365d] hover:bg-[#f4f8fb] cursor-pointer"
                                     >
                                       Mark Complete
                                     </button>
@@ -1374,7 +1418,7 @@ export default function ConsolePage() {
                       type="button"
                       whileTap={tapSpring}
                       onClick={handleReopenLatest}
-                      className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-[9px] border border-[#0e74e8] bg-white px-3 text-[12px] font-bold text-[#0e74e8] hover:bg-[#eaf4fb] cursor-pointer whitespace-nowrap"
+                      className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-[9px] border border-[#0e74e8] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[#0e74e8] hover:bg-[#eaf4fb] cursor-pointer whitespace-nowrap"
                     >
                       <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
                       <span>Reopen Visit</span>

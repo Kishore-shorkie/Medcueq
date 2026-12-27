@@ -328,7 +328,7 @@ export default function AdminDashboardPage() {
   if (!authenticated) {
     return (
       <div
-        className="min-h-screen w-full text-[#17365D] flex items-center justify-center p-4"
+        className="min-h-dvh w-full text-[var(--text-primary)] flex items-center justify-center p-4"
         style={{
           backgroundImage:
             "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(235,248,247,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
@@ -336,18 +336,18 @@ export default function AdminDashboardPage() {
           backgroundPosition: "center",
         }}
       >
-        <div className="w-full max-w-md rounded-[24px] bg-white border border-[#DCEAF7] shadow-[0_20px_50px_rgba(23,54,93,0.10)] p-7 space-y-6">
+        <div className="w-full max-w-md rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_20px_50px_rgba(23,54,93,0.10)] p-7 space-y-6">
           <div className="flex flex-col items-center text-center gap-2">
             <img
               src="/images/medcueq-logo.png"
               alt="MedcueQ"
               className="h-[44px] w-auto object-contain"
             />
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF4FF] text-[#0E74E8] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider mt-1">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF4FF] text-[var(--text-brand)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider mt-1">
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Admin Portal Security</span>
             </div>
-            <h1 className="text-[22px] font-extrabold text-[#17365D] mt-1">
+            <h1 className="text-[22px] font-extrabold text-[var(--text-primary)] mt-1">
               Admin Sign In
             </h1>
             <p className="text-[13px] text-[#5B7493]">
@@ -357,7 +357,7 @@ export default function AdminDashboardPage() {
 
           <form onSubmit={handleAdminLogin} className="space-y-4">
             <label className="block">
-              <span className="text-[12.5px] font-bold text-[#17365D]">
+              <span className="text-[12.5px] font-bold text-[var(--text-primary)]">
                 Admin Username
               </span>
               <input
@@ -366,12 +366,12 @@ export default function AdminDashboardPage() {
                 value={loginUsername}
                 onChange={(e) => setLoginUsername(e.target.value)}
                 placeholder="admin@medcueq.com"
-                className="mt-1.5 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[14px] text-[#17365D] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                className="mt-1.5 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[14px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
               />
             </label>
 
             <label className="block">
-              <span className="text-[12.5px] font-bold text-[#17365D]">
+              <span className="text-[12.5px] font-bold text-[var(--text-primary)]">
                 Password
               </span>
               <div className="relative mt-1.5">
@@ -381,7 +381,7 @@ export default function AdminDashboardPage() {
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="Enter admin password"
-                  className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 pr-10 text-[14px] text-[#17365D] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                  className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 pe-10 text-[14px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
                 />
                 <button
                   type="button"
@@ -406,7 +406,7 @@ export default function AdminDashboardPage() {
 
             <button
               type="submit"
-              className="w-full h-[46px] rounded-xl bg-[#0E74E8] hover:bg-[#0A63C9] text-white font-bold text-[14.5px] shadow-[0_8px_20px_rgba(14,116,232,0.25)] transition-colors flex items-center justify-center gap-2"
+              className="w-full h-[46px] rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] font-bold text-[14.5px] shadow-[0_8px_20px_rgba(14,116,232,0.25)] transition-colors flex items-center justify-center gap-2"
             >
               <Lock className="w-4 h-4" />
               <span>Sign In to Admin Panel</span>
@@ -415,7 +415,7 @@ export default function AdminDashboardPage() {
 
           <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3.5 py-2.5 text-[12px] text-[#476485] flex items-center justify-between gap-2">
             <div>
-              <p className="font-bold text-[#17365D]">Demo Admin Credentials</p>
+              <p className="font-bold text-[var(--text-primary)]">Demo Admin Credentials</p>
               <p>admin@medcueq.com · Admin@123</p>
             </div>
             <button
@@ -424,7 +424,7 @@ export default function AdminDashboardPage() {
                 setLoginUsername(ADMIN_CREDENTIALS.username);
                 setLoginPassword(ADMIN_CREDENTIALS.password);
               }}
-              className="rounded-lg bg-white border border-[#C5DCF3] px-2.5 py-1 text-[11.5px] font-bold text-[#0E74E8] hover:bg-[#EAF4FF]"
+              className="rounded-lg bg-[var(--bg-surface)] border border-[#C5DCF3] px-2.5 py-1 text-[11.5px] font-bold text-[var(--text-brand)] hover:bg-[#EAF4FF]"
             >
               Fill
             </button>
@@ -436,7 +436,7 @@ export default function AdminDashboardPage() {
 
   return (
     <div
-      className="min-h-screen w-full text-[#17365D] flex overflow-x-hidden"
+      className="min-h-dvh w-full text-[var(--text-primary)] flex overflow-x-hidden"
       style={{
         backgroundImage:
           "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(235,248,247,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
@@ -445,7 +445,7 @@ export default function AdminDashboardPage() {
       }}
     >
       {/* Left Sidebar */}
-      <aside className="w-[212px] xl:w-[232px] shrink-0 bg-white/92 backdrop-blur-md border-r border-[#DCEAF7] flex flex-col justify-between px-3.5 py-4 select-none">
+      <aside className="hidden md:flex w-[212px] xl:w-[232px] shrink-0 bg-white/92 backdrop-blur-md border-r border-[#DCEAF7] flex-col justify-between px-3.5 py-4 select-none">
         <div className="space-y-4">
           {/* Brand */}
           <div className="px-1">
@@ -454,18 +454,18 @@ export default function AdminDashboardPage() {
               alt="MedcueQ"
               className="h-[38px] w-auto object-contain"
             />
-            <p className="text-[11px] font-semibold text-[#4B6B8F] mt-0.5 pl-1">
+            <p className="text-[11px] font-semibold text-[#4B6B8F] mt-0.5 ps-1">
               Admin Portal
             </p>
           </div>
 
           {/* Single Clinic Card */}
           <div className="w-full rounded-xl bg-[#EEF6FF] border border-[#D4E6FA] px-2.5 py-2 flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-[#0E74E8] text-white flex items-center justify-center shrink-0 shadow-sm">
+            <div className="w-7 h-7 rounded-lg bg-[var(--bg-primary)] text-[var(--text-on-primary)] flex items-center justify-center shrink-0 shadow-sm">
               <Building2 className="w-3.5 h-3.5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[12px] font-bold text-[#17365D] truncate leading-tight">
+              <p className="text-[12px] font-bold text-[var(--text-primary)] truncate leading-tight">
                 {selectedClinic.name}
               </p>
               <p className="text-[10.5px] text-[#5B7493] truncate">
@@ -489,13 +489,13 @@ export default function AdminDashboardPage() {
               onClick={() => setActiveTab("settings")}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[13px] transition-colors ${
                 activeTab === "settings"
-                  ? "bg-[#0E74E8] text-white shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
+                  ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)] shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
                   : "text-[#2E4D70] hover:bg-[#F0F7FF]"
               }`}
             >
               <Settings
                 className={`w-4 h-4 shrink-0 ${
-                  activeTab === "settings" ? "text-white" : "text-[#4B6B8F]"
+                  activeTab === "settings" ? "text-[var(--text-on-primary)]" : "text-[#4B6B8F]"
                 }`}
               />
               <span>Admin Settings</span>
@@ -504,15 +504,15 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => setActiveTab("reports")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[13px] transition-colors text-left ${
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[13px] transition-colors text-start ${
                 activeTab === "reports"
-                  ? "bg-[#0E74E8] text-white shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
+                  ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)] shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
                   : "text-[#2E4D70] hover:bg-[#F0F7FF]"
               }`}
             >
               <FileText
                 className={`w-4 h-4 shrink-0 ${
-                  activeTab === "reports" ? "text-white" : "text-[#4B6B8F]"
+                  activeTab === "reports" ? "text-[var(--text-on-primary)]" : "text-[#4B6B8F]"
                 }`}
               />
               <span>Reports</span>
@@ -529,15 +529,15 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => setActiveTab("system")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[13px] transition-colors text-left ${
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[13px] transition-colors text-start ${
                 activeTab === "system"
-                  ? "bg-[#0E74E8] text-white shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
+                  ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)] shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
                   : "text-[#2E4D70] hover:bg-[#F0F7FF]"
               }`}
             >
               <SlidersHorizontal
                 className={`w-4 h-4 shrink-0 ${
-                  activeTab === "system" ? "text-white" : "text-[#4B6B8F]"
+                  activeTab === "system" ? "text-[var(--text-on-primary)]" : "text-[#4B6B8F]"
                 }`}
               />
               <span>System Settings</span>
@@ -579,10 +579,10 @@ export default function AdminDashboardPage() {
             className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#F5FAFF] border border-[#DCEAF7] hover:bg-[#FFF1F2] hover:border-[#FECDD3] transition-colors"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-6 h-6 rounded-full bg-[#E1EEFF] text-[#0E74E8] flex items-center justify-center shrink-0">
+              <div className="w-6 h-6 rounded-full bg-[#E1EEFF] text-[var(--text-brand)] flex items-center justify-center shrink-0">
                 <User className="w-3.5 h-3.5" />
               </div>
-              <span className="text-[12px] font-semibold text-[#17365D] truncate">
+              <span className="text-[12px] font-semibold text-[var(--text-primary)] truncate">
                 Admin · Sign Out
               </span>
             </div>
@@ -592,15 +592,56 @@ export default function AdminDashboardPage() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 px-5 xl:px-7 py-4 flex flex-col gap-4">
+      <main className="flex-1 min-w-0 px-4 sm:px-5 xl:px-7 py-4 flex flex-col gap-4">
+        {/* Tablet Portrait & Mobile Navigation Pill Bar (< md) */}
+        <nav
+          aria-label="Admin mobile navigation"
+          className="md:hidden flex items-center gap-2 overflow-x-auto pb-1"
+        >
+          {(
+            [
+              { key: "settings", label: "Admin Settings" },
+              { key: "reports", label: "Reports" },
+            ] as const
+          ).map((item) => {
+            const active = activeTab === item.key;
+            return (
+              <button
+                key={`mob-${item.key}`}
+                type="button"
+                onClick={() => setActiveTab(item.key)}
+                className={`inline-flex min-h-[44px] shrink-0 items-center rounded-full px-4 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                  active
+                    ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)]"
+                    : "border border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+          <Link
+            href="/doctor"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-4 text-[13px] font-semibold text-[var(--text-secondary)] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+          >
+            Doctor View
+          </Link>
+          <Link
+            href="/display"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-4 text-[13px] font-semibold text-[var(--text-secondary)] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+          >
+            TV Display
+          </Link>
+        </nav>
+
         {/* Top Header */}
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#D7ECFF] to-[#BFEFE4] border-2 border-white shadow-sm flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5 text-[#0E74E8]" />
+              <ShieldCheck className="w-5 h-5 text-[var(--text-brand)]" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-[23px] font-extrabold text-[#17365D] tracking-tight leading-tight">
+              <h1 className="text-[23px] font-extrabold text-[var(--text-primary)] tracking-tight leading-tight">
                 {activeTab === "reports"
                   ? "Patient & Attendance Reports"
                   : activeTab === "system"
@@ -618,7 +659,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 relative">
-            <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3.5 py-1.5 shadow-sm text-[12.5px] font-semibold text-[#17365D]">
+            <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3.5 py-1.5 shadow-sm text-[12.5px] font-semibold text-[var(--text-primary)]">
               <span className="w-2 h-2 rounded-full bg-[#13A47B]" />
               <span>Live</span>
               <span className="text-[#C4D6EA]">|</span>
@@ -628,7 +669,7 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => setAddDoctorOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#0E74E8] hover:bg-[#0A63C9] text-white px-4 py-2 text-[12.5px] font-bold shadow-[0_6px_16px_rgba(14,116,232,0.25)] transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] px-4 py-2 text-[12.5px] font-bold shadow-[0_6px_16px_rgba(14,116,232,0.25)] transition-colors"
             >
               <Plus className="w-4 h-4" />
               <span>Add Doctor</span>
@@ -641,19 +682,19 @@ export default function AdminDashboardPage() {
               className="w-9 h-9 rounded-full bg-white/95 border border-[#DCEAF7] shadow-sm flex items-center justify-center text-[#355273] hover:bg-[#F3F9FF] transition-colors relative"
             >
               <Bell className="w-4 h-4" />
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0E74E8] text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[var(--bg-primary)] text-[var(--text-on-primary)] text-[10px] font-bold flex items-center justify-center">
                 2
               </span>
             </button>
 
             {notificationsOpen && (
-              <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-white border border-[#DCEAF7] shadow-xl p-3.5 z-40">
+              <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-xl p-3.5 z-40">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[13px] font-bold text-[#17365D]">Admin Alerts</span>
+                  <span className="text-[13px] font-bold text-[var(--text-primary)]">Admin Alerts</span>
                   <button
                     type="button"
                     onClick={() => setNotificationsOpen(false)}
-                    className="text-[11px] font-semibold text-[#0E74E8]"
+                    className="text-[11px] font-semibold text-[var(--text-brand)]"
                   >
                     Close
                   </button>
@@ -674,10 +715,10 @@ export default function AdminDashboardPage() {
         {activeTab === "system" ? (
           /* System Settings Tab: Holiday / Closure Booking Control & Queue Maintenance */
           <section className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-8 rounded-[20px] bg-white border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-6 space-y-5">
+            <div className="lg:col-span-8 rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E8F1FA]">
                 <div>
-                  <h2 className="text-[18px] font-extrabold text-[#17365D]">
+                  <h2 className="text-[18px] font-extrabold text-[var(--text-primary)]">
                     Customer Token Booking Status
                   </h2>
                   <p className="text-[13px] text-[#5B7493] mt-0.5">
@@ -710,7 +751,7 @@ export default function AdminDashboardPage() {
                     }`}
                   >
                     <span
-                      className={`block w-5.5 h-5.5 rounded-full bg-white shadow transition-transform ${
+                      className={`block w-5.5 h-5.5 rounded-full bg-[var(--bg-surface)] shadow transition-transform ${
                         bookingStatus.isOpen ? "translate-x-5.5" : "translate-x-0"
                       }`}
                     />
@@ -736,7 +777,7 @@ export default function AdminDashboardPage() {
                       }
                       className={`rounded-xl px-3.5 py-2 text-[12.5px] font-bold border transition-colors ${
                         bookingStatus.reason === preset
-                          ? "bg-[#EEF6FF] border-[#0E74E8] text-[#0E74E8]"
+                          ? "bg-[#EEF6FF] border-[var(--bg-primary)] text-[var(--text-brand)]"
                           : "bg-[#F8FBFE] border-[#DCEAF7] text-[#476485] hover:bg-[#F0F7FF]"
                       }`}
                     >
@@ -748,7 +789,7 @@ export default function AdminDashboardPage() {
 
               <div className="space-y-3">
                 <label className="block">
-                  <span className="text-[12.5px] font-bold text-[#17365D]">
+                  <span className="text-[12.5px] font-bold text-[var(--text-primary)]">
                     Message Shown to Customers
                   </span>
                   <textarea
@@ -757,12 +798,12 @@ export default function AdminDashboardPage() {
                     onChange={(e) =>
                       setBookingStatus((prev) => ({ ...prev, message: e.target.value }))
                     }
-                    className="mt-1.5 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[13.5px] text-[#17365D] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 resize-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 resize-none"
                   />
                 </label>
 
                 <label className="block">
-                  <span className="text-[12.5px] font-bold text-[#17365D]">
+                  <span className="text-[12.5px] font-bold text-[var(--text-primary)]">
                     Reopen Schedule
                   </span>
                   <input
@@ -775,7 +816,7 @@ export default function AdminDashboardPage() {
                       }))
                     }
                     placeholder="Reopens tomorrow at 09:00 AM"
-                    className="mt-1.5 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[13.5px] text-[#17365D] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                    className="mt-1.5 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
                   />
                 </label>
               </div>
@@ -787,7 +828,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => handleSaveBookingStatus(bookingStatus)}
-                  className="rounded-xl bg-[#0E74E8] hover:bg-[#0A63C9] text-white px-5 py-2.5 text-[13.5px] font-bold shadow-sm transition-colors"
+                  className="rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] px-5 py-2.5 text-[13.5px] font-bold shadow-sm transition-colors"
                 >
                   Save Booking Settings
                 </button>
@@ -795,8 +836,8 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="lg:col-span-4 space-y-4">
-              <div className="rounded-[20px] bg-white border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 space-y-3">
-                <h3 className="text-[15.5px] font-extrabold text-[#17365D]">
+              <div className="rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 space-y-3">
+                <h3 className="text-[15.5px] font-extrabold text-[var(--text-primary)]">
                   Patient Portal Preview
                 </h3>
                 <div
@@ -810,12 +851,12 @@ export default function AdminDashboardPage() {
                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                       bookingStatus.isOpen
                         ? "bg-[#D9F7EE] text-[#0D6B53]"
-                        : "bg-white text-[#BE123C]"
+                        : "bg-[var(--bg-surface)] text-[#BE123C]"
                     }`}
                   >
                     {bookingStatus.isOpen ? "Open Now" : `Closed · ${bookingStatus.reason}`}
                   </span>
-                  <p className="text-[12.5px] font-semibold text-[#17365D]">
+                  <p className="text-[12.5px] font-semibold text-[var(--text-primary)]">
                     {bookingStatus.isOpen
                       ? "Patients can book new OPD tokens normally."
                       : bookingStatus.message}
@@ -828,8 +869,8 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="rounded-[20px] bg-white border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 space-y-3">
-                <h3 className="text-[15.5px] font-extrabold text-[#17365D]">
+              <div className="rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 space-y-3">
+                <h3 className="text-[15.5px] font-extrabold text-[var(--text-primary)]">
                   Daily Queue Maintenance
                 </h3>
                 <p className="text-[12.5px] text-[#5B7493]">
@@ -838,7 +879,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={handleResetDayQueue}
-                  className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] hover:bg-[#EAF4FF] text-[#17365D] py-2.5 text-[13px] font-bold transition-colors"
+                  className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] hover:bg-[#EAF4FF] text-[var(--text-primary)] py-2.5 text-[13px] font-bold transition-colors"
                 >
                   Reset Day Queue
                 </button>
@@ -849,10 +890,10 @@ export default function AdminDashboardPage() {
           /* Dedicated Reports Tab */
           <section className="flex-1 flex flex-col gap-4">
             {/* Filter & Export Controls */}
-            <div className="rounded-[20px] bg-white border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 space-y-4">
+            <div className="rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-[17px] font-extrabold text-[#17365D]">
+                  <h2 className="text-[17px] font-extrabold text-[var(--text-primary)]">
                     Export Patient Reports
                   </h2>
                   <p className="text-[12.5px] text-[#5B7493]">
@@ -871,7 +912,7 @@ export default function AdminDashboardPage() {
                       );
                       showToast("Excel report (.xls) downloaded.");
                     }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#13A47B] hover:bg-[#0E8A67] text-white px-4 py-2.5 text-[13px] font-bold shadow-sm transition-colors"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#13A47B] hover:bg-[#0E8A67] text-[var(--text-on-primary)] px-4 py-2.5 text-[13px] font-bold shadow-sm transition-colors"
                   >
                     <FileSpreadsheet className="w-4 h-4" />
                     <span>Download Excel</span>
@@ -888,7 +929,7 @@ export default function AdminDashboardPage() {
                       );
                       showToast("PDF report downloaded.");
                     }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#10386B] hover:bg-[#0B2B54] text-white px-4 py-2.5 text-[13px] font-bold shadow-sm transition-colors"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#10386B] hover:bg-[#0B2B54] text-[var(--text-on-primary)] px-4 py-2.5 text-[13px] font-bold shadow-sm transition-colors"
                   >
                     <Download className="w-4 h-4" />
                     <span>Download PDF</span>
@@ -909,8 +950,8 @@ export default function AdminDashboardPage() {
                         onClick={() => setReportMode(m)}
                         className={`flex-1 py-1.5 rounded-lg text-[12px] font-bold capitalize transition-colors ${
                           reportMode === m
-                            ? "bg-[#0E74E8] text-white"
-                            : "text-[#476485] hover:text-[#17365D]"
+                            ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)]"
+                            : "text-[#476485] hover:text-[var(--text-primary)]"
                         }`}
                       >
                         {m}
@@ -926,7 +967,7 @@ export default function AdminDashboardPage() {
                   <select
                     value={reportDoctorFilter}
                     onChange={(e) => setReportDoctorFilter(e.target.value)}
-                    className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13px] font-semibold text-[#17365D]"
+                    className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13px] font-semibold text-[var(--text-primary)]"
                   >
                     <option value="all">All Doctors</option>
                     {doctors.map((d) => (
@@ -946,7 +987,7 @@ export default function AdminDashboardPage() {
                     disabled={reportMode !== "custom"}
                     value={fromDate}
                     onChange={(e) => setFromDate(e.target.value)}
-                    className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13px] font-semibold text-[#17365D] disabled:opacity-50"
+                    className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13px] font-semibold text-[var(--text-primary)] disabled:opacity-50"
                   />
                 </label>
 
@@ -959,16 +1000,16 @@ export default function AdminDashboardPage() {
                     disabled={reportMode !== "custom"}
                     value={toDate}
                     onChange={(e) => setToDate(e.target.value)}
-                    className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13px] font-semibold text-[#17365D] disabled:opacity-50"
+                    className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13px] font-semibold text-[var(--text-primary)] disabled:opacity-50"
                   />
                 </label>
               </div>
             </div>
 
             {/* Report Table */}
-            <div className="flex-1 rounded-[20px] bg-white border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 overflow-x-auto">
+            <div className="flex-1 rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 overflow-x-auto">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-[15.5px] font-extrabold text-[#17365D]">
+                <h3 className="text-[15.5px] font-extrabold text-[var(--text-primary)]">
                   Patient Visit Records ({filteredReportRows.length})
                 </h3>
                 <span className="rounded-full bg-[#E8F8F4] text-[#0D6B53] px-3 py-1 text-[12px] font-bold">
@@ -976,16 +1017,51 @@ export default function AdminDashboardPage() {
                 </span>
               </div>
 
-              <table className="w-full text-left border-collapse">
+              {/* Mobile stacked cards (< sm) */}
+              <div className="sm:hidden space-y-2.5">
+                {filteredReportRows.length === 0 ? (
+                  <p className="py-6 text-center text-[13px] text-[var(--text-muted)]">
+                    No patient records match this date range.
+                  </p>
+                ) : (
+                  filteredReportRows.map((row) => (
+                    <div
+                      key={`mob-${row.token}-${row.dateIso}`}
+                      className="rounded-2xl border border-[#E8F1FA] bg-[#F8FBFE] p-3.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[15px] font-extrabold text-[var(--text-brand)] tabular-nums">
+                          {row.token}
+                        </span>
+                        <span className="rounded-full bg-[#D9F7EE] text-[#0D6B53] px-2.5 py-0.5 text-[11px] font-bold">
+                          {row.status}
+                        </span>
+                      </div>
+                      <p className="text-[14px] font-bold text-[var(--text-primary)]">
+                        {row.patientName}
+                      </p>
+                      <p className="text-[12px] text-[var(--text-secondary)]">
+                        {row.doctorName} · {row.cabin} · {row.reason}
+                      </p>
+                      <div className="flex items-center justify-between pt-1 text-[11.5px] text-[var(--text-muted)] tabular-nums">
+                        <span>{row.dateIso} · {row.completedAt}</span>
+                        <span className="font-semibold text-[var(--text-primary)]">{row.waitMin} min wait</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <table className="hidden sm:table w-full text-start border-collapse">
                 <thead>
                   <tr className="border-b border-[#E8F1FA] text-[11.5px] font-bold uppercase tracking-wider text-[#5B7493]">
-                    <th className="py-2.5 pr-3">Token</th>
+                    <th className="py-2.5 pe-3">Token</th>
                     <th className="py-2.5 px-3">Patient</th>
                     <th className="py-2.5 px-3">Doctor</th>
                     <th className="py-2.5 px-3">Reason</th>
                     <th className="py-2.5 px-3">Date</th>
                     <th className="py-2.5 px-3">Wait</th>
-                    <th className="py-2.5 pl-3 text-right">Status</th>
+                    <th className="py-2.5 ps-3 text-end">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0F6FC] text-[13px]">
@@ -998,10 +1074,10 @@ export default function AdminDashboardPage() {
                   ) : (
                     filteredReportRows.map((row) => (
                       <tr key={`${row.token}-${row.dateIso}`} className="hover:bg-[#F8FBFE]">
-                        <td className="py-3 pr-3 font-extrabold text-[#0E74E8] tabular-nums">
+                        <td className="py-3 pe-3 font-extrabold text-[var(--text-brand)] tabular-nums">
                           {row.token}
                         </td>
-                        <td className="py-3 px-3 font-bold text-[#17365D]">
+                        <td className="py-3 px-3 font-bold text-[var(--text-primary)]">
                           {row.patientName}
                         </td>
                         <td className="py-3 px-3 text-[#3C5878]">
@@ -1011,10 +1087,10 @@ export default function AdminDashboardPage() {
                         <td className="py-3 px-3 tabular-nums text-[#5B7493]">
                           {row.dateIso} · {row.completedAt}
                         </td>
-                        <td className="py-3 px-3 tabular-nums text-[#17365D] font-semibold">
+                        <td className="py-3 px-3 tabular-nums text-[var(--text-primary)] font-semibold">
                           {row.waitMin} min
                         </td>
-                        <td className="py-3 pl-3 text-right">
+                        <td className="py-3 ps-3 text-end">
                           <span className="rounded-full bg-[#D9F7EE] text-[#0D6B53] px-2.5 py-0.5 text-[11px] font-bold">
                             {row.status}
                           </span>
@@ -1037,15 +1113,15 @@ export default function AdminDashboardPage() {
                   initial={prefersReduced ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.2 }}
-                  className="rounded-[20px] bg-white border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-4 space-y-3"
+                  className="rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-4 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#D7ECFF] to-[#BFEFE4] border-2 border-[#E6F2FE] flex items-center justify-center shrink-0">
-                        <Stethoscope className="w-5 h-5 text-[#0E74E8]" />
+                        <Stethoscope className="w-5 h-5 text-[var(--text-brand)]" />
                       </div>
                       <div>
-                        <h2 className="text-[18px] font-extrabold text-[#17365D] leading-tight">
+                        <h2 className="text-[18px] font-extrabold text-[var(--text-primary)] leading-tight">
                           {doc.name}
                         </h2>
                         <p className="text-[12.5px] text-[#5B7493] font-medium">{doc.role}</p>
@@ -1073,13 +1149,13 @@ export default function AdminDashboardPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <label className="block">
                       <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#5B7493] mb-1">
-                        <Clock className="w-3.5 h-3.5 text-[#0E74E8]" />
+                        <Clock className="w-3.5 h-3.5 text-[var(--text-brand)]" />
                         <span>Today&apos;s Hours</span>
                       </span>
                       <select
                         value={doc.hours}
                         onChange={(e) => handleDoctorFieldChange(doc.id, "hours", e.target.value)}
-                        className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-2.5 py-2 text-[12.5px] font-semibold text-[#17365D] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                        className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-2.5 py-2 text-[12.5px] font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
                       >
                         <option value="09:00 AM – 01:00 PM">09:00 AM – 01:00 PM</option>
                         <option value="10:00 AM – 02:00 PM">10:00 AM – 02:00 PM</option>
@@ -1090,13 +1166,13 @@ export default function AdminDashboardPage() {
 
                     <label className="block">
                       <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#5B7493] mb-1">
-                        <Building2 className="w-3.5 h-3.5 text-[#0E74E8]" />
+                        <Building2 className="w-3.5 h-3.5 text-[var(--text-brand)]" />
                         <span>Cabin Assignment</span>
                       </span>
                       <select
                         value={doc.cabin}
                         onChange={(e) => handleDoctorFieldChange(doc.id, "cabin", e.target.value)}
-                        className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-2.5 py-2 text-[12.5px] font-semibold text-[#17365D] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                        className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-2.5 py-2 text-[12.5px] font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
                       >
                         <option value="Cabin 1">Cabin 1</option>
                         <option value="Cabin 2">Cabin 2</option>
@@ -1109,16 +1185,16 @@ export default function AdminDashboardPage() {
 
                   <div className="pt-2.5 border-t border-[#E8F1FA] flex flex-wrap items-center justify-between gap-2 text-[12px]">
                     <span className="inline-flex items-center gap-1.5 text-[#476485] font-medium">
-                      <Lock className="w-3.5 h-3.5 text-[#0E74E8]" />
+                      <Lock className="w-3.5 h-3.5 text-[var(--text-brand)]" />
                       <span>Login: {doc.username}</span>
                     </span>
                     <span className="text-[#476485] font-semibold">
-                      Profile: <strong className="text-[#17365D]">{doc.prefix}</strong>
+                      Profile: <strong className="text-[var(--text-primary)]">{doc.prefix}</strong>
                     </span>
                     <button
                       type="button"
                       onClick={() => setResetModalDoc(doc)}
-                      className="inline-flex items-center gap-1 text-[#0E74E8] hover:text-[#095EC0] font-bold"
+                      className="inline-flex items-center gap-1 text-[var(--text-brand)] hover:text-[#095EC0] font-bold"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Reset Password</span>
@@ -1131,12 +1207,12 @@ export default function AdminDashboardPage() {
             {/* Row 2: WhatsApp/SMS Alert Rules + Doctor Login & Queue Isolation */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch flex-1">
               {/* Left: WhatsApp/SMS Alert Rules */}
-              <section className="rounded-[20px] bg-white border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 flex flex-col justify-between gap-3">
+              <section className="rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 flex flex-col justify-between gap-3">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Bell className="w-4.5 h-4.5 text-[#0E74E8]" />
-                      <h2 className="text-[16.5px] font-extrabold text-[#17365D]">
+                      <Bell className="w-4.5 h-4.5 text-[var(--text-brand)]" />
+                      <h2 className="text-[16.5px] font-extrabold text-[var(--text-primary)]">
                         WhatsApp/SMS Alert Rules
                       </h2>
                     </div>
@@ -1155,7 +1231,7 @@ export default function AdminDashboardPage() {
                         }`}
                       >
                         <span
-                          className={`block w-4.5 h-4.5 rounded-full bg-white shadow transition-transform ${
+                          className={`block w-4.5 h-4.5 rounded-full bg-[var(--bg-surface)] shadow transition-transform ${
                             alertsEnabled ? "translate-x-4.5" : "translate-x-0"
                           }`}
                         />
@@ -1180,22 +1256,22 @@ export default function AdminDashboardPage() {
                           }}
                           className={`rounded-xl px-3 py-2.5 text-center border transition-all relative ${
                             selected
-                              ? "border-2 border-[#0E74E8] bg-[#EEF6FF] shadow-sm"
+                              ? "border-2 border-[var(--bg-primary)] bg-[#EEF6FF] shadow-sm"
                               : "border-[#DCEAF7] bg-[#F8FBFE] hover:bg-[#F0F7FF]"
                           }`}
                         >
-                          <p className="text-[14px] font-extrabold text-[#17365D] tabular-nums">
+                          <p className="text-[14px] font-extrabold text-[var(--text-primary)] tabular-nums">
                             {num} ahead
                           </p>
                           <p
                             className={`text-[11px] font-semibold ${
-                              selected ? "text-[#0E74E8]" : "text-[#5B7493]"
+                              selected ? "text-[var(--text-brand)]" : "text-[#5B7493]"
                             }`}
                           >
                             {selected ? "Selected" : "patients"}
                           </p>
                           {selected && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[#0E74E8] absolute top-2 right-2" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[var(--text-brand)] absolute top-2 right-2" />
                           )}
                         </button>
                       );
@@ -1209,7 +1285,7 @@ export default function AdminDashboardPage() {
                           <MessageSquare className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-[13.5px] font-bold text-[#17365D]">WhatsApp</p>
+                          <p className="text-[13.5px] font-bold text-[var(--text-primary)]">WhatsApp</p>
                           <p className="text-[11.5px] text-[#5B7493]">
                             Rich token and queue updates
                           </p>
@@ -1221,11 +1297,11 @@ export default function AdminDashboardPage() {
                         aria-checked={whatsappEnabled}
                         onClick={() => setWhatsappEnabled((v) => !v)}
                         className={`w-10 h-5.5 rounded-full p-0.5 transition-colors ${
-                          whatsappEnabled ? "bg-[#0E74E8]" : "bg-[#CBD5E1]"
+                          whatsappEnabled ? "bg-[var(--bg-primary)]" : "bg-[#CBD5E1]"
                         }`}
                       >
                         <span
-                          className={`block w-4.5 h-4.5 rounded-full bg-white shadow transition-transform ${
+                          className={`block w-4.5 h-4.5 rounded-full bg-[var(--bg-surface)] shadow transition-transform ${
                             whatsappEnabled ? "translate-x-4.5" : "translate-x-0"
                           }`}
                         />
@@ -1234,11 +1310,11 @@ export default function AdminDashboardPage() {
 
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-[#E0F2FE] text-[#0E74E8] flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-full bg-[#E0F2FE] text-[var(--text-brand)] flex items-center justify-center shrink-0">
                           <MessageSquare className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-[13.5px] font-bold text-[#17365D]">SMS fallback</p>
+                          <p className="text-[13.5px] font-bold text-[var(--text-primary)]">SMS fallback</p>
                           <p className="text-[11.5px] text-[#5B7493]">
                             Deliver if WhatsApp is unavailable
                           </p>
@@ -1250,11 +1326,11 @@ export default function AdminDashboardPage() {
                         aria-checked={smsFallbackEnabled}
                         onClick={() => setSmsFallbackEnabled((v) => !v)}
                         className={`w-10 h-5.5 rounded-full p-0.5 transition-colors ${
-                          smsFallbackEnabled ? "bg-[#0E74E8]" : "bg-[#CBD5E1]"
+                          smsFallbackEnabled ? "bg-[var(--bg-primary)]" : "bg-[#CBD5E1]"
                         }`}
                       >
                         <span
-                          className={`block w-4.5 h-4.5 rounded-full bg-white shadow transition-transform ${
+                          className={`block w-4.5 h-4.5 rounded-full bg-[var(--bg-surface)] shadow transition-transform ${
                             smsFallbackEnabled ? "translate-x-4.5" : "translate-x-0"
                           }`}
                         />
@@ -1265,9 +1341,9 @@ export default function AdminDashboardPage() {
 
                 <div className="rounded-xl bg-[#E8F8F4] border border-[#C2ECE1] px-3.5 py-2.5 flex items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5 text-[11.5px] text-[#2F6156]">
-                    <Info className="w-4 h-4 text-[#0E74E8] shrink-0 mt-0.5" />
+                    <Info className="w-4 h-4 text-[var(--text-brand)] shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-bold text-[#17365D]">
+                      <p className="font-bold text-[var(--text-primary)]">
                         Current rule: send alert at {alertThreshold} ahead
                       </p>
                       <p>Token confirmation is sent immediately.</p>
@@ -1279,15 +1355,15 @@ export default function AdminDashboardPage() {
               </section>
 
               {/* Right: Doctor Login & Queue Isolation */}
-              <section className="rounded-[20px] bg-white border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 flex flex-col justify-between gap-3">
+              <section className="rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 flex flex-col justify-between gap-3">
                 <div className="space-y-3">
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF4FF] text-[#0E74E8] px-3 py-1 text-[11px] font-extrabold tracking-wide uppercase">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF4FF] text-[var(--text-brand)] px-3 py-1 text-[11px] font-extrabold tracking-wide uppercase">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     <span>Role-Based Doctor Access</span>
                   </div>
 
                   <div>
-                    <h2 className="text-[17px] font-extrabold text-[#17365D]">
+                    <h2 className="text-[17px] font-extrabold text-[var(--text-primary)]">
                       Doctor Login &amp; Queue Isolation
                     </h2>
                     <p className="text-[12.5px] text-[#5B7493] mt-0.5 leading-snug">
@@ -1302,7 +1378,7 @@ export default function AdminDashboardPage() {
                         className="rounded-xl border border-[#E2EEF9] bg-[#F8FBFE] px-3.5 py-2.5 flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
-                          <p className="text-[13.5px] font-bold text-[#17365D] truncate">
+                          <p className="text-[13.5px] font-bold text-[var(--text-primary)] truncate">
                             {doc.name} - {doc.role}
                           </p>
                           <p className="text-[11.5px] text-[#5B7493] truncate">
@@ -1331,7 +1407,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setLoginPreviewOpen(true)}
-                  className="w-full h-[46px] rounded-xl bg-[#0E74E8] hover:bg-[#0A63C9] text-white font-bold text-[13.5px] shadow-[0_8px_20px_rgba(14,116,232,0.25)] flex items-center justify-center gap-2 transition-colors"
+                  className="w-full h-[46px] rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] font-bold text-[13.5px] shadow-[0_8px_20px_rgba(14,116,232,0.25)] flex items-center justify-center gap-2 transition-colors"
                 >
                   <Lock className="w-4 h-4" />
                   <span>Open Doctor Login Screen</span>
@@ -1346,10 +1422,10 @@ export default function AdminDashboardPage() {
       {/* Add Doctor Modal (with Username & Password) */}
       {addDoctorOpen && (
         <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-lg rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-[18px] font-extrabold text-[#17365D]">
+                <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">
                   Add New Doctor
                 </h3>
                 <p className="text-[12.5px] text-[#5B7493]">
@@ -1368,7 +1444,7 @@ export default function AdminDashboardPage() {
             <form onSubmit={handleAddDoctorSubmit} className="space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="text-[12px] font-bold text-[#17365D]">Doctor Name *</span>
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">Doctor Name *</span>
                   <input
                     type="text"
                     required
@@ -1380,7 +1456,7 @@ export default function AdminDashboardPage() {
                 </label>
 
                 <label className="block">
-                  <span className="text-[12px] font-bold text-[#17365D]">Specialty *</span>
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">Specialty *</span>
                   <input
                     type="text"
                     required
@@ -1394,7 +1470,7 @@ export default function AdminDashboardPage() {
 
               <div className="grid grid-cols-3 gap-3">
                 <label className="block">
-                  <span className="text-[12px] font-bold text-[#17365D]">Cabin</span>
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">Cabin</span>
                   <select
                     value={newDocCabin}
                     onChange={(e) => setNewDocCabin(e.target.value)}
@@ -1409,7 +1485,7 @@ export default function AdminDashboardPage() {
                 </label>
 
                 <label className="block">
-                  <span className="text-[12px] font-bold text-[#17365D]">Token Prefix</span>
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">Token Prefix</span>
                   <input
                     type="text"
                     required
@@ -1421,7 +1497,7 @@ export default function AdminDashboardPage() {
                 </label>
 
                 <label className="block">
-                  <span className="text-[12px] font-bold text-[#17365D]">Hours</span>
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">Hours</span>
                   <select
                     value={newDocHours}
                     onChange={(e) => setNewDocHours(e.target.value)}
@@ -1436,7 +1512,7 @@ export default function AdminDashboardPage() {
 
               <div className="pt-2 border-t border-[#E8F1FA] grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="text-[12px] font-bold text-[#17365D]">
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">
                     Doctor Login Username *
                   </span>
                   <input
@@ -1450,7 +1526,7 @@ export default function AdminDashboardPage() {
                 </label>
 
                 <label className="block">
-                  <span className="text-[12px] font-bold text-[#17365D]">
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">
                     Doctor Login Password *
                   </span>
                   <input
@@ -1480,7 +1556,7 @@ export default function AdminDashboardPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#0E74E8] hover:bg-[#0A63C9] text-white px-5 py-2 text-[13px] font-bold"
+                  className="rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] px-5 py-2 text-[13px] font-bold"
                 >
                   Create Doctor Account
                 </button>
@@ -1495,10 +1571,10 @@ export default function AdminDashboardPage() {
         <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleResetPasswordSubmit}
-            className="w-full max-w-md rounded-2xl bg-white border border-[#DCEAF7] shadow-2xl p-6 space-y-4"
+            className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-[17px] font-extrabold text-[#17365D]">
+              <h3 className="text-[17px] font-extrabold text-[var(--text-primary)]">
                 Update Password — {resetModalDoc.name}
               </h3>
               <button
@@ -1510,7 +1586,7 @@ export default function AdminDashboardPage() {
               </button>
             </div>
             <p className="text-[12.5px] text-[#5B7493]">
-              Set a new login password for <strong className="text-[#17365D]">{resetModalDoc.username}</strong>:
+              Set a new login password for <strong className="text-[var(--text-primary)]">{resetModalDoc.username}</strong>:
             </p>
             <input
               type="password"
@@ -1531,7 +1607,7 @@ export default function AdminDashboardPage() {
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-[#0E74E8] text-white px-4 py-2 text-[13px] font-bold"
+                className="rounded-xl bg-[var(--bg-primary)] text-[var(--text-on-primary)] px-4 py-2 text-[13px] font-bold"
               >
                 Save Password
               </button>
@@ -1543,9 +1619,9 @@ export default function AdminDashboardPage() {
       {/* Doctor Login Screen Preview Modal */}
       {loginPreviewOpen && (
         <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-[17px] font-extrabold text-[#17365D]">
+              <h3 className="text-[17px] font-extrabold text-[var(--text-primary)]">
                 Doctor Portal Credentials
               </h3>
               <button
@@ -1566,13 +1642,13 @@ export default function AdminDashboardPage() {
                   className="flex items-center justify-between rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-4 py-3"
                 >
                   <div>
-                    <p className="text-[13.5px] font-bold text-[#17365D]">{doc.name}</p>
+                    <p className="text-[13.5px] font-bold text-[var(--text-primary)]">{doc.name}</p>
                     <p className="text-[11.5px] text-[#5B7493]">{doc.username}</p>
                   </div>
                   <Link
                     href="/doctor"
                     onClick={() => setLoginPreviewOpen(false)}
-                    className="text-[12px] font-bold text-[#0E74E8] hover:underline"
+                    className="text-[12px] font-bold text-[var(--text-brand)] hover:underline"
                   >
                     Open /doctor →
                   </Link>
@@ -1586,9 +1662,9 @@ export default function AdminDashboardPage() {
       {/* Help & Support Modal */}
       {helpOpen && (
         <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white border border-[#DCEAF7] shadow-2xl p-6 space-y-3">
+          <div className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-[17px] font-extrabold text-[#17365D]">Help &amp; Support</h3>
+              <h3 className="text-[17px] font-extrabold text-[var(--text-primary)]">Help &amp; Support</h3>
               <button
                 type="button"
                 onClick={() => setHelpOpen(false)}
@@ -1606,7 +1682,7 @@ export default function AdminDashboardPage() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-[#17365D] text-white px-4 py-2.5 text-[13px] font-semibold shadow-xl">
+        <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-[var(--text-primary)] text-[var(--text-on-primary)] px-4 py-2.5 text-[13px] font-semibold shadow-xl">
           {toast}
         </div>
       )}

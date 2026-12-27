@@ -144,6 +144,12 @@
   }
 }
 
+@media (min-width: 768px) {
+  .medicueq-shell {
+    max-width: 460px;
+  }
+}
+
 /* Eased multi-stop edge fade for horizontal filter chip scrollers */
 .scroller-fade-x {
   -webkit-mask-image: linear-gradient(

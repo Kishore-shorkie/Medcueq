@@ -100,3 +100,14 @@ model Token {
   @@index([tokenNumber], map: "idx_tokens_number")
   @@map("tokens")
 }
+
+model ClinicSettings {
+  id         String   @id @default("default")
+  isOpen     Boolean  @default(true) @map("is_open")
+  reason     String   @default("Public Holiday")
+  message    String   @default("The clinic is closed today for a scheduled holiday. Online token booking is temporarily paused.")
+  reopenInfo String   @default("Reopens tomorrow at 09:00 AM") @map("reopen_info")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("clinic_settings")
+}

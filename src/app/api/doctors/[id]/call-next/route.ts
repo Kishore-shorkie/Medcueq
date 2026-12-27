@@ -12,11 +12,17 @@ export async function POST(
     const body = await req.json().catch(() => ({}));
     const completeCurrent = body.completeCurrent !== false;
     const token = await callNextToken(id, completeCurrent);
-    return NextResponse.json({ token });
+    return NextResponse.json(
+      { token },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Could not call next token" },
-      { status: 400 }
+      {
+        error: err instanceof Error ? err.message : "Could not call next token",
+        code: "VALIDATION_ERROR",
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

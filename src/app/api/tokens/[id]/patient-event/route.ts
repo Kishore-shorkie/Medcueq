@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { emitQueueEvent } from "@/lib/events";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,20 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const rl = checkRateLimit(req, "patient-event", 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many updates. Please wait a moment.", code: "RATE_LIMITED" },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": String(rl.retryAfterSec),
+        },
+      }
+    );
+  }
+
   try {
     const { id } = await context.params;
     const tokenNumber = decodeURIComponent(id).trim().toUpperCase();
