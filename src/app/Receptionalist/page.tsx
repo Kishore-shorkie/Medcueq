@@ -539,7 +539,7 @@ export default function ConsolePage() {
   return (
     <div
       style={{
-        backgroundImage: "url('/images/mint-healthcare-bg.png')",
+        backgroundImage: "url('/images/mint-healthcare-bg.webp')",
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}

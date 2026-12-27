@@ -1,0 +1,77 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { emitQueueEvent } from "@/lib/events";
+
+export const dynamic = "force-dynamic";
+
+type PatientEventAction = "step_out" | "return" | "near_cabin";
+
+export async function POST(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const tokenNumber = decodeURIComponent(id).trim().toUpperCase();
+    const body = await req.json().catch(() => ({}));
+    const action = body.action as PatientEventAction;
+
+    if (!["step_out", "return", "near_cabin"].includes(action)) {
+      return NextResponse.json(
+        { error: "Unsupported action. Use step_out, return, or near_cabin." },
+        { status: 400 }
+      );
+    }
+
+    const token = await prisma.token.findFirst({
+      where: { tokenNumber: { equals: tokenNumber, mode: "insensitive" } },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (!token) {
+      return NextResponse.json(
+        { error: "Token not found." },
+        { status: 404 }
+      );
+    }
+
+    const now = new Date();
+    const updated =
+      action === "step_out"
+        ? await prisma.token.update({
+            where: { id: token.id },
+            data: { steppingOutUntil: new Date(now.getTime() + 5 * 60_000) },
+          })
+        : action === "return"
+        ? await prisma.token.update({
+            where: { id: token.id },
+            data: { steppingOutUntil: null },
+          })
+        : await prisma.token.update({
+            where: { id: token.id },
+            data: { nearCabinAt: now, steppingOutUntil: null },
+          });
+
+    emitQueueEvent({
+      type: "queue_updated",
+      tokenNumber: updated.tokenNumber,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      tokenNumber: updated.tokenNumber,
+      steppingOutUntil: updated.steppingOutUntil,
+      nearCabinAt: updated.nearCabinAt,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Could not record patient queue update.",
+      },
+      { status: 500 }
+    );
+  }
+}

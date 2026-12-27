@@ -35,6 +35,8 @@ type PrismaTokenWithRelations = {
   priority: TokenPriority;
   status: TokenStatus;
   recallCount: number;
+  steppingOutUntil: Date | null;
+  nearCabinAt: Date | null;
   createdAt: Date;
   calledAt: Date | null;
   servingAt: Date | null;
@@ -76,6 +78,8 @@ function mapToken(r: PrismaTokenWithRelations): Token {
     priority: r.priority,
     status: r.status,
     recallCount: r.recallCount,
+    steppingOutUntil: r.steppingOutUntil ? r.steppingOutUntil.toISOString() : null,
+    nearCabinAt: r.nearCabinAt ? r.nearCabinAt.toISOString() : null,
     createdAt: r.createdAt.toISOString(),
     calledAt: r.calledAt ? r.calledAt.toISOString() : null,
     servingAt: r.servingAt ? r.servingAt.toISOString() : null,
@@ -262,14 +266,47 @@ export interface IssueTokenInput {
   opNumber?: string;
   reason?: string;
   priority?: TokenPriority;
+  idempotencyKey?: string;
+}
+
+const ALLOWED_TRANSITIONS: Record<TokenStatus, TokenStatus[]> = {
+  waiting: ["calling", "hold", "skipped", "completed"],
+  calling: ["serving", "calling", "hold", "completed", "skipped"],
+  serving: ["completed", "hold", "calling"],
+  hold: ["waiting", "calling", "skipped"],
+  completed: [],
+  skipped: ["waiting"],
+};
+
+export class QueueError extends Error {
+  constructor(
+    message: string,
+    public readonly code: "VALIDATION_ERROR" | "NOT_FOUND" | "CONFLICT",
+    public readonly status: number
+  ) {
+    super(message);
+  }
 }
 
 export async function issueToken(input: IssueTokenInput): Promise<Token> {
   const dayKey = getDayKey();
 
+  // Deduplicate retried/double-tapped requests using the client's Idempotency-Key
+  const cleanKey = input.idempotencyKey?.trim() || null;
+  if (cleanKey) {
+    const existingByKey = await prisma.token.findUnique({
+      where: { idempotencyKey: cleanKey },
+      select: { tokenNumber: true },
+    });
+    if (existingByKey) {
+      const existingToken = await getTokenByNumber(existingByKey.tokenNumber);
+      if (existingToken) return existingToken;
+    }
+  }
+
   const dept = await prisma.department.findUnique({ where: { id: input.departmentId } });
   if (!dept) {
-    throw new Error("Department not found");
+    throw new QueueError("Department not found", "NOT_FOUND", 404);
   }
 
   let assignedDoctorId: string | null = input.doctorId || null;
@@ -297,36 +334,72 @@ export async function issueToken(input: IssueTokenInput): Promise<Token> {
     }
   }
 
-  const maxAgg = await prisma.token.aggregate({
-    where: { departmentId: dept.id, dayKey },
-    _max: { sequence: true },
-  });
-  const nextSeq = (maxAgg._max.sequence ?? 0) + 1;
-  const tokenNumber = `${dept.code}-${String(nextSeq).padStart(3, "0")}`;
   const priority: TokenPriority = input.priority ?? "normal";
+  let tokenNumber = "";
 
-  await prisma.token.create({
-    data: {
-      tokenNumber,
-      sequence: nextSeq,
-      departmentId: dept.id,
-      doctorId: assignedDoctorId,
-      patientName: input.patientName.trim(),
-      patientPhone: input.patientPhone?.trim() || null,
-      patientType: input.patientType === "existing" ? "existing" : "new",
-      patientAge:
-        input.patientAge !== undefined && input.patientAge !== null && Number.isFinite(Number(input.patientAge))
-          ? Number(input.patientAge)
-          : null,
-      patientGender: input.patientGender?.trim() || null,
-      opNumber: input.opNumber?.trim() || null,
-      reason: input.reason?.trim() || null,
-      priority,
-      status: "waiting",
-      recallCount: 0,
-      dayKey,
-    },
-  });
+  // Atomic transaction + retry if two patients hit the same sequence simultaneously
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const created = await prisma.$transaction(async (tx) => {
+        const maxAgg = await tx.token.aggregate({
+          where: { departmentId: dept.id, dayKey },
+          _max: { sequence: true },
+        });
+        const nextSeq = (maxAgg._max.sequence ?? 0) + 1;
+        const nextNumber = `${dept.code}-${String(nextSeq).padStart(3, "0")}`;
+
+        return tx.token.create({
+          data: {
+            tokenNumber: nextNumber,
+            idempotencyKey: cleanKey,
+            sequence: nextSeq,
+            departmentId: dept.id,
+            doctorId: assignedDoctorId,
+            patientName: input.patientName.trim(),
+            patientPhone: input.patientPhone?.trim() || null,
+            patientType: input.patientType === "existing" ? "existing" : "new",
+            patientAge:
+              input.patientAge !== undefined &&
+              input.patientAge !== null &&
+              Number.isFinite(Number(input.patientAge))
+                ? Number(input.patientAge)
+                : null,
+            patientGender: input.patientGender?.trim() || null,
+            opNumber: input.opNumber?.trim() || null,
+            reason: input.reason?.trim() || null,
+            priority,
+            status: "waiting",
+            recallCount: 0,
+            dayKey,
+          },
+          select: { tokenNumber: true },
+        });
+      });
+
+      tokenNumber = created.tokenNumber;
+      break;
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      if (code === "P2002" && cleanKey) {
+        const existingByKey = await prisma.token.findUnique({
+          where: { idempotencyKey: cleanKey },
+          select: { tokenNumber: true },
+        });
+        if (existingByKey) {
+          const existingToken = await getTokenByNumber(existingByKey.tokenNumber);
+          if (existingToken) return existingToken;
+        }
+      }
+      if (code === "P2002" && attempt < 4) {
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  if (!tokenNumber) {
+    throw new QueueError("Could not allocate a token number. Please retry.", "CONFLICT", 409);
+  }
 
   emitQueueEvent({
     type: "queue_updated",
@@ -439,7 +512,27 @@ export async function performTokenAction(
     include: { department: { select: { name: true } } },
   });
   if (!existing) {
-    throw new Error("Token not found");
+    throw new QueueError("Token not found", "NOT_FOUND", 404);
+  }
+
+  // Server-owned state machine: reject illegal status jumps
+  const targetStatusMap: Record<TokenAction, TokenStatus> = {
+    call: "calling",
+    recall: "calling",
+    serve: "serving",
+    hold: "hold",
+    resume: "waiting",
+    complete: "completed",
+    skip: "skipped",
+  };
+  const targetStatus = targetStatusMap[action];
+  const allowedTargets = ALLOWED_TRANSITIONS[existing.status] ?? [];
+  if (!allowedTargets.includes(targetStatus)) {
+    throw new QueueError(
+      `Cannot transition token from "${existing.status}" to "${targetStatus}".`,
+      "CONFLICT",
+      409
+    );
   }
 
   const resolvedDoctorId = doctorId ?? existing.doctorId;
