@@ -535,7 +535,7 @@ export default function DoctorPortalPage() {
   if (!loggedInDoctorId) {
     return (
       <div
-        className="min-h-dvh w-full text-[#17365D] flex items-center justify-center p-4"
+        className="min-h-dvh w-full text-[var(--text-primary)] flex items-center justify-center p-4"
         style={{
           backgroundImage:
             "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(235,248,247,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
@@ -543,7 +543,7 @@ export default function DoctorPortalPage() {
           backgroundPosition: "center",
         }}
       >
-        <div className="w-full max-w-md rounded-[24px] bg-white border border-[#DCEAF7] shadow-[0_20px_50px_rgba(23,54,93,0.10)] p-7 space-y-6">
+        <div className="w-full max-w-md rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_20px_50px_rgba(23,54,93,0.10)] p-7 space-y-6">
           <div className="flex flex-col items-center text-center gap-2">
             <img
               src="/images/medcueq-logo.png"
@@ -554,7 +554,7 @@ export default function DoctorPortalPage() {
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Doctor Portal Security</span>
             </div>
-            <h1 className="text-[22px] font-extrabold text-[#17365D] mt-1">
+            <h1 className="text-[22px] font-extrabold text-[var(--text-primary)] mt-1">
               Doctor Sign In
             </h1>
             <p className="text-[13px] text-[#5B7493]">
@@ -564,7 +564,7 @@ export default function DoctorPortalPage() {
 
           <form onSubmit={handleDoctorLogin} className="space-y-4">
             <label className="block">
-              <span className="text-[12.5px] font-bold text-[#17365D]">
+              <span className="text-[12.5px] font-bold text-[var(--text-primary)]">
                 Doctor Username
               </span>
               <input
@@ -573,12 +573,12 @@ export default function DoctorPortalPage() {
                 value={loginUsername}
                 onChange={(e) => setLoginUsername(e.target.value)}
                 placeholder="dr.kumar@abcare.com"
-                className="mt-1.5 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[14px] text-[#17365D] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                className="mt-1.5 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[14px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
               />
             </label>
 
             <label className="block">
-              <span className="text-[12.5px] font-bold text-[#17365D]">
+              <span className="text-[12.5px] font-bold text-[var(--text-primary)]">
                 Password
               </span>
               <div className="relative mt-1.5">
@@ -588,7 +588,7 @@ export default function DoctorPortalPage() {
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="Enter doctor password"
-                  className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 pr-10 text-[14px] text-[#17365D] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                  className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 pe-10 text-[14px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
                 />
                 <button
                   type="button"
@@ -609,7 +609,7 @@ export default function DoctorPortalPage() {
 
             <button
               type="submit"
-              className="w-full h-[46px] rounded-xl bg-[#0E74E8] hover:bg-[#0A63C9] text-white font-bold text-[14.5px] shadow-[0_8px_20px_rgba(14,116,232,0.25)] transition-colors flex items-center justify-center gap-2"
+              className="w-full h-[46px] rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] font-bold text-[14.5px] shadow-[0_8px_20px_rgba(14,116,232,0.25)] transition-colors flex items-center justify-center gap-2"
             >
               <Lock className="w-4 h-4" />
               <span>Sign In to Doctor Portal</span>
@@ -618,7 +618,7 @@ export default function DoctorPortalPage() {
 
           <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3.5 py-2.5 text-[12px] text-[#476485] flex items-center justify-between gap-2">
             <div>
-              <p className="font-bold text-[#17365D]">Demo Doctor Credentials</p>
+              <p className="font-bold text-[var(--text-primary)]">Demo Doctor Credentials</p>
               <p>dr.kumar@abcare.com · Doctor@123</p>
             </div>
             <button
@@ -627,7 +627,7 @@ export default function DoctorPortalPage() {
                 setLoginUsername("dr.kumar@abcare.com");
                 setLoginPassword("Doctor@123");
               }}
-              className="rounded-lg bg-white border border-[#C5DCF3] px-2.5 py-1 text-[11.5px] font-bold text-[#0E74E8] hover:bg-[#EAF4FF]"
+              className="rounded-lg bg-[var(--bg-surface)] border border-[#C5DCF3] px-2.5 py-1 text-[11.5px] font-bold text-[var(--text-brand)] hover:bg-[#EAF4FF]"
             >
               Fill
             </button>
@@ -639,7 +639,7 @@ export default function DoctorPortalPage() {
 
   return (
     <div
-      className="min-h-dvh w-full text-[#17365D] flex overflow-x-hidden"
+      className="min-h-dvh w-full text-[var(--text-primary)] flex overflow-x-hidden"
       style={{
         backgroundImage:
           "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(235,248,247,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
@@ -657,18 +657,18 @@ export default function DoctorPortalPage() {
               alt="MedcueQ"
               className="h-[38px] w-auto object-contain"
             />
-            <p className="text-[11px] font-semibold text-[#4B6B8F] mt-0.5 pl-1">
+            <p className="text-[11px] font-semibold text-[#4B6B8F] mt-0.5 ps-1">
               Doctor Portal
             </p>
           </div>
 
           {/* Single Clinic Card */}
           <div className="w-full rounded-xl bg-[#EEF6FF] border border-[#D4E6FA] px-2.5 py-2 flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-[#0E74E8] text-white flex items-center justify-center shrink-0 shadow-sm">
+            <div className="w-7 h-7 rounded-lg bg-[var(--bg-primary)] text-[var(--text-on-primary)] flex items-center justify-center shrink-0 shadow-sm">
               <Building2 className="w-3.5 h-3.5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[12px] font-bold text-[#17365D] truncate leading-tight">
+              <p className="text-[12px] font-bold text-[var(--text-primary)] truncate leading-tight">
                 ABC Dental Clinic
               </p>
               <p className="text-[10.5px] text-[#5B7493] truncate">
@@ -684,13 +684,13 @@ export default function DoctorPortalPage() {
               onClick={() => setActiveTab("queue")}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[13px] transition-colors ${
                 activeTab === "queue"
-                  ? "bg-[#0E74E8] text-white shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
+                  ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)] shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
                   : "text-[#2E4D70] hover:bg-[#F0F7FF]"
               }`}
             >
               <LayoutGrid
                 className={`w-4 h-4 shrink-0 ${
-                  activeTab === "queue" ? "text-white" : "text-[#4B6B8F]"
+                  activeTab === "queue" ? "text-[var(--text-on-primary)]" : "text-[#4B6B8F]"
                 }`}
               />
               <span>Queue Console</span>
@@ -701,13 +701,13 @@ export default function DoctorPortalPage() {
               onClick={() => setActiveTab("doctor")}
               className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[13px] transition-colors ${
                 activeTab === "doctor"
-                  ? "bg-[#0E74E8] text-white shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
+                  ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)] shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
                   : "text-[#2E4D70] hover:bg-[#F0F7FF]"
               }`}
             >
               <Stethoscope
                 className={`w-4 h-4 shrink-0 ${
-                  activeTab === "doctor" ? "text-white" : "text-[#4B6B8F]"
+                  activeTab === "doctor" ? "text-[var(--text-on-primary)]" : "text-[#4B6B8F]"
                 }`}
               />
               <span>Doctor View</span>
@@ -744,13 +744,13 @@ export default function DoctorPortalPage() {
           <button
             type="button"
             onClick={handleDoctorLogout}
-            className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#F5FAFF] border border-[#DCEAF7] hover:bg-[#FFF1F2] hover:border-[#FECDD3] transition-colors text-left"
+            className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#F5FAFF] border border-[#DCEAF7] hover:bg-[#FFF1F2] hover:border-[#FECDD3] transition-colors text-start"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-6 h-6 rounded-full bg-[#E1EEFF] text-[#0E74E8] flex items-center justify-center shrink-0">
+              <div className="w-6 h-6 rounded-full bg-[#E1EEFF] text-[var(--text-brand)] flex items-center justify-center shrink-0">
                 <User className="w-3.5 h-3.5" />
               </div>
-              <span className="text-[12px] font-semibold text-[#17365D] truncate">
+              <span className="text-[12px] font-semibold text-[var(--text-primary)] truncate">
                 {activeDoctor.name} · Sign Out
               </span>
             </div>
@@ -765,10 +765,10 @@ export default function DoctorPortalPage() {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#D7ECFF] to-[#BFEFE4] border-2 border-white shadow-sm flex items-center justify-center shrink-0">
-              <Stethoscope className="w-5 h-5 text-[#0E74E8]" />
+              <Stethoscope className="w-5 h-5 text-[var(--text-brand)]" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-[23px] font-extrabold text-[#17365D] tracking-tight leading-tight">
+              <h1 className="text-[23px] font-extrabold text-[var(--text-primary)] tracking-tight leading-tight">
                 {activeTab === "queue" ? "Doctor Queue Console" : "Doctor Consultation"}
               </h1>
               <p className="text-[13px] text-[#5B7493] font-medium">
@@ -780,7 +780,7 @@ export default function DoctorPortalPage() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 relative">
-            <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3.5 py-1.5 shadow-sm text-[12.5px] font-semibold text-[#17365D]">
+            <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3.5 py-1.5 shadow-sm text-[12.5px] font-semibold text-[var(--text-primary)]">
               <span className="w-2 h-2 rounded-full bg-[#13A47B]" />
               <span>Live</span>
               <span className="text-[#C4D6EA]">|</span>
@@ -794,17 +794,17 @@ export default function DoctorPortalPage() {
               className="w-9 h-9 rounded-full bg-white/95 border border-[#DCEAF7] shadow-sm flex items-center justify-center text-[#355273] hover:bg-[#F3F9FF] transition-colors relative"
             >
               <Bell className="w-4 h-4" />
-              <span className="w-2 h-2 rounded-full bg-[#0E74E8] absolute top-1.5 right-1.5" />
+              <span className="w-2 h-2 rounded-full bg-[var(--bg-primary)] absolute top-1.5 right-1.5" />
             </button>
 
             {notificationsOpen && (
-              <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-white border border-[#DCEAF7] shadow-xl p-3.5 z-40">
+              <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-xl p-3.5 z-40">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[13px] font-bold text-[#17365D]">Queue Alerts</span>
+                  <span className="text-[13px] font-bold text-[var(--text-primary)]">Queue Alerts</span>
                   <button
                     type="button"
                     onClick={() => setNotificationsOpen(false)}
-                    className="text-[11px] font-semibold text-[#0E74E8]"
+                    className="text-[11px] font-semibold text-[var(--text-brand)]"
                   >
                     Close
                   </button>
@@ -827,25 +827,25 @@ export default function DoctorPortalPage() {
           <section className="flex-1 flex flex-col gap-4">
             {/* Queue KPIs */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className="rounded-2xl bg-white border border-[#DCEAF7] px-4 py-3.5 shadow-sm">
+              <div className="rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] px-4 py-3.5 shadow-sm">
                 <p className="text-[12px] font-semibold text-[#5B7493]">In Consultation</p>
-                <p className="text-[24px] font-extrabold text-[#0E74E8] tabular-nums mt-0.5">
+                <p className="text-[24px] font-extrabold text-[var(--text-brand)] tabular-nums mt-0.5">
                   {liveCurrent ? liveCurrent.tokenNumber : "None"}
                 </p>
               </div>
-              <div className="rounded-2xl bg-white border border-[#DCEAF7] px-4 py-3.5 shadow-sm">
+              <div className="rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] px-4 py-3.5 shadow-sm">
                 <p className="text-[12px] font-semibold text-[#5B7493]">Waiting in Queue</p>
-                <p className="text-[24px] font-extrabold text-[#17365D] tabular-nums mt-0.5">
+                <p className="text-[24px] font-extrabold text-[var(--text-primary)] tabular-nums mt-0.5">
                   {liveUpNext.length}
                 </p>
               </div>
-              <div className="rounded-2xl bg-white border border-[#DCEAF7] px-4 py-3.5 shadow-sm">
+              <div className="rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] px-4 py-3.5 shadow-sm">
                 <p className="text-[12px] font-semibold text-[#5B7493]">Completed Today</p>
                 <p className="text-[24px] font-extrabold text-[#13A47B] tabular-nums mt-0.5">
                   {completedList.length}
                 </p>
               </div>
-              <div className="rounded-2xl bg-white border border-[#DCEAF7] px-4 py-3.5 shadow-sm flex items-center justify-between gap-2">
+              <div className="rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] px-4 py-3.5 shadow-sm flex items-center justify-between gap-2">
                 <div>
                   <p className="text-[12px] font-semibold text-[#5B7493]">Queue Status</p>
                   <p className="text-[16px] font-extrabold text-[#135D4E] mt-1">
@@ -863,10 +863,10 @@ export default function DoctorPortalPage() {
             </div>
 
             {/* Full Queue Table */}
-            <div className="flex-1 rounded-[20px] bg-white border border-[#DCEAF7] shadow-[0_12px_30px_rgba(23,54,93,0.06)] p-5 flex flex-col gap-4">
+            <div className="flex-1 rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_12px_30px_rgba(23,54,93,0.06)] p-5 flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-[17px] font-extrabold text-[#17365D]">
+                  <h2 className="text-[17px] font-extrabold text-[var(--text-primary)]">
                     {activeDoctor.name} — Live Patient Queue
                   </h2>
                   <p className="text-[12.5px] text-[#5B7493]">
@@ -880,12 +880,12 @@ export default function DoctorPortalPage() {
                     value={queueSearch}
                     onChange={(e) => setQueueSearch(e.target.value)}
                     placeholder="Search token or patient..."
-                    className="rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2 text-[13px] text-[#17365D] placeholder:text-[#7E94B0] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                    className="rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[#7E94B0] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
                   />
                   <button
                     type="button"
                     onClick={() => setActiveTab("doctor")}
-                    className="rounded-xl bg-[#0E74E8] hover:bg-[#0A63C9] text-white text-[13px] font-bold px-4 py-2 transition-colors"
+                    className="rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] text-[13px] font-bold px-4 py-2 transition-colors"
                   >
                     Open Doctor View
                   </button>
@@ -893,15 +893,15 @@ export default function DoctorPortalPage() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+                <table className="w-full text-start border-collapse">
                   <thead>
                     <tr className="border-b border-[#E8F1FA] text-[11.5px] font-bold uppercase tracking-wider text-[#5B7493]">
-                      <th className="py-2.5 pr-3">Token</th>
+                      <th className="py-2.5 pe-3">Token</th>
                       <th className="py-2.5 px-3">Patient</th>
                       <th className="py-2.5 px-3">Reason</th>
                       <th className="py-2.5 px-3">Priority</th>
                       <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 pl-3 text-right">Action</th>
+                      <th className="py-2.5 ps-3 text-end">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F0F6FC] text-[13.5px]">
@@ -910,10 +910,10 @@ export default function DoctorPortalPage() {
                         liveCurrent.tokenNumber.toLowerCase().includes(queueSearch.toLowerCase()) ||
                         liveCurrent.patientName.toLowerCase().includes(queueSearch.toLowerCase())) && (
                         <tr className="bg-[#EEF6FF]/60">
-                          <td className="py-3 pr-3 font-extrabold text-[#0E74E8] tabular-nums">
+                          <td className="py-3 pe-3 font-extrabold text-[var(--text-brand)] tabular-nums">
                             {liveCurrent.tokenNumber}
                           </td>
-                          <td className="py-3 px-3 font-bold text-[#17365D]">
+                          <td className="py-3 px-3 font-bold text-[var(--text-primary)]">
                             {liveCurrent.patientName}
                             <span className="block text-[11.5px] font-normal text-[#5B7493]">
                               {liveCurrent.ageLabel} · {liveCurrent.genderLabel}
@@ -930,11 +930,11 @@ export default function DoctorPortalPage() {
                               In Consultation
                             </span>
                           </td>
-                          <td className="py-3 pl-3 text-right">
+                          <td className="py-3 ps-3 text-end">
                             <button
                               type="button"
                               onClick={() => setActiveTab("doctor")}
-                              className="rounded-xl bg-[#17365D] text-white px-3.5 py-1.5 text-[12px] font-semibold"
+                              className="min-h-[44px] rounded-xl bg-[var(--text-primary)] text-[var(--text-on-primary)] px-4 py-2 text-[12px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
                             >
                               Consult
                             </button>
@@ -951,10 +951,10 @@ export default function DoctorPortalPage() {
                       )
                       .map((item) => (
                         <tr key={item.id} className="hover:bg-[#F8FBFE]">
-                          <td className="py-3 pr-3 font-extrabold text-[#17365D] tabular-nums">
+                          <td className="py-3 pe-3 font-extrabold text-[var(--text-primary)] tabular-nums">
                             {item.tokenNumber}
                           </td>
-                          <td className="py-3 px-3 font-bold text-[#17365D]">
+                          <td className="py-3 px-3 font-bold text-[var(--text-primary)]">
                             {item.patientName}
                             <span className="block text-[11.5px] font-normal text-[#5B7493]">
                               {item.ageLabel} · {item.genderLabel}
@@ -977,7 +977,7 @@ export default function DoctorPortalPage() {
                               Waiting
                             </span>
                           </td>
-                          <td className="py-3 pl-3 text-right">
+                          <td className="py-3 ps-3 text-end">
                             <button
                               type="button"
                               disabled={busy}
@@ -985,7 +985,7 @@ export default function DoctorPortalPage() {
                                 handleCallSpecific(item);
                                 setActiveTab("doctor");
                               }}
-                              className="rounded-xl bg-[#0E74E8] hover:bg-[#0A63C9] text-white px-4 py-1.5 text-[12px] font-semibold"
+                              className="rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] px-4 py-1.5 text-[12px] font-semibold"
                             >
                               Call
                             </button>
@@ -1004,11 +1004,11 @@ export default function DoctorPortalPage() {
             initial={prefersReduced ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25 }}
-            className="min-w-0 rounded-[20px] bg-white border border-[#DCEAF7] shadow-[0_12px_30px_rgba(23,54,93,0.06)] overflow-hidden flex flex-col justify-between"
+            className="min-w-0 rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_12px_30px_rgba(23,54,93,0.06)] overflow-hidden flex flex-col justify-between"
           >
             {/* Gradient Banner */}
             <div
-              className="px-4 xl:px-5 py-4 text-white flex flex-wrap xl:flex-nowrap items-center justify-between gap-3"
+              className="px-4 xl:px-5 py-4 text-[var(--text-on-primary)] flex flex-wrap xl:flex-nowrap items-center justify-between gap-3"
               style={{
                 background:
                   "linear-gradient(100deg, #0A67DB 0%, #0E74E8 52%, #1EC6B6 100%)",
@@ -1016,7 +1016,7 @@ export default function DoctorPortalPage() {
             >
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-                  <User className="w-5 h-5 text-white" />
+                  <User className="w-5 h-5 text-[var(--text-on-primary)]" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1061,10 +1061,10 @@ export default function DoctorPortalPage() {
                 {/* Reason for Visit */}
                 <div>
                   <div className="flex items-center gap-2 text-[12.5px] font-bold text-[#3C5878]">
-                    <Stethoscope className="w-4 h-4 text-[#0E74E8]" />
+                    <Stethoscope className="w-4 h-4 text-[var(--text-brand)]" />
                     <span>Reason for Visit</span>
                   </div>
-                  <p className="text-[20px] font-extrabold text-[#17365D] mt-1 leading-snug">
+                  <p className="text-[20px] font-extrabold text-[var(--text-primary)] mt-1 leading-snug">
                     {liveCurrent ? liveCurrent.reason : "Ready for next patient"}
                   </p>
                   <p className="text-[12.5px] text-[#6A82A0] mt-0.5">
@@ -1079,9 +1079,9 @@ export default function DoctorPortalPage() {
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <label
                       htmlFor="clinical-note"
-                      className="flex items-center gap-2 text-[13.5px] font-bold text-[#17365D]"
+                      className="flex items-center gap-2 text-[13.5px] font-bold text-[var(--text-primary)]"
                     >
-                      <FileText className="w-4 h-4 text-[#0E74E8]" />
+                      <FileText className="w-4 h-4 text-[var(--text-brand)]" />
                       <span>Quick Clinical Note</span>
                     </label>
                     <span className="text-[11.5px] text-[#6A82A0] font-medium">
@@ -1094,7 +1094,7 @@ export default function DoctorPortalPage() {
                     onChange={(e) => setClinicalNote(e.target.value)}
                     placeholder="Add findings, treatment, or follow-up instructions..."
                     rows={3}
-                    className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[13.5px] text-[#17365D] placeholder:text-[#7E94B0] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 focus:border-[#0E74E8] resize-none"
+                    className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[13.5px] text-[var(--text-primary)] placeholder:text-[#7E94B0] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 focus:border-[var(--bg-primary)] resize-none"
                   />
                 </div>
               </div>
@@ -1105,7 +1105,7 @@ export default function DoctorPortalPage() {
                   type="button"
                   disabled={busy || (!liveCurrent && liveUpNext.length === 0)}
                   onClick={handleCompleteAndCallNext}
-                  className="w-full h-[48px] rounded-2xl text-white font-bold text-[15px] shadow-[0_10px_24px_rgba(14,116,232,0.28)] hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-center gap-2.5 disabled:opacity-50"
+                  className="w-full h-[48px] rounded-2xl text-[var(--text-on-primary)] font-bold text-[15px] shadow-[0_10px_24px_rgba(14,116,232,0.28)] hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-center gap-2.5 disabled:opacity-50"
                   style={{
                     background:
                       "linear-gradient(95deg, #0A67DB 0%, #0E74E8 52%, #12B8A6 100%)",
@@ -1121,7 +1121,7 @@ export default function DoctorPortalPage() {
                 </button>
 
                 <p className="text-center text-[12px] text-[#5B7493] flex items-center justify-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-[#0E74E8]" />
+                  <Info className="w-3.5 h-3.5 text-[var(--text-brand)]" />
                   <span>Saves this visit and updates the lobby display automatically.</span>
                 </p>
               </div>
@@ -1133,12 +1133,12 @@ export default function DoctorPortalPage() {
             initial={prefersReduced ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, delay: 0.05 }}
-            className="min-w-0 rounded-[20px] bg-white border border-[#DCEAF7] shadow-[0_12px_30px_rgba(23,54,93,0.06)] p-4 flex flex-col justify-between gap-3"
+            className="min-w-0 rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_12px_30px_rgba(23,54,93,0.06)] p-4 flex flex-col justify-between gap-3"
           >
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <Users className="w-5 h-5 text-[#0E74E8]" />
-                <h2 className="text-[17px] font-extrabold text-[#17365D]">
+                <Users className="w-5 h-5 text-[var(--text-brand)]" />
+                <h2 className="text-[17px] font-extrabold text-[var(--text-primary)]">
                   Up Next in Queue
                 </h2>
               </div>
@@ -1157,11 +1157,11 @@ export default function DoctorPortalPage() {
                         className={`rounded-2xl px-3.5 py-3 border transition-colors ${
                           isFirst
                             ? "bg-[#E6F8F4] border-[#BDECE2]"
-                            : "bg-white border-[#E2EEF9]"
+                            : "bg-[var(--bg-surface)] border-[#E2EEF9]"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[18px] font-extrabold text-[#17365D] tabular-nums">
+                          <span className="text-[18px] font-extrabold text-[var(--text-primary)] tabular-nums">
                             {item.tokenNumber}
                           </span>
                           <span
@@ -1177,7 +1177,7 @@ export default function DoctorPortalPage() {
 
                         <div className="mt-1.5 flex items-end justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-[14px] font-bold text-[#17365D] truncate">
+                            <p className="text-[14px] font-bold text-[var(--text-primary)] truncate">
                               {item.patientName}
                             </p>
                             <p className="text-[11.5px] text-[#5B7493]">
@@ -1189,7 +1189,7 @@ export default function DoctorPortalPage() {
                             type="button"
                             disabled={busy}
                             onClick={() => handleCallSpecific(item)}
-                            className="h-[34px] px-4 rounded-xl bg-[#0E74E8] hover:bg-[#0A63C9] text-white font-semibold text-[12.5px] shadow-sm transition-colors shrink-0 disabled:opacity-50"
+                            className="h-[34px] px-4 rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] font-semibold text-[12.5px] shadow-sm transition-colors shrink-0 disabled:opacity-50"
                           >
                             Call
                           </button>
@@ -1216,7 +1216,7 @@ export default function DoctorPortalPage() {
               <button
                 type="button"
                 onClick={handleTogglePause}
-                className="shrink-0 inline-flex items-center gap-1.5 h-[36px] px-3 rounded-xl bg-white border border-[#BFE3D8] text-[#17365D] font-bold text-[12.5px] shadow-sm hover:bg-[#F4FBF9] transition-colors"
+                className="shrink-0 inline-flex items-center gap-1.5 h-[36px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[#BFE3D8] text-[var(--text-primary)] font-bold text-[12.5px] shadow-sm hover:bg-[#F4FBF9] transition-colors"
               >
                 {pausedState ? (
                   <>
@@ -1225,7 +1225,7 @@ export default function DoctorPortalPage() {
                   </>
                 ) : (
                   <>
-                    <Pause className="w-3.5 h-3.5 text-[#17365D]" />
+                    <Pause className="w-3.5 h-3.5 text-[var(--text-primary)]" />
                     <span>Pause</span>
                   </>
                 )}
@@ -1237,13 +1237,13 @@ export default function DoctorPortalPage() {
 
         {/* Bottom Reports Bar */}
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.28fr)_minmax(0,1fr)] gap-4 items-center">
-          <div className="min-w-0 rounded-[18px] bg-white border border-[#DCEAF7] shadow-[0_8px_20px_rgba(23,54,93,0.05)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 rounded-[18px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_8px_20px_rgba(23,54,93,0.05)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[#EAF4FF] text-[#0E74E8] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[#EAF4FF] text-[var(--text-brand)] flex items-center justify-center shrink-0">
                 <BarChart3 className="w-4.5 h-4.5" />
               </div>
               <div className="min-w-0">
-                <p className="text-[14px] font-bold text-[#17365D] truncate">
+                <p className="text-[14px] font-bold text-[var(--text-primary)] truncate">
                   My Patient Reports ({activeDoctor.name} Only)
                 </p>
                 <p className="text-[12px] text-[#5B7493] truncate">
@@ -1262,21 +1262,21 @@ export default function DoctorPortalPage() {
             </button>
           </div>
 
-          <div className="min-w-0 rounded-[18px] bg-white border border-[#DCEAF7] shadow-[0_8px_20px_rgba(23,54,93,0.05)] px-3.5 py-3 flex flex-wrap items-center justify-between gap-2 relative">
+          <div className="min-w-0 rounded-[18px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_8px_20px_rgba(23,54,93,0.05)] px-3.5 py-3 flex flex-wrap items-center justify-between gap-2 relative">
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setDatePickerOpen((o) => !o)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D5E6F7] bg-[#F7FBFF] hover:bg-[#EAF4FF] px-2.5 py-2 text-[12px] font-semibold text-[#17365D] shrink-0 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D5E6F7] bg-[#F7FBFF] hover:bg-[#EAF4FF] px-2.5 py-2 text-[12px] font-semibold text-[var(--text-primary)] shrink-0 transition-colors"
               >
-                <Calendar className="w-3.5 h-3.5 text-[#0E74E8]" />
+                <Calendar className="w-3.5 h-3.5 text-[var(--text-brand)]" />
                 <span className="tabular-nums">Date: {formattedDateRange}</span>
                 <ChevronDown className="w-3 h-3 text-[#5B7493]" />
               </button>
 
               {datePickerOpen && (
-                <div className="absolute bottom-full left-0 mb-2 w-64 rounded-2xl bg-white border border-[#DCEAF7] shadow-xl p-3.5 z-40 space-y-2.5">
-                  <p className="text-[12px] font-bold text-[#17365D]">Custom Report Date Range</p>
+                <div className="absolute bottom-full left-0 mb-2 w-64 rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-xl p-3.5 z-40 space-y-2.5">
+                  <p className="text-[12px] font-bold text-[var(--text-primary)]">Custom Report Date Range</p>
                   <div className="space-y-2">
                     <label className="block text-[11px] font-semibold text-[#5B7493]">
                       From Date
@@ -1284,7 +1284,7 @@ export default function DoctorPortalPage() {
                         type="date"
                         value={fromDate}
                         onChange={(e) => setFromDate(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-[#DCEAF7] bg-[#F8FBFE] px-2.5 py-1.5 text-[12px] text-[#17365D]"
+                        className="mt-1 w-full rounded-lg border border-[#DCEAF7] bg-[#F8FBFE] px-2.5 py-1.5 text-[12px] text-[var(--text-primary)]"
                       />
                     </label>
                     <label className="block text-[11px] font-semibold text-[#5B7493]">
@@ -1293,14 +1293,14 @@ export default function DoctorPortalPage() {
                         type="date"
                         value={toDate}
                         onChange={(e) => setToDate(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-[#DCEAF7] bg-[#F8FBFE] px-2.5 py-1.5 text-[12px] text-[#17365D]"
+                        className="mt-1 w-full rounded-lg border border-[#DCEAF7] bg-[#F8FBFE] px-2.5 py-1.5 text-[12px] text-[var(--text-primary)]"
                       />
                     </label>
                   </div>
                   <button
                     type="button"
                     onClick={() => setDatePickerOpen(false)}
-                    className="w-full rounded-xl bg-[#0E74E8] text-white text-[12px] font-bold py-1.5 hover:bg-[#0A63C9]"
+                    className="w-full rounded-xl bg-[var(--bg-primary)] text-[var(--text-on-primary)] text-[12px] font-bold py-1.5 hover:bg-[#0A63C9]"
                   >
                     Apply Range
                   </button>
@@ -1311,16 +1311,16 @@ export default function DoctorPortalPage() {
             <button
               type="button"
               onClick={() => handleExportCsv("daily")}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D5E6F7] bg-white hover:bg-[#F4F9FF] text-[#17365D] px-3 py-2 text-[12px] font-semibold transition-colors shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D5E6F7] bg-[var(--bg-surface)] hover:bg-[#F4F9FF] text-[var(--text-primary)] px-3 py-2 text-[12px] font-semibold transition-colors shrink-0"
             >
-              <Download className="w-3.5 h-3.5 text-[#0E74E8]" />
+              <Download className="w-3.5 h-3.5 text-[var(--text-brand)]" />
               <span>Daily List (CSV)</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleExportCsv("monthly")}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F8B7E] to-[#12A394] text-white px-3 py-2 text-[12px] font-semibold shadow-sm hover:brightness-105 transition-all shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F8B7E] to-[#12A394] text-[var(--text-on-primary)] px-3 py-2 text-[12px] font-semibold shadow-sm hover:brightness-105 transition-all shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Monthly Report (CSV)</span>
@@ -1332,10 +1332,10 @@ export default function DoctorPortalPage() {
       {/* Reports Modal */}
       {reportsOpen && (
         <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-white border border-[#DCEAF7] shadow-2xl overflow-hidden">
+          <div className="w-full max-w-2xl rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl overflow-hidden">
             <div className="px-6 py-4 border-b border-[#E8F1FA] flex items-center justify-between">
               <div>
-                <h3 className="text-[18px] font-extrabold text-[#17365D]">
+                <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">
                   Attended Patients — {activeDoctor.name}
                 </h3>
                 <p className="text-[12.5px] text-[#5B7493]">
@@ -1357,7 +1357,7 @@ export default function DoctorPortalPage() {
                   className="rounded-xl border border-[#E2EEF9] bg-[#F9FCFF] p-4 flex flex-col gap-1"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-[#17365D] tabular-nums">
+                    <span className="font-extrabold text-[var(--text-primary)] tabular-nums">
                       {row.tokenNumber} · {row.patientName}
                     </span>
                     <span className="text-[12px] font-semibold text-[#13A47B] tabular-nums">
@@ -1366,7 +1366,7 @@ export default function DoctorPortalPage() {
                   </div>
                   <p className="text-[13px] text-[#3C5878] font-medium">{row.reason}</p>
                   {row.note && (
-                    <p className="text-[12.5px] text-[#5B7493] bg-white border border-[#E8F1FA] rounded-lg px-3 py-2 mt-1">
+                    <p className="text-[12.5px] text-[#5B7493] bg-[var(--bg-surface)] border border-[#E8F1FA] rounded-lg px-3 py-2 mt-1">
                       Note: {row.note}
                     </p>
                   )}
@@ -1380,9 +1380,9 @@ export default function DoctorPortalPage() {
       {/* Help & Support Modal */}
       {helpOpen && (
         <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-[18px] font-extrabold text-[#17365D]">Help &amp; Support</h3>
+              <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">Help &amp; Support</h3>
               <button
                 type="button"
                 onClick={() => setHelpOpen(false)}
@@ -1404,7 +1404,7 @@ export default function DoctorPortalPage() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-[#17365D] text-white px-4 py-2.5 text-[13px] font-semibold shadow-xl">
+        <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-[var(--text-primary)] text-[var(--text-on-primary)] px-4 py-2.5 text-[13px] font-semibold shadow-xl">
           {toast}
         </div>
       )}

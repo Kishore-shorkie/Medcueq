@@ -227,7 +227,7 @@ export default function DisplayBoardPage() {
 
   return (
     <div
-      className="min-h-dvh w-full text-[#17365D] flex flex-col justify-between px-6 py-4 gap-4 overflow-x-hidden"
+      className="min-h-dvh w-full text-[var(--text-primary)] flex flex-col justify-between px-6 py-4 gap-4 overflow-x-hidden"
       style={{
         backgroundImage:
           "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(232,248,246,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
@@ -245,7 +245,7 @@ export default function DisplayBoardPage() {
           />
           <div className="h-10 w-px bg-[#CFE2F3]" />
           <div>
-            <h1 className="text-[20px] font-extrabold text-[#17365D] leading-tight">
+            <h1 className="text-[20px] font-extrabold text-[var(--text-primary)] leading-tight">
               Apollo City OPD
             </h1>
             <p className="text-[12.5px] font-medium text-[#5B7493]">
@@ -255,7 +255,7 @@ export default function DisplayBoardPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <div className="inline-flex items-center gap-2.5 rounded-full bg-white/95 border border-[#DCEAF7] px-4 py-2 shadow-sm text-[13px] font-bold text-[#17365D]">
+          <div className="inline-flex items-center gap-2.5 rounded-full bg-white/95 border border-[#DCEAF7] px-4 py-2 shadow-sm text-[13px] font-bold text-[var(--text-primary)]">
             <span className="w-2.5 h-2.5 rounded-full bg-[#13A47B] animate-pulse" />
             <span>Live</span>
             <span className="text-[#C4D6EA]">|</span>
@@ -264,8 +264,8 @@ export default function DisplayBoardPage() {
             </span>
           </div>
 
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-4 py-2 shadow-sm text-[13.5px] font-extrabold text-[#17365D] tabular-nums">
-            <Clock className="w-4 h-4 text-[#0E74E8]" />
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-4 py-2 shadow-sm text-[13.5px] font-extrabold text-[var(--text-primary)] tabular-nums">
+            <Clock className="w-4 h-4 text-[var(--text-brand)]" />
             <span>{clock}</span>
           </div>
 
@@ -277,25 +277,30 @@ export default function DisplayBoardPage() {
               if (next) playCallChime(false);
             }}
             title={soundEnabled ? "Sound On (Click to mute)" : "Muted (Click to enable chime)"}
-            className={`w-10 h-10 rounded-full border shadow-sm flex items-center justify-center transition-colors ${
+            aria-label={soundEnabled ? "Mute call chime" : "Enable call chime"}
+            className={`min-h-[44px] min-w-[44px] rounded-full border shadow-sm flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
               soundEnabled
                 ? "bg-[#E8F8F4] border-[#BDECE2] text-[#0D6B53]"
-                : "bg-white border-[#DCEAF7] text-[#5B7493]"
+                : "bg-[var(--bg-surface)] border-[#DCEAF7] text-[#5B7493]"
             }`}
           >
-            {soundEnabled ? <Volume2 className="w-4.5 h-4.5" /> : <VolumeX className="w-4.5 h-4.5" />}
+            {soundEnabled ? (
+              <Volume2 aria-hidden="true" className="w-4.5 h-4.5" />
+            ) : (
+              <VolumeX aria-hidden="true" className="w-4.5 h-4.5" />
+            )}
           </button>
 
           <button
             type="button"
             onClick={toggleFullscreen}
-            aria-label="Toggle fullscreen"
-            className="w-10 h-10 rounded-full bg-white/95 border border-[#DCEAF7] shadow-sm flex items-center justify-center text-[#355273] hover:bg-[#F3F9FF]"
+            aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+            className="min-h-[44px] min-w-[44px] rounded-full bg-white/95 border border-[#DCEAF7] shadow-sm flex items-center justify-center text-[#355273] hover:bg-[#F3F9FF] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
           >
             {isFullscreen ? (
-              <Minimize2 className="w-4 h-4" />
+              <Minimize2 aria-hidden="true" className="w-4 h-4" />
             ) : (
-              <Maximize2 className="w-4 h-4" />
+              <Maximize2 aria-hidden="true" className="w-4 h-4" />
             )}
           </button>
         </div>
@@ -306,10 +311,13 @@ export default function DisplayBoardPage() {
         {/* Left: NOW SERVING Hero Card */}
         <motion.section
           key={nowServing.tokenNumber}
+          role="status"
+          aria-live="assertive"
+          aria-label={`Now serving token ${nowServing.tokenNumber} at ${nowServing.cabin}`}
           initial={prefersReduced ? false : { opacity: 0.9, scale: 0.99 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.25 }}
-          className="relative rounded-[26px] p-7 text-white flex flex-col items-center justify-between text-center overflow-hidden shadow-[0_20px_45px_rgba(14,116,232,0.28)]"
+          className="relative rounded-[26px] p-7 text-[var(--text-on-primary)] flex flex-col items-center justify-between text-center overflow-hidden shadow-[0_20px_45px_rgba(14,116,232,0.28)]"
           style={{
             background:
               "linear-gradient(135deg, #0758C8 0%, #0E74E8 52%, #19A2EC 100%)",
@@ -328,7 +336,7 @@ export default function DisplayBoardPage() {
             <span className="text-white/50 text-[22px] font-bold tracking-widest select-none">
               (((
             </span>
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#1EC98B] px-6 py-2 text-[15px] font-extrabold tracking-wider uppercase text-white shadow-md">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#1EC98B] px-6 py-2 text-[15px] font-extrabold tracking-wider uppercase text-[var(--text-on-primary)] shadow-md">
               <Volume2 className="w-5 h-5" />
               <span>NOW SERVING</span>
             </div>
@@ -354,9 +362,9 @@ export default function DisplayBoardPage() {
           </div>
 
           {/* White Bottom Pill CTA */}
-          <div className="relative z-10 w-full max-w-[440px] rounded-2xl bg-white text-[#17365D] py-3.5 px-6 shadow-lg flex items-center justify-center gap-2.5 text-[19px] font-extrabold">
+          <div className="relative z-10 w-full max-w-[440px] rounded-2xl bg-[var(--bg-surface)] text-[var(--text-primary)] py-3.5 px-6 shadow-lg flex items-center justify-center gap-2.5 text-[19px] font-extrabold">
             <span>Please proceed to {nowServing.cabin}</span>
-            <ArrowRight className="w-5 h-5 text-[#0E74E8]" />
+            <ArrowRight className="w-5 h-5 text-[var(--text-brand)]" />
           </div>
         </motion.section>
 
@@ -364,8 +372,8 @@ export default function DisplayBoardPage() {
         <section className="rounded-[26px] bg-white/95 border border-[#DCEAF7] shadow-[0_14px_34px_rgba(23,54,93,0.06)] p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2.5">
-              <Users className="w-6 h-6 text-[#0E74E8]" />
-              <h2 className="text-[22px] xl:text-[24px] font-extrabold text-[#17365D]">
+              <Users className="w-6 h-6 text-[var(--text-brand)]" />
+              <h2 className="text-[22px] xl:text-[24px] font-extrabold text-[var(--text-primary)]">
                 Up Next in Queue
               </h2>
             </div>
@@ -373,7 +381,7 @@ export default function DisplayBoardPage() {
             <button
               type="button"
               onClick={() => setViewAllOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF6FF] hover:bg-[#E0EEFE] text-[#0E74E8] px-4 py-1.5 text-[13.5px] font-bold transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF6FF] hover:bg-[#E0EEFE] text-[var(--text-brand)] px-4 py-1.5 text-[13.5px] font-bold transition-colors"
             >
               <span>View All</span>
               <ArrowRight className="w-4 h-4" />
@@ -389,17 +397,17 @@ export default function DisplayBoardPage() {
                   key={row.tokenNumber}
                   className={`flex-1 rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 border transition-colors ${
                     isNext
-                      ? "bg-[#E5F1FF] border-[#C4DFFD] border-l-4 border-l-[#0E74E8]"
+                      ? "bg-[#E5F1FF] border-[#C4DFFD] border-s-4 border-s-[#0E74E8]"
                       : isPaused
                         ? "bg-[#FFF5DC] border-[#FDE2A6]"
-                        : "bg-white border-[#E5EFF9]"
+                        : "bg-[var(--bg-surface)] border-[#E5EFF9]"
                   }`}
                 >
                   <div className="flex items-center gap-4 min-w-0">
-                    <span className="text-[26px] xl:text-[30px] font-extrabold text-[#17365D] tabular-nums whitespace-nowrap min-w-[92px] shrink-0">
+                    <span className="text-[26px] xl:text-[30px] font-extrabold text-[var(--text-primary)] tabular-nums whitespace-nowrap min-w-[92px] shrink-0">
                       {row.tokenNumber}
                     </span>
-                    <span className="text-[18px] xl:text-[20px] font-bold text-[#17365D] truncate">
+                    <span className="text-[18px] xl:text-[20px] font-bold text-[var(--text-primary)] truncate">
                       {row.patientName}
                     </span>
                   </div>
@@ -410,7 +418,7 @@ export default function DisplayBoardPage() {
                     </span>
 
                     {isNext ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0E74E8] text-white px-4 py-1.5 text-[14px] font-bold min-w-[104px] justify-center">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-primary)] text-[var(--text-on-primary)] px-4 py-1.5 text-[14px] font-bold min-w-[104px] justify-center">
                         <Play className="w-3.5 h-3.5 fill-current" />
                         <span>Next</span>
                       </span>
@@ -437,8 +445,8 @@ export default function DisplayBoardPage() {
       <footer className="rounded-[20px] bg-white/95 border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] px-5 py-3 flex flex-wrap items-center justify-between gap-4">
         {/* QR + Track on Phone */}
         <div className="flex items-center gap-4">
-          <div className="w-[62px] h-[62px] rounded-xl bg-white border border-[#DCEAF7] p-1.5 shrink-0 flex items-center justify-center">
-            <svg viewBox="0 0 36 36" className="w-full h-full text-[#17365D]" aria-label="QR Code">
+          <div className="w-[62px] h-[62px] rounded-xl bg-[var(--bg-surface)] border border-[#DCEAF7] p-1.5 shrink-0 flex items-center justify-center">
+            <svg viewBox="0 0 36 36" className="w-full h-full text-[var(--text-primary)]" aria-label="QR Code">
               <rect x="2" y="2" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
               <rect x="5" y="5" width="4" height="4" fill="currentColor" />
               <rect x="24" y="2" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
@@ -450,9 +458,9 @@ export default function DisplayBoardPage() {
           </div>
 
           <div className="flex items-start gap-2.5">
-            <Smartphone className="w-5 h-5 text-[#0E74E8] shrink-0 mt-0.5" />
+            <Smartphone className="w-5 h-5 text-[var(--text-brand)] shrink-0 mt-0.5" />
             <div>
-              <p className="text-[14.5px] font-extrabold text-[#17365D]">
+              <p className="text-[14.5px] font-extrabold text-[var(--text-primary)]">
                 Track your queue on your phone
               </p>
               <p className="text-[12px] text-[#5B7493]">
@@ -491,13 +499,13 @@ export default function DisplayBoardPage() {
         <button
           type="button"
           onClick={() => setPrivacyMode((p) => !p)}
-          className="flex items-center gap-2.5 text-left hover:opacity-85 transition-opacity"
+          className="flex items-center gap-2.5 text-start hover:opacity-85 transition-opacity"
         >
-          <div className="w-9 h-9 rounded-full bg-[#EAF4FF] text-[#0E74E8] flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-full bg-[#EAF4FF] text-[var(--text-brand)] flex items-center justify-center shrink-0">
             {privacyMode ? <Shield className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
           </div>
           <div>
-            <p className="text-[14.5px] font-extrabold text-[#17365D]">
+            <p className="text-[14.5px] font-extrabold text-[var(--text-primary)]">
               {privacyMode ? "Privacy Mode" : "Full Name Mode"}
             </p>
             <p className="text-[12px] text-[#5B7493]">
@@ -510,9 +518,9 @@ export default function DisplayBoardPage() {
       {/* View All Queue Modal */}
       {viewAllOpen && (
         <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-lg rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-[18px] font-extrabold text-[#17365D]">
+              <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">
                 Full Lobby Queue ({upNextRows.length})
               </h3>
               <button
@@ -530,10 +538,10 @@ export default function DisplayBoardPage() {
                   className="rounded-xl border border-[#E2EEF9] bg-[#F8FBFE] px-4 py-2.5 flex items-center justify-between"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="font-extrabold text-[#0E74E8] tabular-nums">
+                    <span className="font-extrabold text-[var(--text-brand)] tabular-nums">
                       {row.tokenNumber}
                     </span>
-                    <span className="font-bold text-[#17365D]">{row.patientName}</span>
+                    <span className="font-bold text-[var(--text-primary)]">{row.patientName}</span>
                   </div>
                   <span className="text-[12px] font-semibold text-[#5B7493]">
                     {row.cabin} · {row.status.toUpperCase()}
