@@ -328,7 +328,7 @@ export default function AdminDashboardPage() {
   if (!authenticated) {
     return (
       <div
-        className="min-h-screen w-full text-[#17365D] flex items-center justify-center p-4"
+        className="min-h-dvh w-full text-[#17365D] flex items-center justify-center p-4"
         style={{
           backgroundImage:
             "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(235,248,247,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
@@ -436,7 +436,7 @@ export default function AdminDashboardPage() {
 
   return (
     <div
-      className="min-h-screen w-full text-[#17365D] flex overflow-x-hidden"
+      className="min-h-dvh w-full text-[#17365D] flex overflow-x-hidden"
       style={{
         backgroundImage:
           "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(235,248,247,0.90) 100%), url('/images/mint-healthcare-bg.webp')",

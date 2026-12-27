@@ -227,7 +227,7 @@ export default function DisplayBoardPage() {
 
   return (
     <div
-      className="min-h-screen w-full text-[#17365D] flex flex-col justify-between px-6 py-4 gap-4 overflow-x-hidden"
+      className="min-h-dvh w-full text-[#17365D] flex flex-col justify-between px-6 py-4 gap-4 overflow-x-hidden"
       style={{
         backgroundImage:
           "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(232,248,246,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
