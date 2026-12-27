@@ -30,6 +30,8 @@ import {
   Users,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
+import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
+import { PortalToast } from "@/components/portal/PortalToast";
 import type { Token, TokenPriority, TokenStatus } from "@/lib/types";
 
 type ConsoleTab = "overview" | "live" | "completed" | "patients";
@@ -251,7 +253,7 @@ function getStatusPill(row: ConsoleRow) {
 
 export default function ConsolePage() {
   const prefersReduced = useReducedMotion();
-  const { snapshot, connected, refresh } = useQueueStream();
+  const { snapshot, loading, connected, refresh } = useQueueStream();
   const isLiveBackend = Boolean(snapshot && snapshot.doctors.length > 0);
 
   const [activeTab, setActiveTab] = useState<ConsoleTab>("overview");
@@ -696,14 +698,9 @@ export default function ConsolePage() {
             </div>
 
             <div className="relative flex items-center gap-[10px]">
-              <div className="inline-flex items-center gap-[8px] rounded-full border border-[#dce8f0] bg-[var(--bg-surface)] px-[14px] py-[7px] text-[12px] font-semibold text-[#17365d] shadow-xs">
-                <span
-                  className={`h-[8px] w-[8px] rounded-full ${
-                    connected || !isLiveBackend ? "bg-[#10b981] animate-live-dot" : "bg-amber-500"
-                  }`}
-                />
-                <span className="font-bold text-[#146c5c]">Live</span>
-                <span className="text-[#cbd8e4]">|</span>
+              <div className="inline-flex items-center gap-[8px] rounded-full border border-[#dce8f0] bg-[var(--bg-surface)] px-[12px] py-[5px] text-[12px] font-semibold text-[#17365d] shadow-xs">
+                <ConnectionStatusPill connected={connected || !isLiveBackend} />
+                <span aria-hidden="true" className="text-[#cbd8e4]">|</span>
                 <span className="tabular-nums text-[#47627e]">Today: {todayLabel}</span>
               </div>
 
@@ -733,19 +730,6 @@ export default function ConsolePage() {
               )}
             </div>
           </header>
-
-          {notice && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="flex items-center justify-between rounded-[12px] border border-[#aee5d4] bg-[#e5f5f0] px-4 py-2 text-[12.5px] font-semibold text-[#146c5c]"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Check aria-hidden="true" className="h-4 w-4 shrink-0" />
-                {notice}
-              </span>
-            </div>
-          )}
 
           {/* 4 KPI Cards with Sparkline Waves */}
           <section className="grid grid-cols-2 gap-[14px] lg:grid-cols-4">
@@ -1273,9 +1257,23 @@ export default function ConsolePage() {
 
                   {/* Table Rows */}
                   <div className="flex flex-col divide-y divide-[#eef4f8]">
-                    {filteredLiveRows.length === 0 ? (
-                      <div className="py-8 text-center text-[13px] font-medium text-[#6b8299]">
-                        No active patients in the queue.
+                    {loading && !snapshot ? (
+                      <div aria-busy="true" aria-label="Loading live queue" className="flex flex-col gap-2 py-2 animate-pulse">
+                        {[0, 1, 2, 3].map((i) => (
+                          <div key={i} className="h-[46px] w-full rounded-[10px] bg-[#edf4fa]" />
+                        ))}
+                      </div>
+                    ) : filteredLiveRows.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
+                        <CheckCircle2 aria-hidden="true" className="h-7 w-7 text-[#159978]" />
+                        <p className="text-[13.5px] font-bold text-[#17365d]">
+                          No active patients in the queue
+                        </p>
+                        <p className="text-[12px] font-medium text-[#6b8299]">
+                          {searchQuery || doctorFilter !== "all"
+                            ? "Try clearing your search or doctor filter."
+                            : "Issue a walk-in token to add a patient."}
+                        </p>
                       </div>
                     ) : (
                       filteredLiveRows.map((row) => {
@@ -1474,6 +1472,7 @@ export default function ConsolePage() {
           )}
         </div>
       </main>
+      <PortalToast message={notice} />
     </div>
   );
 }

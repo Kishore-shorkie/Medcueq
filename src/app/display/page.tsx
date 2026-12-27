@@ -97,7 +97,7 @@ export default function DisplayBoardPage() {
   } | null>(null);
   const lastChimedTokenRef = useRef<string>("D-018");
 
-  const { snapshot, connected } = useQueueStream({
+  const { snapshot, loading, connected } = useQueueStream({
     onEvent: (event) => {
       if (event.type === "token_called" && event.tokenNumber) {
         lastChimedTokenRef.current = event.tokenNumber;
@@ -174,49 +174,53 @@ export default function DisplayBoardPage() {
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
 
+  const isLiveBackend = Boolean(snapshot && snapshot.doctors.length > 0);
+
   const nowServing = useMemo(() => {
     if (snapshot?.activeCalls && snapshot.activeCalls.length > 0) {
       const top = snapshot.activeCalls[0];
       return {
         tokenNumber: top.tokenNumber,
         patientName: top.patientName,
-        doctorName: top.doctorName || "Dr. Kumar",
-        cabin: top.cabin || "Cabin 2",
+        doctorName: top.doctorName || "Doctor",
+        cabin: top.cabin || "Cabin",
       };
     }
+    if (isLiveBackend) return null;
     return demoLiveQueue?.nowServing || DEMO_NOW_SERVING;
-  }, [snapshot, demoLiveQueue]);
+  }, [snapshot, isLiveBackend, demoLiveQueue]);
 
   const upNextRows: DisplayQueueRow[] = useMemo(() => {
     if (snapshot && (snapshot.waitingTokens.length > 0 || snapshot.heldTokens.length > 0)) {
       const waiting: DisplayQueueRow[] = snapshot.waitingTokens.map((t, idx) => ({
         tokenNumber: t.tokenNumber,
         patientName: t.patientName,
-        cabin: t.cabin || "Cabin 2",
+        cabin: t.cabin || "Cabin",
         doctorName: t.doctorName || "Doctor",
         status: idx === 0 ? "next" : "waiting",
       }));
       const held: DisplayQueueRow[] = snapshot.heldTokens.map((t) => ({
         tokenNumber: t.tokenNumber,
         patientName: t.patientName,
-        cabin: t.cabin || "Cabin 2",
+        cabin: t.cabin || "Cabin",
         doctorName: t.doctorName || "Doctor",
         status: "paused",
       }));
       return [...waiting, ...held];
     }
+    if (isLiveBackend) return [];
     return demoLiveQueue?.upNext || DEMO_UP_NEXT;
-  }, [snapshot, demoLiveQueue]);
+  }, [snapshot, isLiveBackend, demoLiveQueue]);
 
   // Play chime whenever the active token changes
   useEffect(() => {
-    if (nowServing.tokenNumber !== lastChimedTokenRef.current) {
+    if (nowServing && nowServing.tokenNumber !== lastChimedTokenRef.current) {
       lastChimedTokenRef.current = nowServing.tokenNumber;
       if (soundEnabled) {
         playCallChime(false);
       }
     }
-  }, [nowServing.tokenNumber, soundEnabled]);
+  }, [nowServing, soundEnabled]);
 
   const toggleFullscreen = async () => {
     if (!document.fullscreenElement) {
@@ -306,14 +310,49 @@ export default function DisplayBoardPage() {
         </div>
       </header>
 
+      {/* Closed / Holiday Banner */}
+      {!bookingStatus.isOpen && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-[#FECDD3] bg-[#FFF1F2] px-5 py-3 text-center text-[15px] font-bold text-[#BE123C] shadow-xs"
+        >
+          {bookingStatus.reason || "Clinic Closed"} — {bookingStatus.message || "Online token booking is currently paused."}
+          {bookingStatus.reopenInfo ? ` (${bookingStatus.reopenInfo})` : ""}
+        </div>
+      )}
+
       {/* Main 2-Column Stage */}
+      {loading && !snapshot ? (
+        <div
+          aria-busy="true"
+          aria-label="Loading live queue display"
+          className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-5 items-stretch flex-1"
+        >
+          <div className="rounded-[26px] bg-white/75 border border-[#DCEAF7] p-7 flex flex-col items-center justify-center gap-4 animate-pulse">
+            <div className="h-9 w-44 rounded-full bg-[#DCEAF7]" />
+            <div className="h-28 w-72 rounded-2xl bg-[#CFE2F3]" />
+            <div className="h-8 w-48 rounded-xl bg-[#DCEAF7]" />
+            <div className="h-12 w-80 rounded-2xl bg-[#DCEAF7] mt-4" />
+          </div>
+          <div className="rounded-[26px] bg-white/85 border border-[#DCEAF7] p-5 flex flex-col gap-3 animate-pulse">
+            <div className="h-8 w-48 rounded-xl bg-[#DCEAF7] mb-2" />
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex-1 rounded-2xl bg-[#EEF5FC] min-h-[72px]" />
+            ))}
+          </div>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-5 items-stretch flex-1">
         {/* Left: NOW SERVING Hero Card */}
         <motion.section
-          key={nowServing.tokenNumber}
+          key={nowServing?.tokenNumber ?? "idle"}
           role="status"
           aria-live="assertive"
-          aria-label={`Now serving token ${nowServing.tokenNumber} at ${nowServing.cabin}`}
+          aria-label={
+            nowServing
+              ? `Now serving token ${nowServing.tokenNumber} at ${nowServing.cabin}`
+              : "No patient currently being called"
+          }
           initial={prefersReduced ? false : { opacity: 0.9, scale: 0.99 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.25 }}
@@ -338,7 +377,7 @@ export default function DisplayBoardPage() {
             </span>
             <div className="inline-flex items-center gap-2 rounded-full bg-[#1EC98B] px-6 py-2 text-[15px] font-extrabold tracking-wider uppercase text-[var(--text-on-primary)] shadow-md">
               <Volume2 className="w-5 h-5" />
-              <span>NOW SERVING</span>
+              <span>{nowServing ? "NOW SERVING" : "STANDBY"}</span>
             </div>
             <span className="text-white/50 text-[22px] font-bold tracking-widest select-none">
               )))
@@ -346,24 +385,39 @@ export default function DisplayBoardPage() {
           </div>
 
           {/* Giant Token + Initials + Doctor */}
-          <div className="relative z-10 my-2 space-y-2">
-            <p className="text-[116px] lg:text-[132px] xl:text-[152px] font-black tracking-tight tabular-nums leading-[0.95] drop-shadow-sm">
-              {nowServing.tokenNumber}
-            </p>
-            <p className="text-[38px] xl:text-[46px] font-bold tracking-wide text-white/95">
-              {privacyMode ? toInitials(nowServing.patientName) : nowServing.patientName}
-            </p>
-            <p className="inline-flex items-center justify-center gap-2 text-[20px] xl:text-[22px] font-semibold text-white/90 pt-1">
-              <User className="w-4.5 h-4.5 text-white/85" />
-              <span>
-                {nowServing.doctorName} · {nowServing.cabin}
-              </span>
-            </p>
-          </div>
+          {nowServing ? (
+            <div className="relative z-10 my-2 space-y-2">
+              <p className="text-[116px] lg:text-[132px] xl:text-[152px] font-black tracking-tight tabular-nums leading-[0.95] drop-shadow-sm">
+                {nowServing.tokenNumber}
+              </p>
+              <p className="text-[38px] xl:text-[46px] font-bold tracking-wide text-white/95">
+                {privacyMode ? toInitials(nowServing.patientName) : nowServing.patientName}
+              </p>
+              <p className="inline-flex items-center justify-center gap-2 text-[20px] xl:text-[22px] font-semibold text-white/90 pt-1">
+                <User className="w-4.5 h-4.5 text-white/85" />
+                <span>
+                  {nowServing.doctorName} · {nowServing.cabin}
+                </span>
+              </p>
+            </div>
+          ) : (
+            <div className="relative z-10 my-6 space-y-3">
+              <p className="text-[52px] xl:text-[64px] font-black tracking-tight leading-tight">
+                All Caught Up
+              </p>
+              <p className="text-[20px] font-semibold text-white/90">
+                Waiting for the next patient to be called.
+              </p>
+            </div>
+          )}
 
           {/* White Bottom Pill CTA */}
           <div className="relative z-10 w-full max-w-[440px] rounded-2xl bg-[var(--bg-surface)] text-[var(--text-primary)] py-3.5 px-6 shadow-lg flex items-center justify-center gap-2.5 text-[19px] font-extrabold">
-            <span>Please proceed to {nowServing.cabin}</span>
+            <span>
+              {nowServing
+                ? `Please proceed to ${nowServing.cabin}`
+                : "New tokens will appear here live"}
+            </span>
             <ArrowRight className="w-5 h-5 text-[var(--text-brand)]" />
           </div>
         </motion.section>
@@ -389,7 +443,17 @@ export default function DisplayBoardPage() {
           </div>
 
           <div className="flex-1 flex flex-col gap-3">
-            {upNextRows.slice(0, 4).map((row) => {
+            {upNextRows.length === 0 ? (
+              <div className="flex-1 rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[#F8FBFE] px-6 py-10 flex flex-col items-center justify-center text-center gap-2">
+                <CheckCircle2 aria-hidden="true" className="w-10 h-10 text-[#13A47B]" />
+                <p className="text-[18px] font-extrabold text-[var(--text-primary)]">
+                  Queue is clear
+                </p>
+                <p className="text-[13.5px] font-medium text-[#5B7493]">
+                  New waiting tokens will appear here automatically.
+                </p>
+              </div>
+            ) : upNextRows.slice(0, 4).map((row) => {
               const isNext = row.status === "next";
               const isPaused = row.status === "paused";
               return (
@@ -440,6 +504,7 @@ export default function DisplayBoardPage() {
           </div>
         </section>
       </div>
+      )}
 
       {/* Bottom Footer Strip */}
       <footer className="rounded-[20px] bg-white/95 border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] px-5 py-3 flex flex-wrap items-center justify-between gap-4">

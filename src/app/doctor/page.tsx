@@ -32,6 +32,8 @@ import {
   X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
+import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
+import { PortalToast } from "@/components/portal/PortalToast";
 import type { DoctorStatus, Token } from "@/lib/types";
 import {
   DEFAULT_PORTAL_DOCTORS,
@@ -240,6 +242,7 @@ export default function DoctorPortalPage() {
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [callError, setCallError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -311,25 +314,27 @@ export default function DoctorPortalPage() {
     [doctors, selectedDoctorId]
   );
 
+  const isLiveBackend = Boolean(snapshot && snapshot.doctors.length > 0);
+
   const liveCurrent = useMemo(() => {
     if (snapshot?.activeCalls && snapshot.activeCalls.length > 0) {
       const match = snapshot.activeCalls.find((t) => t.doctorId === activeDoctor.id);
       if (match) return mapTokenToDoctorItem(match);
     }
+    if (isLiveBackend) return null;
     return currentPatient;
-  }, [snapshot, activeDoctor.id, currentPatient]);
+  }, [snapshot, isLiveBackend, activeDoctor.id, currentPatient]);
 
   const liveUpNext = useMemo(() => {
     if (snapshot?.waitingTokens && snapshot.waitingTokens.length > 0) {
       const filtered = snapshot.waitingTokens.filter(
         (t) => !t.doctorId || t.doctorId === activeDoctor.id
       );
-      if (filtered.length > 0) {
-        return filtered.slice(0, 4).map(mapTokenToDoctorItem);
-      }
+      return filtered.slice(0, 4).map(mapTokenToDoctorItem);
     }
+    if (isLiveBackend) return [];
     return upNextList;
-  }, [snapshot, activeDoctor.id, upNextList]);
+  }, [snapshot, isLiveBackend, activeDoctor.id, upNextList]);
 
   const pausedState = snapshot?.doctors
     ? activeDoctor.status === "break"
@@ -379,13 +384,18 @@ export default function DoctorPortalPage() {
   const handleCompleteAndCallNext = async () => {
     if (busy) return;
     setBusy(true);
+    setCallError(null);
     try {
-      if (snapshot?.tokens && snapshot.tokens.length > 0) {
-        await fetch(`/api/doctors/${encodeURIComponent(activeDoctor.id)}/call-next`, {
+      if (isLiveBackend) {
+        const res = await fetch(`/api/doctors/${encodeURIComponent(activeDoctor.id)}/call-next`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ completeCurrent: true, note: clinicalNote.trim() || undefined }),
         });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Could not call the next patient. Please try again.");
+        }
         await refresh();
       } else {
         if (currentPatient) {
@@ -419,6 +429,8 @@ export default function DoctorPortalPage() {
           ? `Visit saved. Called ${liveUpNext[0].tokenNumber} to ${activeDoctor.cabin}.`
           : "Current consultation completed."
       );
+    } catch (err) {
+      setCallError(err instanceof Error ? err.message : "Action failed. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -427,13 +439,18 @@ export default function DoctorPortalPage() {
   const handleCallSpecific = async (item: DoctorQueueItem) => {
     if (busy) return;
     setBusy(true);
+    setCallError(null);
     try {
-      if (snapshot?.tokens && snapshot.tokens.length > 0) {
-        await fetch(`/api/tokens/${item.id}`, {
+      if (isLiveBackend) {
+        const res = await fetch(`/api/tokens/${item.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "call", doctorId: activeDoctor.id }),
         });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Could not call this patient. Please try again.");
+        }
         await refresh();
       } else {
         if (currentPatient) {
@@ -461,6 +478,8 @@ export default function DoctorPortalPage() {
         syncDemoQueueToDisplay(nextCurrent, nextQueue, isPaused);
       }
       showToast(`Called ${item.tokenNumber} (${item.patientName}) to ${activeDoctor.cabin}.`);
+    } catch (err) {
+      setCallError(err instanceof Error ? err.message : "Action failed. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -815,11 +834,12 @@ export default function DoctorPortalPage() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 relative">
-            <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3.5 py-1.5 shadow-sm text-[12.5px] font-semibold text-[var(--text-primary)]">
-              <span className="w-2 h-2 rounded-full bg-[#13A47B]" />
-              <span>Live</span>
-              <span className="text-[#C4D6EA]">|</span>
-              <span className="tabular-nums text-[#355273]">Today: 27 Dec 2026</span>
+            <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3 py-1.5 shadow-sm text-[12.5px] font-semibold text-[var(--text-primary)]">
+              <ConnectionStatusPill connected={connected || !isLiveBackend} />
+              <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
+              <span className="tabular-nums text-[#355273]">
+                Today: {new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+              </span>
             </div>
 
             <button
@@ -856,6 +876,23 @@ export default function DoctorPortalPage() {
             )}
           </div>
         </header>
+
+        {callError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-4 py-2.5 text-[13px] font-semibold text-[#BE123C]"
+          >
+            <span>{callError}</span>
+            <button
+              type="button"
+              onClick={() => setCallError(null)}
+              aria-label="Dismiss error"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg hover:bg-white/60 cursor-pointer"
+            >
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </div>
+        )}
 
         {/* Center Workspace: Doctor View vs Queue Console */}
         {activeTab === "queue" ? (
@@ -1114,6 +1151,8 @@ export default function DoctorPortalPage() {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)] gap-4 items-stretch flex-1">
           {/* Left: Current Patient Consultation Card */}
           <motion.section
+            role="status"
+            aria-live="polite"
             initial={prefersReduced ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25 }}
@@ -1516,11 +1555,7 @@ export default function DoctorPortalPage() {
       )}
 
       {/* Toast */}
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-[var(--text-primary)] text-[var(--text-on-primary)] px-4 py-2.5 text-[13px] font-semibold shadow-xl">
-          {toast}
-        </div>
-      )}
+      <PortalToast message={toast} />
     </div>
   );
 }

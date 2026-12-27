@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   Bell,
@@ -34,7 +34,9 @@ import {
   X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
-import type { DoctorStatus } from "@/lib/types";
+import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
+import { PortalToast } from "@/components/portal/PortalToast";
+import type { DoctorStatus, Token } from "@/lib/types";
 import {
   ADMIN_CREDENTIALS,
   DEFAULT_CLINIC_BOOKING_STATUS,
@@ -49,6 +51,7 @@ import {
   savePortalDoctors,
   setAdminSession,
   type ClinicBookingStatus,
+  type PatientReportRow,
   type PortalDoctorAccount,
 } from "@/lib/portalAuth";
 
@@ -57,7 +60,9 @@ type ReportMode = "daily" | "monthly" | "custom";
 
 export default function AdminDashboardPage() {
   const prefersReduced = useReducedMotion();
-  const { snapshot, refresh } = useQueueStream();
+  const { snapshot, connected, refresh } = useQueueStream();
+  const isLiveBackend = Boolean(snapshot && snapshot.doctors.length > 0);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   // Admin Auth Gate
   const [hydrated, setHydrated] = useState(false);
@@ -298,20 +303,54 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const liveReportRows: PatientReportRow[] = useMemo(() => {
+    if (!isLiveBackend || !snapshot) return DEFAULT_PATIENT_REPORTS;
+    return snapshot.tokens.map((t: Token) => {
+      const created = t.createdAt ? new Date(t.createdAt) : new Date();
+      const finished = t.completedAt ? new Date(t.completedAt) : null;
+      const dateIso = created.toISOString().slice(0, 10);
+      const waitMin = finished
+        ? Math.max(1, Math.round((finished.getTime() - created.getTime()) / 60_000))
+        : 0;
+      return {
+        token: t.tokenNumber,
+        patientName: t.patientName,
+        doctorName: t.doctorName || "Assigned Doctor",
+        cabin: t.cabin || "Cabin",
+        reason: t.reason || "General consultation",
+        dateIso,
+        completedAt: finished
+          ? finished.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+          : "—",
+        status:
+          t.status === "completed"
+            ? "Completed"
+            : t.status === "skipped"
+              ? "Skipped"
+              : "Waiting",
+        waitMin,
+      };
+    });
+  }, [isLiveBackend, snapshot]);
+
   const filteredReportRows = useMemo(() => {
-    return DEFAULT_PATIENT_REPORTS.filter((row) => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const monthPrefix = todayIso.slice(0, 7);
+    return liveReportRows.filter((row) => {
       if (reportDoctorFilter !== "all" && row.doctorName !== reportDoctorFilter) {
         return false;
       }
       if (reportMode === "daily") {
-        return row.dateIso === "2026-12-27";
+        return isLiveBackend ? row.dateIso === todayIso : row.dateIso === "2026-12-27";
       }
       if (reportMode === "monthly") {
-        return row.dateIso.startsWith("2026-12");
+        return isLiveBackend
+          ? row.dateIso.startsWith(monthPrefix)
+          : row.dateIso.startsWith("2026-12");
       }
       return row.dateIso >= fromDate && row.dateIso <= toDate;
     });
-  }, [reportDoctorFilter, reportMode, fromDate, toDate]);
+  }, [liveReportRows, isLiveBackend, reportDoctorFilter, reportMode, fromDate, toDate]);
 
   const reportPeriodLabel =
     reportMode === "daily"
@@ -659,11 +698,12 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 relative">
-            <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3.5 py-1.5 shadow-sm text-[12.5px] font-semibold text-[var(--text-primary)]">
-              <span className="w-2 h-2 rounded-full bg-[#13A47B]" />
-              <span>Live</span>
-              <span className="text-[#C4D6EA]">|</span>
-              <span className="tabular-nums text-[#355273]">Today: 27 Dec 2026</span>
+            <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3 py-1.5 shadow-sm text-[12.5px] font-semibold text-[var(--text-primary)]">
+              <ConnectionStatusPill connected={connected || !isLiveBackend} />
+              <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
+              <span className="tabular-nums text-[#355273]">
+                Today: {new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+              </span>
             </div>
 
             <button
@@ -937,7 +977,19 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-[#E8F1FA]">
+              {/* Mobile Filter Sheet Trigger */}
+              <div className="flex md:hidden pt-2 border-t border-[#E8F1FA]">
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen(true)}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-4 text-[13px] font-bold text-[var(--text-primary)] cursor-pointer"
+                >
+                  <SlidersHorizontal aria-hidden="true" className="w-4 h-4 text-[var(--text-brand)]" />
+                  <span>Filter Reports ({filteredReportRows.length})</span>
+                </button>
+              </div>
+
+              <div className="hidden md:grid grid-cols-4 gap-3 pt-2 border-t border-[#E8F1FA]">
                 <div>
                   <span className="block text-[11.5px] font-bold text-[#5B7493] mb-1">
                     Report Period
@@ -1680,12 +1732,110 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
+      {/* Mobile Report Filter Bottom Sheet */}
+      <AnimatePresence>
+        {mobileFiltersOpen && (
+          <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end">
+            <motion.button
+              type="button"
+              aria-label="Close filters"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileFiltersOpen(false)}
+              className="fixed inset-0 bg-[#0D2340]/40 backdrop-blur-xs"
+            />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Filter reports"
+              initial={prefersReduced ? { opacity: 0 } : { y: "100%" }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={prefersReduced ? { opacity: 0 } : { y: "100%" }}
+              transition={prefersReduced ? { duration: 0 } : { type: "spring", bounce: 0, duration: 0.28 }}
+              className="relative z-10 rounded-t-[24px] bg-[var(--bg-surface)] border-t border-[#DCEAF7] p-5 pb-7 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-[16px] font-extrabold text-[var(--text-primary)]">Filter Reports</h3>
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen(false)}
+                  aria-label="Close filter sheet"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#F3F8FE] text-[#355273]"
+                >
+                  <X aria-hidden="true" className="w-4 h-4" />
+                </button>
+              </div>
+              <div>
+                <span className="block text-[12px] font-bold text-[#5B7493] mb-1.5">Report Period</span>
+                <div className="inline-flex w-full rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] p-1">
+                  {(["daily", "monthly", "custom"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setReportMode(m)}
+                      className={`min-h-[40px] flex-1 rounded-lg text-[12.5px] font-bold capitalize transition-colors ${
+                        reportMode === m
+                          ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)]"
+                          : "text-[#476485]"
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="block">
+                <span className="block text-[12px] font-bold text-[#5B7493] mb-1">Doctor Filter</span>
+                <select
+                  value={reportDoctorFilter}
+                  onChange={(e) => setReportDoctorFilter(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13.5px] font-semibold text-[var(--text-primary)]"
+                >
+                  <option value="all">All Doctors</option>
+                  {doctors.map((d) => (
+                    <option key={d.id} value={d.name}>
+                      {d.name} ({d.cabin})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {reportMode === "custom" && (
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="block text-[12px] font-bold text-[#5B7493] mb-1">From</span>
+                    <input
+                      type="date"
+                      value={fromDate}
+                      onChange={(e) => setFromDate(e.target.value)}
+                      className="min-h-[44px] w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 text-[13px] font-semibold text-[var(--text-primary)]"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="block text-[12px] font-bold text-[#5B7493] mb-1">To</span>
+                    <input
+                      type="date"
+                      value={toDate}
+                      onChange={(e) => setToDate(e.target.value)}
+                      className="min-h-[44px] w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 text-[13px] font-semibold text-[var(--text-primary)]"
+                    />
+                  </label>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="min-h-[48px] w-full rounded-xl bg-[var(--bg-primary)] text-[var(--text-on-primary)] text-[14.5px] font-bold shadow-sm cursor-pointer"
+              >
+                Show {filteredReportRows.length} result{filteredReportRows.length === 1 ? "" : "s"}
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* Toast */}
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-[var(--text-primary)] text-[var(--text-on-primary)] px-4 py-2.5 text-[13px] font-semibold shadow-xl">
-          {toast}
-        </div>
-      )}
+      <PortalToast message={toast} />
     </div>
   );
 }

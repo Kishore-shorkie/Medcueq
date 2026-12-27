@@ -21,6 +21,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { JourneyStepper, type LiveQueueStage } from "./JourneyStepper";
 import { StepProgressHeader } from "./StepProgressHeader";
+import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 
 export interface LiveQueueViewProps {
   tokenNumber: string;
@@ -32,6 +33,7 @@ export interface LiveQueueViewProps {
   etaMinutes: number;
   stage: LiveQueueStage;
   completedAtLabel?: string;
+  connected?: boolean;
   onBack?: () => void;
   onShare?: () => void;
   onDone?: () => void;
@@ -61,6 +63,7 @@ export function LiveQueueView({
   etaMinutes,
   stage,
   completedAtLabel,
+  connected = true,
   onBack,
   onShare,
   onDone,
@@ -675,13 +678,17 @@ export function LiveQueueView({
           <h1 className="text-[22px] font-extrabold text-[var(--text-primary)]">
             Live Queue
           </h1>
-          <span className="inline-flex items-center gap-[6px] rounded-full bg-[#e3f1fc] px-[12px] py-[5px] text-[11.5px] font-semibold text-[var(--text-brand)] whitespace-nowrap">
-            <span
-              aria-hidden="true"
-              className="h-[6px] w-[6px] rounded-full bg-[var(--bg-primary)] animate-live-dot"
-            />
-            {secondsAgo < 5 ? "Live · Updated now" : `Live · ${secondsAgo}s ago`}
-          </span>
+          {connected ? (
+            <span className="inline-flex items-center gap-[6px] rounded-full bg-[#e3f1fc] px-[12px] py-[5px] text-[11.5px] font-semibold text-[var(--text-brand)] whitespace-nowrap">
+              <span
+                aria-hidden="true"
+                className="h-[6px] w-[6px] rounded-full bg-[var(--bg-primary)] animate-live-dot"
+              />
+              {secondsAgo < 5 ? "Live · Updated now" : `Live · ${secondsAgo}s ago`}
+            </span>
+          ) : (
+            <ConnectionStatusPill connected={false} />
+          )}
         </div>
 
         {/* Hero Token Card */}

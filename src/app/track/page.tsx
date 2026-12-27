@@ -6,9 +6,10 @@ import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
 import { StepProgressHeader } from "@/components/patient/StepProgressHeader";
+import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 
 export default function TrackLookupPage() {
-  const { snapshot } = useQueueStream();
+  const { snapshot, connected } = useQueueStream();
   const [query, setQuery] = useState("");
   const router = useRouter();
 
@@ -36,6 +37,10 @@ export default function TrackLookupPage() {
             subtitle="Enter your token number to check live queue status."
             onBack={() => router.push("/")}
           />
+
+          <div className="flex justify-end -mt-2">
+            <ConnectionStatusPill connected={connected} />
+          </div>
 
           <form onSubmit={handleSubmit} className="medicueq-card flex flex-col gap-[12px] p-[18px]">
             <label className="text-[12px] font-semibold text-[var(--text-primary)]">

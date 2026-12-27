@@ -66,7 +66,7 @@ import {
 
 export function PatientStepFlow() {
   const prefersReduced = useReducedMotion();
-  const { snapshot, loading } = useQueueStream();
+  const { snapshot, loading, connected } = useQueueStream();
   const isLiveBackend = Boolean(snapshot && snapshot.doctors.length > 0);
 
   const [step, setStep] = useState<FlowStep>("landing");
@@ -1850,6 +1850,7 @@ export function PatientStepFlow() {
                 }}
                 onShare={handleShareToken}
                 onStagePreview={(nextStage) => setPreviewStage(nextStage)}
+                connected={connected || !isLiveBackend}
                 showPreviewSwitcher={!isLiveBackend}
               />
             </motion.div>
