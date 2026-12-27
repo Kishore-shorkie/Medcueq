@@ -253,6 +253,7 @@ export function PatientStepFlow() {
 
   const selectedDoctor =
     doctorOptions.find((d) => d.id === selectedDoctorId) ??
+    doctorOptions.find((d) => d.id === fastestDoctorId) ??
     doctorOptions[0] ??
     DEMO_DOCTORS[0];
 
