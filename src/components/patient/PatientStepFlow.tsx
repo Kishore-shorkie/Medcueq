@@ -44,174 +44,20 @@ import {
   TokenStarBadge,
 } from "./HospitalHeroIllustration";
 
-interface DoctorOption {
-  id: string;
-  name: string;
-  specialty: string;
-  departmentId: string;
-  departmentName: string;
-  departmentTag: string;
-  experience: string;
-  cabin: string;
-  waitRange: string;
-  etaMin: number;
-  patientsAhead: number;
-  isAvailable: boolean;
-}
-
-const DEMO_DOCTORS: DoctorOption[] = [
-  {
-    id: "doc-kumar",
-    name: "Dr. Kumar",
-    specialty: "General Physician",
-    departmentId: "dept-gen",
-    departmentName: "General OPD",
-    departmentTag: "General",
-    experience: "8 years experience",
-    cabin: "Cabin 2",
-    waitRange: "25–35 min",
-    etaMin: 25,
-    patientsAhead: 5,
-    isAvailable: true,
-  },
-  {
-    id: "doc-priya",
-    name: "Dr. Priya Nair",
-    specialty: "Dental Surgeon",
-    departmentId: "dept-den",
-    departmentName: "Dental OPD",
-    departmentTag: "Dental",
-    experience: "6 years experience",
-    cabin: "Cabin 4",
-    waitRange: "10–15 min",
-    etaMin: 12,
-    patientsAhead: 2,
-    isAvailable: true,
-  },
-  {
-    id: "doc-arjun",
-    name: "Dr. Arjun Rao",
-    specialty: "Orthopedics",
-    departmentId: "dept-ort",
-    departmentName: "Ortho OPD",
-    departmentTag: "Ortho",
-    experience: "10 years experience",
-    cabin: "Cabin 7",
-    waitRange: "18–22 min",
-    etaMin: 20,
-    patientsAhead: 4,
-    isAvailable: true,
-  },
-];
-
-// Hue-cohesive clinical avatar tints deterministically assigned by name
-const AVATAR_TONES = [
-  { bg: "#dbeafe", fg: "#1e4b85" },
-  { bg: "#d5f0ea", fg: "#175e56" },
-  { bg: "#e2eaf6", fg: "#17365d" },
-  { bg: "#ddeef5", fg: "#1f566e" },
-];
-
-function getDoctorInitials(name: string): string {
-  const parts = name
-    .replace(/^dr\.?\s*/i, "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return "DR";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-function getAvatarTone(name: string) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-  }
-  return AVATAR_TONES[hash % AVATAR_TONES.length];
-}
-
-function normalizePhone(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length === 10) {
-    return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
-  }
-  if (digits.length === 12 && digits.startsWith("91")) {
-    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
-  }
-  return raw.trim();
-}
-
-function DoctorAvatar({
-  name,
-  isAvailable,
-  selected,
-}: {
-  name: string;
-  isAvailable: boolean;
-  selected: boolean;
-}) {
-  const tone = getAvatarTone(name);
-  const ringColor = selected ? "var(--bg-selected-card)" : "var(--bg-surface)";
-  return (
-    <div
-      className="relative flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold tracking-tight select-none border border-white/80 shadow-xs"
-      style={{ backgroundColor: tone.bg, color: tone.fg }}
-      aria-hidden="true"
-    >
-      {getDoctorInitials(name)}
-      <span
-        className="absolute bottom-0.5 right-0.5 h-[11px] w-[11px] rounded-full"
-        style={{
-          backgroundColor: isAvailable ? "var(--status-success)" : "var(--text-muted)",
-          boxShadow: `0 0 0 2px ${ringColor}`,
-        }}
-      />
-    </div>
-  );
-}
-
-type FlowStep = "landing" | "doctor" | "register" | "confirmed" | "live";
-
-const STEP_ORDER: Record<FlowStep, number> = {
-  landing: 0,
-  doctor: 1,
-  register: 2,
-  confirmed: 3,
-  live: 4,
-};
-
-const ACTIVE_TOKEN_KEY = "medcueq_active_token";
-const PATIENT_PROFILE_KEY = "medcueq_patient_profile";
-const REASON_PRESETS = [
-  { label: "Fever", icon: Thermometer },
-  { label: "Follow-up", icon: UserCheck },
-  { label: "Pain", icon: Zap },
-  { label: "Check-up", icon: Stethoscope },
-] as const;
-
-function tagFromDepartment(name: string): string {
-  const lower = name.toLowerCase();
-  if (lower.includes("general")) return "General";
-  if (lower.includes("dental")) return "Dental";
-  if (lower.includes("ortho")) return "Ortho";
-  if (lower.includes("cardio")) return "Cardio";
-  if (lower.includes("pediat")) return "Pediatrics";
-  return name.split(" ")[0] || "OPD";
-}
-
-function FieldError({ message, id }: { message?: string; id: string }) {
-  if (!message) return null;
-  return (
-    <p
-      id={id}
-      role="alert"
-      className="text-[11px] font-semibold text-[var(--status-error)]"
-    >
-      {message}
-    </p>
-  );
-}
+import {
+  ACTIVE_TOKEN_KEY,
+  DEMO_DOCTORS,
+  DoctorAvatar,
+  FieldError,
+  PATIENT_PROFILE_KEY,
+  REASON_PRESETS,
+  STEP_ORDER,
+  normalizePhone,
+  tagFromDepartment,
+  type DoctorOption,
+  type FlowStep,
+} from "./patientFlowShared";
+import { ClinicDetailsSheet } from "./ClinicDetailsSheet";
 
 export function PatientStepFlow() {
   const prefersReduced = useReducedMotion();
@@ -1838,97 +1684,14 @@ export function PatientStepFlow() {
         )}
       </AnimatePresence>
 
-      {/* Interruptible Drag-to-Dismiss Clinic Details Bottom Sheet */}
-      <AnimatePresence>
-        {showClinicSheet && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: prefersReduced ? 0 : 0.18 }}
-              onClick={() => setShowClinicSheet(false)}
-              className="absolute inset-0 bg-[var(--overlay-scrim)] backdrop-blur-[2px]"
-            />
-
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Clinic details"
-              initial={prefersReduced ? { opacity: 0 } : { y: "100%" }}
-              animate={prefersReduced ? { opacity: 1 } : { y: 0 }}
-              exit={
-                prefersReduced
-                  ? { opacity: 0 }
-                  : { y: "100%", transition: { duration: 0.18, ease: "easeIn" } }
-              }
-              transition={{ type: "spring", bounce: 0, duration: 0.28 }}
-              drag={prefersReduced ? false : "y"}
-              dragConstraints={{ top: 0, bottom: 0 }}
-              dragElastic={{ top: 0.05, bottom: 0.45 }}
-              onDragEnd={(_, info) => {
-                if (info.offset.y > 90 || info.velocity.y > 450) {
-                  setShowClinicSheet(false);
-                }
-              }}
-              className="relative z-10 w-full max-w-[390px] rounded-t-[24px] sm:rounded-[24px] bg-[var(--bg-surface)] px-5 pt-3 -mb-12 pb-[calc(1.75rem+3rem)] sm:mb-0 sm:pb-6 shadow-[0_-8px_30px_rgba(23,54,93,0.12)]"
-            >
-              <div
-                aria-hidden="true"
-                className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-subtle)] sm:hidden"
-              />
-
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="text-[18px] font-bold text-[var(--text-primary)]">
-                    Apollo City OPD
-                  </h3>
-                  <p className="text-[12px] text-[var(--text-secondary)]">
-                    Outpatient Department · Medcueq
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Close clinic details"
-                  onClick={() => setShowClinicSheet(false)}
-                  className="inline-flex min-h-[44px] min-w-[44px] -me-2 -mt-2 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-muted)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
-                >
-                  <X aria-hidden="true" className="h-5 w-5" />
-                </button>
-              </div>
-
-              <div className="mt-3 space-y-3 text-[13px] text-[var(--text-secondary)]">
-                <div className="flex items-start gap-2.5">
-                  <MapPin
-                    aria-hidden="true"
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-brand)]"
-                  />
-                  <span>21 Greams Lane, Off Greams Road, Chennai, TN 600006</span>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <Clock
-                    aria-hidden="true"
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-brand)]"
-                  />
-                  <span>Mon – Sat · 8:00 AM to 8:00 PM (Open Now)</span>
-                </div>
-              </div>
-
-              <motion.button
-                type="button"
-                whileTap={tapSpring}
-                onClick={() => {
-                  setShowClinicSheet(false);
-                  goToStep("doctor");
-                }}
-                className="medicueq-cta-primary mt-5 flex min-h-[48px] w-full items-center justify-center text-[15px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
-              >
-                Get Your Token
-              </motion.button>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <ClinicDetailsSheet
+        open={showClinicSheet}
+        onClose={() => setShowClinicSheet(false)}
+        onGetToken={() => {
+          setShowClinicSheet(false);
+          goToStep("doctor");
+        }}
+      />
     </div>
   );
 }
