@@ -155,7 +155,7 @@ function DoctorAvatar({
   const ringColor = selected ? "var(--bg-selected-card)" : "var(--bg-surface)";
   return (
     <div
-      className="relative flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold tracking-tight select-none border border-white/80 shadow-xs"
+      className="relative flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold tracking-tight select-none border border-white/80 shadow-xs"
       style={{ backgroundColor: tone.bg, color: tone.fg }}
       aria-hidden="true"
     >
@@ -182,6 +182,7 @@ const STEP_ORDER: Record<FlowStep, number> = {
 };
 
 const ACTIVE_TOKEN_KEY = "medcueq_active_token";
+const PATIENT_PROFILE_KEY = "medcueq_patient_profile";
 const REASON_PRESETS = [
   { label: "Fever", icon: Thermometer },
   { label: "Follow-up", icon: UserCheck },
@@ -265,16 +266,57 @@ export function PatientStepFlow() {
     }, 2600);
   };
 
-  const goToStep = (next: FlowStep) => {
+  const goToStep = (next: FlowStep, replace = false) => {
     setDirection(STEP_ORDER[next] >= STEP_ORDER[step] ? 1 : -1);
     setStep(next);
+    if (typeof window !== "undefined") {
+      const nextHash = next === "landing" ? "" : `#${next}`;
+      const url = `${window.location.pathname}${window.location.search}${nextHash}`;
+      if (replace) {
+        window.history.replaceState({ step: next }, "", url);
+      } else {
+        window.history.pushState({ step: next }, "", url);
+      }
+    }
   };
 
-  // Restore saved token from localStorage for calm resume on Landing
+  // Sync hardware Back / Forward button with patient flow steps
+  useEffect(() => {
+    const onPopState = (e: PopStateEvent) => {
+      const target = (e.state?.step as FlowStep | undefined) || "landing";
+      if (target in STEP_ORDER) {
+        setStep((curr) => {
+          setDirection(STEP_ORDER[target] >= STEP_ORDER[curr] ? 1 : -1);
+          return target;
+        });
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // Restore saved token & last patient details from localStorage
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(ACTIVE_TOKEN_KEY);
       if (stored) setSavedToken(stored);
+      const rawProfile = window.localStorage.getItem(PATIENT_PROFILE_KEY);
+      if (rawProfile) {
+        const profile = JSON.parse(rawProfile) as {
+          patientName?: string;
+          patientPhone?: string;
+          patientAge?: string;
+          patientGender?: string;
+          opNumber?: string;
+          patientType?: "new" | "existing";
+        };
+        if (profile.patientName) setPatientName(profile.patientName);
+        if (profile.patientPhone) setPatientPhone(profile.patientPhone);
+        if (profile.patientAge) setPatientAge(profile.patientAge);
+        if (profile.patientGender) setPatientGender(profile.patientGender);
+        if (profile.opNumber) setOpNumber(profile.opNumber);
+        if (profile.patientType) setPatientType(profile.patientType);
+      }
     } catch {
       // Storage unavailable
     }
@@ -551,10 +593,21 @@ export function PatientStepFlow() {
       setSavedToken(tokenNum);
       try {
         window.localStorage.setItem(ACTIVE_TOKEN_KEY, tokenNum);
+        window.localStorage.setItem(
+          PATIENT_PROFILE_KEY,
+          JSON.stringify({
+            patientName: patientName.trim(),
+            patientPhone: normalizePhone(patientPhone),
+            patientAge: patientAge.trim(),
+            patientGender: patientGender.trim(),
+            opNumber: opNumber.trim().toUpperCase(),
+            patientType,
+          })
+        );
       } catch {
         // Ignore storage error
       }
-      goToStep("confirmed");
+      goToStep("confirmed", true);
     } catch (err) {
       setFormError(
         err instanceof Error
@@ -713,7 +766,7 @@ export function PatientStepFlow() {
                                 </div>
 
                                 <div className="flex items-center gap-[10px]">
-                                  <div className="border-l border-[var(--border-subtle)] pl-[10px] text-left">
+                                  <div className="border-s border-[var(--border-subtle)] ps-[10px] text-left">
                                     <p className="text-[10px] font-medium text-[var(--text-muted)]">
                                       {doc.statusLabel}
                                     </p>
@@ -761,7 +814,7 @@ export function PatientStepFlow() {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-[8px] border-l border-[#d1e3ef] pl-[12px]">
+                          <div className="flex items-center gap-[8px] border-s border-[var(--border-info)] ps-[12px]">
                             <Users
                               aria-hidden="true"
                               className="h-[17px] w-[17px] shrink-0 text-[var(--text-brand)]"
@@ -829,7 +882,7 @@ export function PatientStepFlow() {
                 <button
                   type="button"
                   onClick={() => setShowClinicSheet(true)}
-                  className="mt-[10px] inline-flex min-h-[36px] items-center gap-[6px] rounded-lg px-3 text-[13.5px] font-bold text-[var(--text-primary)] transition-colors hover:bg-white/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                  className="mt-[10px] inline-flex min-h-[44px] items-center gap-[6px] rounded-lg px-3 text-[13.5px] font-bold text-[var(--text-primary)] transition-colors hover:bg-white/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
                 >
                   <Info aria-hidden="true" className="h-[15px] w-[15px] text-[var(--text-brand)]" />
                   Clinic Details
@@ -962,9 +1015,9 @@ export function PatientStepFlow() {
                           onClick={() => setSelectedDoctorId(doc.id)}
                           className={`w-full rounded-[20px] border p-[14px] text-start transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
                             selected
-                              ? "border-[1.5px] border-[var(--bg-primary)] bg-[#eef5fc] shadow-[var(--shadow-card)]"
+                              ? "border-[1.5px] border-[var(--bg-primary)] bg-[var(--bg-info-soft)] shadow-[var(--shadow-card)]"
                               : isFastest
-                                ? "border-[1.5px] border-[#8ad6c3] bg-[#f4fbf8] shadow-[var(--shadow-card)] hover:border-[#5cc4ab]"
+                                ? "border-[1.5px] border-[var(--border-mint-strong)] bg-[var(--bg-mint-soft)] shadow-[var(--shadow-card)] hover:border-[#5cc4ab]"
                                 : "border-[var(--border-alpha)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)] hover:border-[var(--border-subtle)]"
                           }`}
                         >
@@ -1021,7 +1074,7 @@ export function PatientStepFlow() {
                                 </p>
                               </div>
                             </div>
-                            <div className="flex items-center gap-[8px] border-l border-[#dbe6f0] pl-3">
+                            <div className="flex items-center gap-[8px] border-s border-[var(--border-card-muted)] ps-3">
                               <Users aria-hidden="true" className="h-[15px] w-[15px] shrink-0 text-[var(--text-brand)]" />
                               <div>
                                 <p className="text-[10.5px] font-medium text-[var(--text-muted)]">
@@ -1055,7 +1108,7 @@ export function PatientStepFlow() {
                 <button
                   type="button"
                   onClick={() => setShowClinicSheet(true)}
-                  className="inline-flex min-h-[36px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-[var(--bg-surface)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                  className="inline-flex min-h-[44px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-[var(--bg-surface)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
                 >
                   <Info aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
                   Need help? Contact reception desk.
@@ -1473,7 +1526,7 @@ export function PatientStepFlow() {
                   <button
                     type="button"
                     onClick={() => setShowClinicSheet(true)}
-                    className="inline-flex min-h-[36px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-[var(--bg-surface)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                    className="inline-flex min-h-[44px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-[var(--bg-surface)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
                   >
                     <Info aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
                     Need help? Contact reception desk.

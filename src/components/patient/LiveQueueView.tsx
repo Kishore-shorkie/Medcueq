@@ -72,6 +72,15 @@ export function LiveQueueView({
   const [steppedOutSeconds, setSteppedOutSeconds] = useState<number | null>(null);
   const [nearCabin, setNearCabin] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [secondsAgo, setSecondsAgo] = useState(0);
+
+  useEffect(() => {
+    setSecondsAgo(0);
+    const interval = setInterval(() => {
+      setSecondsAgo((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [nowServing, patientsAhead, stage]);
 
   useEffect(() => {
     if (steppedOutSeconds === null) return;
@@ -280,7 +289,7 @@ export function LiveQueueView({
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-[8px] border-l border-[var(--border-subtle)] pl-[12px]">
+              <div className="flex items-center gap-[8px] border-s border-[var(--border-subtle)] ps-[12px]">
                 <CheckCircle2 aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-[var(--text-brand)]" />
                 <div>
                   <p className="text-[10.5px] font-medium text-[var(--text-muted)]">
@@ -313,7 +322,7 @@ export function LiveQueueView({
             >
               <Calendar aria-hidden="true" className="h-[17px] w-[17px]" />
               <span>Book Another Visit</span>
-              <ArrowRight aria-hidden="true" className="absolute right-[18px] h-[17px] w-[17px]" />
+              <ArrowRight aria-hidden="true" className="absolute end-[18px] h-[17px] w-[17px]" />
             </motion.button>
 
             <motion.button
@@ -653,7 +662,7 @@ export function LiveQueueView({
               aria-hidden="true"
               className="h-[6px] w-[6px] rounded-full bg-[var(--bg-primary)] animate-live-dot"
             />
-            Live · Auto-updating
+            {secondsAgo < 5 ? "Live · Updated now" : `Live · ${secondsAgo}s ago`}
           </span>
         </div>
 

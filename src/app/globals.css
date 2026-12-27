@@ -32,6 +32,11 @@
   --accent-mint-icon: #35b8a4;
   --brand-grad-start: #52cbb8;
   --brand-grad-end: #2374b5;
+  --border-info: #d1e3ef;
+  --border-card-muted: #dbe6f0;
+  --bg-info-soft: #eef5fc;
+  --bg-mint-soft: #f4fbf8;
+  --border-mint-strong: #8ad6c3;
 
   /* Stacked faint shadows matching the Figma clinical surface depth */
   --shadow-card:
