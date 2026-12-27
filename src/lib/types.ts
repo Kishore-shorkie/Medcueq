@@ -60,6 +60,8 @@ export interface Token {
   priority: TokenPriority;
   status: TokenStatus;
   recallCount: number;
+  steppingOutUntil?: string | null;
+  nearCabinAt?: string | null;
   createdAt: string;
   calledAt: string | null;
   servingAt: string | null;

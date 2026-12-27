@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getTokenByNumber, performTokenAction, type TokenAction } from "@/lib/db";
+import { getTokenByNumber, performTokenAction, QueueError, type TokenAction } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +20,15 @@ export async function GET(
   const { id } = await context.params;
   const token = await getTokenByNumber(decodeURIComponent(id));
   if (!token) {
-    return NextResponse.json({ error: "Token not found for today." }, { status: 404 });
+    return NextResponse.json(
+      { error: "Token not found for today.", code: "NOT_FOUND" },
+      { status: 404, headers: { "Cache-Control": "no-store" } }
+    );
   }
-  return NextResponse.json({ token });
+  return NextResponse.json(
+    { token },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }
 
 export async function PATCH(
@@ -43,10 +49,19 @@ export async function PATCH(
     }
 
     const token = await performTokenAction(tokenId, action, body.doctorId);
-    return NextResponse.json({ token });
-  } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Action failed" },
+      { token },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    if (err instanceof QueueError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code },
+        { status: err.status }
+      );
+    }
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Action failed", code: "VALIDATION_ERROR" },
       { status: 400 }
     );
   }

@@ -41,7 +41,7 @@ model Department {
   name          String
   floor         String
   avgServiceMin Int      @default(10) @map("avg_service_min")
-  color         String   @default("#0B6E69")
+  color         String   @default("#0e74e8")
   description   String   @default("")
   createdAt     DateTime @default(now()) @map("created_at")
 
@@ -68,9 +68,10 @@ model Doctor {
 }
 
 model Token {
-  id           Int           @id @default(autoincrement())
-  tokenNumber  String        @map("token_number")
-  sequence     Int
+  id               Int           @id @default(autoincrement())
+  tokenNumber      String        @map("token_number")
+  idempotencyKey   String?       @unique @map("idempotency_key")
+  sequence         Int
   departmentId String        @map("department_id")
   doctorId     String?       @map("doctor_id")
   patientName  String        @map("patient_name")
@@ -82,8 +83,10 @@ model Token {
   reason       String?
   priority     TokenPriority @default(normal)
   status       TokenStatus   @default(waiting)
-  recallCount  Int           @default(0) @map("recall_count")
-  createdAt    DateTime      @default(now()) @map("created_at")
+  recallCount      Int           @default(0) @map("recall_count")
+  steppingOutUntil DateTime?     @map("stepping_out_until")
+  nearCabinAt      DateTime?     @map("near_cabin_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
   calledAt     DateTime?     @map("called_at")
   servingAt    DateTime?     @map("serving_at")
   completedAt  DateTime?     @map("completed_at")
@@ -92,6 +95,7 @@ model Token {
   department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   doctor     Doctor?    @relation(fields: [doctorId], references: [id], onDelete: SetNull)
 
+  @@unique([departmentId, dayKey, sequence], map: "uq_tokens_dept_day_seq")
   @@index([dayKey, status], map: "idx_tokens_day_status")
   @@index([tokenNumber], map: "idx_tokens_number")
   @@map("tokens")

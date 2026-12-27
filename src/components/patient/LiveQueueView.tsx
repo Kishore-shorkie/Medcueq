@@ -72,6 +72,15 @@ export function LiveQueueView({
   const [steppedOutSeconds, setSteppedOutSeconds] = useState<number | null>(null);
   const [nearCabin, setNearCabin] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [secondsAgo, setSecondsAgo] = useState(0);
+
+  useEffect(() => {
+    setSecondsAgo(0);
+    const interval = setInterval(() => {
+      setSecondsAgo((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [nowServing, patientsAhead, stage]);
 
   useEffect(() => {
     if (steppedOutSeconds === null) return;
@@ -93,19 +102,37 @@ export function LiveQueueView({
     }, 2600);
   };
 
+  const sendPatientEvent = async (action: "step_out" | "return" | "near_cabin") => {
+    try {
+      await fetch(
+        `/api/tokens/${encodeURIComponent(tokenNumber)}/patient-event`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action }),
+        }
+      );
+    } catch {
+      // Preview mode or offline — keep optimistic UI active
+    }
+  };
+
   const handleSteppingOut = () => {
     if (steppedOutSeconds !== null) {
       setSteppedOutSeconds(null);
       showToast("Welcome back — your spot in the queue is active.");
+      void sendPatientEvent("return");
     } else {
       setSteppedOutSeconds(300);
       showToast("Away timer started for 5:00.");
+      void sendPatientEvent("step_out");
     }
   };
 
   const handleNearCabin = () => {
     setNearCabin(true);
     showToast(`Marked near ${cabin}.`);
+    void sendPatientEvent("near_cabin");
   };
 
   const handleShare = async () => {
@@ -163,7 +190,7 @@ export function LiveQueueView({
     return (
       <div
         style={{
-          backgroundImage: "url('/images/mint-healthcare-bg.png')",
+          backgroundImage: "url('/images/mint-healthcare-bg.webp')",
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
@@ -182,7 +209,7 @@ export function LiveQueueView({
             initial={prefersReduced ? false : { scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: "spring", bounce: 0, duration: 0.32 }}
-            className="relative mt-1 flex h-[72px] w-[72px] items-center justify-center rounded-full border-[3.5px] border-[#b7dcff] bg-white text-[#1565d8] shadow-xs"
+            className="relative mt-1 flex h-[72px] w-[72px] items-center justify-center rounded-full border-[3.5px] border-[var(--brand-ring)] bg-[var(--bg-surface)] text-[var(--text-brand)] shadow-xs"
           >
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <motion.path
@@ -202,7 +229,7 @@ export function LiveQueueView({
               viewBox="0 0 24 24"
               fill="none"
               aria-hidden="true"
-              className="pointer-events-none absolute -left-8 -top-1 text-[#1565d8]"
+              className="pointer-events-none absolute -left-8 -top-1 text-[var(--text-brand)]"
             >
               <path d="M18 8L12 3M16 14L8 12M18 20L11 20" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
             </svg>
@@ -212,7 +239,7 @@ export function LiveQueueView({
               viewBox="0 0 24 24"
               fill="none"
               aria-hidden="true"
-              className="pointer-events-none absolute -right-8 -top-1 text-[#1565d8]"
+              className="pointer-events-none absolute -right-8 -top-1 text-[var(--text-brand)]"
             >
               <path d="M6 8L12 3M8 14L16 12M6 20L13 20" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
             </svg>
@@ -240,36 +267,37 @@ export function LiveQueueView({
                 await navigator.clipboard?.writeText(tokenNumber).catch(() => {});
                 showToast(`Copied token ${tokenNumber}.`);
               }}
-              className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--text-secondary)] cursor-pointer hover:text-[var(--text-primary)]"
+              aria-label={`Copy token number ${tokenNumber}`}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-semibold text-[var(--text-secondary)] cursor-pointer hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
             >
               <span>Token Number</span>
-              <Copy aria-hidden="true" className="h-[13.5px] w-[13.5px] text-[#1565d8]" />
+              <Copy aria-hidden="true" className="h-[13.5px] w-[13.5px] text-[var(--text-brand)]" />
             </button>
 
-            <p className="py-0.5 text-[44px] font-extrabold leading-[1.05] tracking-tight text-[#1565d8] tabular-nums">
+            <p className="py-0.5 text-[44px] font-extrabold leading-[1.05] tracking-tight text-[var(--text-brand)] tabular-nums">
               {tokenNumber}
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-x-[10px] gap-y-1 text-[12px] font-semibold text-[var(--text-primary)]">
               <span className="inline-flex items-center gap-[4px]">
-                <UserCheck aria-hidden="true" className="h-[14px] w-[14px] text-[#1565d8]" />
+                <UserCheck aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
                 {doctorName}
               </span>
-              <span aria-hidden="true" className="h-[13px] w-px bg-[#cbd8e4]" />
+              <span aria-hidden="true" className="h-[13px] w-px bg-[var(--border-subtle)]" />
               <span className="inline-flex items-center gap-[4px]">
-                <Armchair aria-hidden="true" className="h-[14px] w-[14px] text-[#1565d8]" />
+                <Armchair aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
                 {cabin}
               </span>
-              <span aria-hidden="true" className="h-[13px] w-px bg-[#cbd8e4]" />
+              <span aria-hidden="true" className="h-[13px] w-px bg-[var(--border-subtle)]" />
               <span className="inline-flex items-center gap-[4px]">
-                <Stethoscope aria-hidden="true" className="h-[14px] w-[14px] text-[#1565d8]" />
+                <Stethoscope aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
                 {departmentName}
               </span>
             </div>
 
-            <div className="mt-1 grid w-full grid-cols-2 items-center rounded-[14px] bg-[#eaf4fb] px-[12px] py-[10px] text-start">
+            <div className="mt-1 grid w-full grid-cols-2 items-center rounded-[14px] bg-[var(--bg-selected-card)] px-[12px] py-[10px] text-start">
               <div className="flex items-center gap-[8px]">
-                <Clock aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-[#1565d8]" />
+                <Clock aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-[var(--text-brand)]" />
                 <div>
                   <p className="text-[10.5px] font-medium text-[var(--text-muted)]">
                     Finished at
@@ -279,8 +307,8 @@ export function LiveQueueView({
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-[8px] border-l border-[#cfe2f0] pl-[12px]">
-                <CheckCircle2 aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-[#1565d8]" />
+              <div className="flex items-center gap-[8px] border-s border-[var(--border-subtle)] ps-[12px]">
+                <CheckCircle2 aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-[var(--text-brand)]" />
                 <div>
                   <p className="text-[10.5px] font-medium text-[var(--text-muted)]">
                     Next Visit
@@ -298,7 +326,7 @@ export function LiveQueueView({
             <p className="text-[14.5px] font-bold text-[var(--text-primary)]">
               We look forward to seeing you again!
             </p>
-            <svg width="140" height="8" viewBox="0 0 140 8" fill="none" aria-hidden="true" className="mt-1 text-[#7ac7e8]">
+            <svg width="140" height="8" viewBox="0 0 140 8" fill="none" aria-hidden="true" className="mt-1 text-[var(--accent-sky)]">
               <path d="M2 6C42 1 98 1 138 6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
             </svg>
           </div>
@@ -312,16 +340,16 @@ export function LiveQueueView({
             >
               <Calendar aria-hidden="true" className="h-[17px] w-[17px]" />
               <span>Book Another Visit</span>
-              <ArrowRight aria-hidden="true" className="absolute right-[18px] h-[17px] w-[17px]" />
+              <ArrowRight aria-hidden="true" className="absolute end-[18px] h-[17px] w-[17px]" />
             </motion.button>
 
             <motion.button
               type="button"
               whileTap={tapSpring}
               onClick={onDone || onBack}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-[#1565d8] bg-[var(--bg-surface)] px-[14px] text-[14px] font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-[var(--bg-primary)] bg-[var(--bg-surface)] px-[14px] text-[14px] font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
             >
-              <Home aria-hidden="true" className="h-[16px] w-[16px] text-[#1565d8]" />
+              <Home aria-hidden="true" className="h-[16px] w-[16px] text-[var(--text-brand)]" />
               <span>Back to Home</span>
             </motion.button>
           </div>
@@ -330,9 +358,9 @@ export function LiveQueueView({
         <div className="mt-3 flex flex-col gap-[10px]">
           <div className="flex flex-col items-center gap-1.5 pt-1">
             <div className="flex w-full items-center gap-3 px-6">
-              <span className="h-px flex-1 bg-[#c7e4e8]" />
+              <span className="h-px flex-1 bg-[var(--accent-mint-border)]" />
               <HeartPulse aria-hidden="true" className="h-[24px] w-[24px] text-[#35b8a6]" />
-              <span className="h-px flex-1 bg-[#c7e4e8]" />
+              <span className="h-px flex-1 bg-[var(--accent-mint-border)]" />
             </div>
             <p className="text-[13.5px] font-semibold tracking-wide text-[var(--text-primary)]">
               Take Care · Stay Healthy
@@ -353,7 +381,7 @@ export function LiveQueueView({
     return (
       <div
         style={{
-          backgroundImage: "url('/images/mint-healthcare-bg.png')",
+          backgroundImage: "url('/images/mint-healthcare-bg.webp')",
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
@@ -374,7 +402,7 @@ export function LiveQueueView({
             initial={prefersReduced ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: "spring", bounce: 0, duration: 0.32 }}
-            className="relative mt-[64px] flex w-full flex-col items-center gap-[14px] rounded-b-[28px] rounded-t-none bg-gradient-to-b from-[#1a73e8] to-[#0b53c1] px-[18px] pb-[22px] pt-[28px] text-center text-white shadow-[var(--shadow-primary-btn)]"
+            className="relative mt-[64px] flex w-full flex-col items-center gap-[14px] rounded-b-[28px] rounded-t-none bg-gradient-to-b from-[#1a73e8] to-[#0b53c1] px-[18px] pb-[22px] pt-[28px] text-center text-[var(--text-on-primary)] shadow-[var(--shadow-primary-btn)]"
           >
             {/* Smooth Corner-to-Corner Arch Top Cap */}
             <svg
@@ -394,7 +422,7 @@ export function LiveQueueView({
               initial={prefersReduced ? false : { scale: 0.78, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: "spring", bounce: 0, duration: 0.32, delay: 0.06 }}
-              className="absolute -top-[82px] left-1/2 z-10 flex h-[76px] w-[76px] -translate-x-1/2 items-center justify-center rounded-full border-[3px] border-[#9bcfff] bg-white text-[#1565d8] ring-[3px] ring-white shadow-md"
+              className="absolute -top-[82px] left-1/2 z-10 flex h-[76px] w-[76px] -translate-x-1/2 items-center justify-center rounded-full border-[3px] border-[#9bcfff] bg-[var(--bg-surface)] text-[var(--text-brand)] ring-[3px] ring-white shadow-md"
             >
               <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <motion.path
@@ -415,7 +443,7 @@ export function LiveQueueView({
                 viewBox="0 0 28 28"
                 fill="none"
                 aria-hidden="true"
-                className="pointer-events-none absolute -left-10 -top-1 text-[#1565d8]"
+                className="pointer-events-none absolute -left-10 -top-1 text-[var(--text-brand)]"
               >
                 <path d="M22 6L17 1M17 13L10 9M17 20L9 20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
               </svg>
@@ -425,14 +453,14 @@ export function LiveQueueView({
                 viewBox="0 0 28 28"
                 fill="none"
                 aria-hidden="true"
-                className="pointer-events-none absolute -right-10 -top-1 text-[#1565d8]"
+                className="pointer-events-none absolute -right-10 -top-1 text-[var(--text-brand)]"
               >
                 <path d="M6 6L11 1M11 13L18 9M11 20L19 20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
               </svg>
             </motion.div>
 
             <div>
-              <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-white">
+              <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-[var(--text-on-primary)]">
                 Your Turn Now!
               </h1>
               <p className="mt-[2px] text-[15px] font-semibold text-white/95">
@@ -445,22 +473,22 @@ export function LiveQueueView({
               <span className="text-[13px] font-semibold text-[var(--text-muted)]">
                 Your Token
               </span>
-              <p className="py-0.5 text-[44px] font-extrabold leading-[1.05] tracking-tight text-[#1565d8] tabular-nums">
+              <p className="py-0.5 text-[44px] font-extrabold leading-[1.05] tracking-tight text-[var(--text-brand)] tabular-nums">
                 {tokenNumber}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-x-[10px] gap-y-1 pt-0.5 text-[12px] font-semibold text-[var(--text-primary)]">
                 <span className="inline-flex items-center gap-[4px]">
-                  <UserCheck aria-hidden="true" className="h-[14px] w-[14px] text-[#1565d8]" />
+                  <UserCheck aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
                   {doctorName}
                 </span>
-                <span aria-hidden="true" className="h-[13px] w-px bg-[#cbd8e4]" />
+                <span aria-hidden="true" className="h-[13px] w-px bg-[var(--border-subtle)]" />
                 <span className="inline-flex items-center gap-[4px]">
-                  <Armchair aria-hidden="true" className="h-[14px] w-[14px] text-[#1565d8]" />
+                  <Armchair aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
                   {cabin}
                 </span>
-                <span aria-hidden="true" className="h-[13px] w-px bg-[#cbd8e4]" />
+                <span aria-hidden="true" className="h-[13px] w-px bg-[var(--border-subtle)]" />
                 <span className="inline-flex items-center gap-[4px]">
-                  <Stethoscope aria-hidden="true" className="h-[14px] w-[14px] text-[#1565d8]" />
+                  <Stethoscope aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
                   {departmentName}
                 </span>
               </div>
@@ -472,7 +500,7 @@ export function LiveQueueView({
             <div className="flex w-full items-center gap-[12px] px-1 text-left">
               <Clock aria-hidden="true" className="h-[24px] w-[24px] shrink-0 text-white/95" />
               <div>
-                <p className="text-[13.5px] font-bold leading-snug text-white">
+                <p className="text-[13.5px] font-bold leading-snug text-[var(--text-on-primary)]">
                   Please proceed now to {cabin}.
                 </p>
                 <p className="text-[12px] font-medium text-white/85">
@@ -488,13 +516,13 @@ export function LiveQueueView({
                 {(["Waiting", "Next", "Your Turn"] as const).map((lbl, idx) => (
                   <div key={lbl} className="relative z-10 flex flex-col items-center gap-[5px]">
                     <span
-                      className={`flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[#1565d8] ${
+                      className={`flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--text-brand)] ${
                         idx === 2 ? "ring-4 ring-white/35" : ""
                       }`}
                     >
                       <Check aria-hidden="true" className="h-[13px] w-[13px]" strokeWidth={3.2} />
                     </span>
-                    <span className={`text-[11px] ${idx === 2 ? "font-bold text-white" : "font-medium text-white/90"}`}>
+                    <span className={`text-[11px] ${idx === 2 ? "font-bold text-[var(--text-on-primary)]" : "font-medium text-white/90"}`}>
                       {lbl}
                     </span>
                   </div>
@@ -507,11 +535,11 @@ export function LiveQueueView({
               type="button"
               whileTap={tapSpring}
               onClick={handleNearCabin}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-white px-[16px] text-[15px] font-bold text-[var(--text-primary)] shadow-sm transition-colors hover:bg-[#f4f8fc] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white whitespace-nowrap"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[var(--bg-surface)] px-[16px] text-[15px] font-bold text-[var(--text-primary)] shadow-sm transition-colors hover:bg-[#f4f8fc] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white whitespace-nowrap"
             >
-              <MapPin aria-hidden="true" className="h-[17px] w-[17px] text-[#1565d8]" />
+              <MapPin aria-hidden="true" className="h-[17px] w-[17px] text-[var(--text-brand)]" />
               <span>{nearCabin ? `Heading to ${cabin}` : `Go to ${cabin}`}</span>
-              <ArrowRight aria-hidden="true" className="h-[17px] w-[17px] text-[#1565d8]" />
+              <ArrowRight aria-hidden="true" className="h-[17px] w-[17px] text-[var(--text-brand)]" />
             </motion.button>
           </motion.div>
         </div>
@@ -531,7 +559,7 @@ export function LiveQueueView({
     return (
       <div
         style={{
-          backgroundImage: "url('/images/mint-healthcare-bg.png')",
+          backgroundImage: "url('/images/mint-healthcare-bg.webp')",
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
@@ -629,7 +657,7 @@ export function LiveQueueView({
   return (
     <div
       style={{
-        backgroundImage: "url('/images/mint-healthcare-bg.png')",
+        backgroundImage: "url('/images/mint-healthcare-bg.webp')",
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}
@@ -647,12 +675,12 @@ export function LiveQueueView({
           <h1 className="text-[22px] font-extrabold text-[var(--text-primary)]">
             Live Queue
           </h1>
-          <span className="inline-flex items-center gap-[6px] rounded-full bg-[#e3f1fc] px-[12px] py-[5px] text-[11.5px] font-semibold text-[#1d64d2] whitespace-nowrap">
+          <span className="inline-flex items-center gap-[6px] rounded-full bg-[#e3f1fc] px-[12px] py-[5px] text-[11.5px] font-semibold text-[var(--text-brand)] whitespace-nowrap">
             <span
               aria-hidden="true"
-              className="h-[6px] w-[6px] rounded-full bg-[#1d64d2] animate-live-dot"
+              className="h-[6px] w-[6px] rounded-full bg-[var(--bg-primary)] animate-live-dot"
             />
-            Live · Auto-updating
+            {secondsAgo < 5 ? "Live · Updated now" : `Live · ${secondsAgo}s ago`}
           </span>
         </div>
 
@@ -663,10 +691,10 @@ export function LiveQueueView({
           initial={prefersReduced ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ type: "spring", bounce: 0, duration: 0.3 }}
-          className="flex flex-col items-center gap-[6px] rounded-[20px] bg-gradient-to-br from-[#2b74d6] to-[#1355b8] px-[18px] py-[20px] text-center text-white shadow-[var(--shadow-primary-btn)]"
+          className="flex flex-col items-center gap-[6px] rounded-[20px] bg-gradient-to-br from-[#2b74d6] to-[#1355b8] px-[18px] py-[20px] text-center text-[var(--text-on-primary)] shadow-[var(--shadow-primary-btn)]"
         >
           <span className="text-[13px] font-medium text-white/90 tabular-nums">
-            Your Token: <strong className="font-bold text-white">{tokenNumber}</strong>
+            Your Token: <strong className="font-bold text-[var(--text-on-primary)]">{tokenNumber}</strong>
           </span>
           <p className="text-[40px] font-extrabold leading-tight tracking-tight tabular-nums">
             {patientsAhead} Ahead
@@ -682,7 +710,7 @@ export function LiveQueueView({
         {/* Now Serving & Rolling ETA Cards */}
         <div className="grid grid-cols-2 gap-[12px]">
           <div className="medicueq-card flex items-center gap-[10px] px-[12px] py-[14px]">
-            <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[#e6f1fc] text-[#1d64d2]">
+            <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[#e6f1fc] text-[var(--text-brand)]">
               <Stethoscope aria-hidden="true" className="h-[18px] w-[18px]" />
             </div>
             <div>
@@ -696,7 +724,7 @@ export function LiveQueueView({
           </div>
 
           <div className="medicueq-card flex items-center gap-[10px] px-[12px] py-[14px]">
-            <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[#e6f1fc] text-[#1d64d2]">
+            <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[#e6f1fc] text-[var(--text-brand)]">
               <Clock aria-hidden="true" className="h-[18px] w-[18px]" />
             </div>
             <div>
@@ -713,8 +741,8 @@ export function LiveQueueView({
         <JourneyStepper stage="waiting" />
 
         {/* Info Callout Banner */}
-        <div className="flex items-center gap-[12px] rounded-[16px] border border-[#d6e8f5] bg-[#eaf4fb] px-[14px] py-[12px]">
-          <Info aria-hidden="true" className="h-[22px] w-[22px] shrink-0 text-[#1d64d2]" />
+        <div className="flex items-center gap-[12px] rounded-[16px] border border-[#d6e8f5] bg-[var(--bg-selected-card)] px-[14px] py-[12px]">
+          <Info aria-hidden="true" className="h-[22px] w-[22px] shrink-0 text-[var(--text-brand)]" />
           <p className="text-[12.5px] font-medium leading-snug text-[var(--text-primary)]">
             Please stay nearby.{" "}
             <strong className="font-bold">Your token</strong> will be called shortly.
@@ -733,7 +761,7 @@ export function LiveQueueView({
           className={`flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] border px-[14px] text-[14px] font-bold tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap ${
             steppedOutSeconds !== null
               ? "border-[var(--bg-primary)] bg-[var(--bg-selected-card)] text-[var(--text-brand)]"
-              : "border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[#1d64d2] shadow-xs hover:bg-[var(--bg-muted)]"
+              : "border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-brand)] shadow-xs hover:bg-[var(--bg-muted)]"
           }`}
         >
           <LogOut aria-hidden="true" className="h-[16px] w-[16px]" />
@@ -747,7 +775,7 @@ export function LiveQueueView({
           type="button"
           whileTap={tapSpring}
           onClick={handleShare}
-          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-[#1d64d2] bg-[var(--bg-surface)] px-[14px] text-[14px] font-bold text-[#1d64d2] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-[#1d64d2] bg-[var(--bg-surface)] px-[14px] text-[14px] font-bold text-[var(--text-brand)] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
         >
           <Users aria-hidden="true" className="h-[17px] w-[17px]" />
           <span>Share Token with Family</span>
@@ -791,9 +819,9 @@ function PreviewSwitcher({
             onClick={() => onChange(item.key)}
             className={`relative flex-1 min-h-[34px] rounded-full px-2 py-1 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
               active
-                ? "text-[#1d64d2]"
+                ? "text-[var(--text-brand)]"
                 : dark
-                ? "text-white/85 hover:text-white"
+                ? "text-white/85 hover:text-[var(--text-on-primary)]"
                 : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             }`}
           >

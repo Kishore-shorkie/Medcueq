@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { issueToken } from "@/lib/db";
+import { issueToken, QueueError } from "@/lib/db";
 import type { TokenPriority } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +26,29 @@ export async function POST(req: Request) {
     if (!patientName || typeof patientName !== "string" || !patientName.trim()) {
       return NextResponse.json({ error: "Please enter the patient's name." }, { status: 400 });
     }
+    if (patientPhone && typeof patientPhone === "string") {
+      const digits = patientPhone.replace(/\D/g, "");
+      if (digits.length > 0 && digits.length < 10) {
+        return NextResponse.json(
+          { error: "Please enter a valid 10-digit phone number." },
+          { status: 400 }
+        );
+      }
+    }
+    if (patientAge !== undefined && patientAge !== null && patientAge !== "") {
+      const ageNum = Number(patientAge);
+      if (!Number.isFinite(ageNum) || ageNum < 0 || ageNum > 120) {
+        return NextResponse.json(
+          { error: "Please enter a valid age between 0 and 120." },
+          { status: 400 }
+        );
+      }
+    }
 
     const safePriority: TokenPriority =
       priority === "emergency" || priority === "priority" ? priority : "normal";
+
+    const idempotencyKey = req.headers.get("Idempotency-Key") || undefined;
 
     const token = await issueToken({
       departmentId,
@@ -41,12 +61,25 @@ export async function POST(req: Request) {
       opNumber,
       reason,
       priority: safePriority,
+      idempotencyKey,
     });
 
-    return NextResponse.json({ token }, { status: 201 });
-  } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Could not issue token" },
+      { token },
+      { status: 201, headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    if (err instanceof QueueError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code },
+        { status: err.status }
+      );
+    }
+    return NextResponse.json(
+      {
+        error: err instanceof Error ? err.message : "Could not issue token",
+        code: "VALIDATION_ERROR",
+      },
       { status: 400 }
     );
   }
