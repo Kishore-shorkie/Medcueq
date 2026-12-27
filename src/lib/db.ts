@@ -509,7 +509,7 @@ export async function performTokenAction(
     case "resume": {
       await prisma.token.update({
         where: { id: tokenId },
-        data: { status: "waiting" },
+        data: { status: "waiting", completedAt: null },
       });
       break;
     }
