@@ -1072,8 +1072,27 @@ export function PatientStepFlow() {
                     })}
                   </div>
 
-                  {/* Form Card */}
-                  <div className="medicueq-card flex flex-col gap-[12px] p-[16px]">
+                  {/* Form Card with directional slide between New & Existing Patient */}
+                  <div className="overflow-hidden">
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.div
+                        key={patientType}
+                        initial={{
+                          opacity: 0,
+                          x: prefersReduced ? 0 : patientType === "existing" ? 24 : -24,
+                        }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{
+                          opacity: 0,
+                          x: prefersReduced ? 0 : patientType === "existing" ? -24 : 24,
+                        }}
+                        transition={
+                          prefersReduced
+                            ? { duration: 0 }
+                            : { type: "spring", bounce: 0, duration: 0.24 }
+                        }
+                        className="medicueq-card flex flex-col gap-[12px] p-[16px]"
+                      >
                     <div className="flex items-center gap-[10px]">
                       <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[#e6f3fa] text-[var(--text-brand)]">
                         <User aria-hidden="true" className="h-[18px] w-[18px]" />
@@ -1171,7 +1190,7 @@ export function PatientStepFlow() {
                         </div>
 
                         {/* Age & Gender */}
-                        <div className="grid grid-cols-2 gap-[10px]">
+                        <div className="grid grid-cols-[90px_1fr] gap-[10px]">
                           <div className="flex flex-col gap-[5px]">
                             <label
                               htmlFor="patient-age"
@@ -1206,28 +1225,47 @@ export function PatientStepFlow() {
                           </div>
 
                           <div className="flex flex-col gap-[5px]">
-                            <label
-                              htmlFor="patient-gender"
+                            <span
+                              id="patient-gender-label"
                               className="text-[12px] font-semibold text-[var(--text-primary)]"
                             >
                               Gender
-                            </label>
-                            <div className="relative">
-                              <Users
-                                aria-hidden="true"
-                                className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
-                              />
-                              <select
-                                id="patient-gender"
-                                value={patientGender}
-                                onChange={(e) => setPatientGender(e.target.value)}
-                                className={`${inputClass(false)} ps-[36px]`}
-                              >
-                                <option value="">Select</option>
-                                <option value="Male">Male</option>
-                                <option value="Female">Female</option>
-                                <option value="Other">Other</option>
-                              </select>
+                            </span>
+                            <div
+                              role="radiogroup"
+                              aria-labelledby="patient-gender-label"
+                              className="grid grid-cols-3 gap-[4px] rounded-[12px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] p-[3px] min-h-[44px]"
+                            >
+                              {(["Male", "Female", "Other"] as const).map((g) => {
+                                const active = patientGender === g;
+                                return (
+                                  <button
+                                    key={g}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={active}
+                                    onClick={() => setPatientGender(active ? "" : g)}
+                                    className={`relative flex items-center justify-center rounded-[9px] text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                                      active
+                                        ? "text-[var(--text-primary)]"
+                                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                                    }`}
+                                  >
+                                    {active && (
+                                      <motion.span
+                                        layoutId="gender-pill-bg"
+                                        transition={
+                                          prefersReduced
+                                            ? { duration: 0 }
+                                            : { type: "spring", bounce: 0, duration: 0.22 }
+                                        }
+                                        className="absolute inset-0 rounded-[9px] bg-[var(--bg-selected-card)] border border-[var(--border-info)]"
+                                      />
+                                    )}
+                                    <span className="relative z-10">{g}</span>
+                                  </button>
+                                );
+                              })}
                             </div>
                           </div>
                         </div>
@@ -1400,6 +1438,8 @@ export function PatientStepFlow() {
                         {formError}
                       </p>
                     )}
+                      </motion.div>
+                    </AnimatePresence>
                   </div>
                 </div>
 
