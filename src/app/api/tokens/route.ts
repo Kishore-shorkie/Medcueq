@@ -26,6 +26,24 @@ export async function POST(req: Request) {
     if (!patientName || typeof patientName !== "string" || !patientName.trim()) {
       return NextResponse.json({ error: "Please enter the patient's name." }, { status: 400 });
     }
+    if (patientPhone && typeof patientPhone === "string") {
+      const digits = patientPhone.replace(/\D/g, "");
+      if (digits.length > 0 && digits.length < 10) {
+        return NextResponse.json(
+          { error: "Please enter a valid 10-digit phone number." },
+          { status: 400 }
+        );
+      }
+    }
+    if (patientAge !== undefined && patientAge !== null && patientAge !== "") {
+      const ageNum = Number(patientAge);
+      if (!Number.isFinite(ageNum) || ageNum < 0 || ageNum > 120) {
+        return NextResponse.json(
+          { error: "Please enter a valid age between 0 and 120." },
+          { status: 400 }
+        );
+      }
+    }
 
     const safePriority: TokenPriority =
       priority === "emergency" || priority === "priority" ? priority : "normal";

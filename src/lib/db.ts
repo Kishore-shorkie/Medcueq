@@ -35,6 +35,8 @@ type PrismaTokenWithRelations = {
   priority: TokenPriority;
   status: TokenStatus;
   recallCount: number;
+  steppingOutUntil: Date | null;
+  nearCabinAt: Date | null;
   createdAt: Date;
   calledAt: Date | null;
   servingAt: Date | null;
@@ -76,6 +78,8 @@ function mapToken(r: PrismaTokenWithRelations): Token {
     priority: r.priority,
     status: r.status,
     recallCount: r.recallCount,
+    steppingOutUntil: r.steppingOutUntil ? r.steppingOutUntil.toISOString() : null,
+    nearCabinAt: r.nearCabinAt ? r.nearCabinAt.toISOString() : null,
     createdAt: r.createdAt.toISOString(),
     calledAt: r.calledAt ? r.calledAt.toISOString() : null,
     servingAt: r.servingAt ? r.servingAt.toISOString() : null,

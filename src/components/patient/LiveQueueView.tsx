@@ -102,19 +102,37 @@ export function LiveQueueView({
     }, 2600);
   };
 
+  const sendPatientEvent = async (action: "step_out" | "return" | "near_cabin") => {
+    try {
+      await fetch(
+        `/api/tokens/${encodeURIComponent(tokenNumber)}/patient-event`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action }),
+        }
+      );
+    } catch {
+      // Preview mode or offline — keep optimistic UI active
+    }
+  };
+
   const handleSteppingOut = () => {
     if (steppedOutSeconds !== null) {
       setSteppedOutSeconds(null);
       showToast("Welcome back — your spot in the queue is active.");
+      void sendPatientEvent("return");
     } else {
       setSteppedOutSeconds(300);
       showToast("Away timer started for 5:00.");
+      void sendPatientEvent("step_out");
     }
   };
 
   const handleNearCabin = () => {
     setNearCabin(true);
     showToast(`Marked near ${cabin}.`);
+    void sendPatientEvent("near_cabin");
   };
 
   const handleShare = async () => {

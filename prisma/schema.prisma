@@ -82,8 +82,10 @@ model Token {
   reason       String?
   priority     TokenPriority @default(normal)
   status       TokenStatus   @default(waiting)
-  recallCount  Int           @default(0) @map("recall_count")
-  createdAt    DateTime      @default(now()) @map("created_at")
+  recallCount      Int           @default(0) @map("recall_count")
+  steppingOutUntil DateTime?     @map("stepping_out_until")
+  nearCabinAt      DateTime?     @map("near_cabin_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
   calledAt     DateTime?     @map("called_at")
   servingAt    DateTime?     @map("serving_at")
   completedAt  DateTime?     @map("completed_at")
