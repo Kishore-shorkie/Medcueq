@@ -104,6 +104,7 @@ export function PatientStepFlow() {
   // Step 04 & 05 · Confirmed & Live Queue
   const [issuedTokenNumber, setIssuedTokenNumber] = useState("D-025");
   const [copiedToken, setCopiedToken] = useState(false);
+  const [sharedDone, setSharedDone] = useState(false);
   const [previewStage, setPreviewStage] = useState<LiveQueueStage>("waiting");
   const [toast, setToast] = useState<string | null>(null);
 
@@ -520,7 +521,9 @@ export function PatientStepFlow() {
     if (typeof navigator !== "undefined" && shareUrl) {
       await navigator.clipboard?.writeText(shareUrl).catch(() => {});
     }
+    setSharedDone(true);
     showToast("Tracking link copied for family.");
+    setTimeout(() => setSharedDone(false), 2000);
   };
 
   return (
@@ -814,8 +817,26 @@ export function PatientStepFlow() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search doctor by name..."
                     aria-label="Search doctor by name"
-                    className="min-h-[44px] w-full rounded-[14px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] ps-[40px] pe-[14px] text-[13px] text-[var(--text-primary)] shadow-xs outline-none placeholder:text-[var(--text-muted)] focus-visible:border-[var(--bg-primary)] focus-visible:ring-2 focus-visible:ring-[var(--bg-selected-card)]"
+                    className={`min-h-[44px] w-full rounded-[14px] border border-[var(--border-alpha)] bg-[var(--bg-surface)] ps-[40px] ${
+                      searchQuery ? "pe-[44px]" : "pe-[14px]"
+                    } text-[13px] text-[var(--text-primary)] shadow-xs outline-none placeholder:text-[var(--text-muted)] focus-visible:border-[var(--bg-primary)] focus-visible:ring-2 focus-visible:ring-[var(--bg-selected-card)]`}
                   />
+                  <AnimatePresence>
+                    {searchQuery && (
+                      <motion.button
+                        type="button"
+                        aria-label="Clear search"
+                        initial={{ opacity: 0, scale: 0.85 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.85 }}
+                        transition={prefersReduced ? { duration: 0 } : { duration: 0.14 }}
+                        onClick={() => setSearchQuery("")}
+                        className="absolute end-0 top-1/2 -translate-y-1/2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                      >
+                        <X aria-hidden="true" className="h-[15px] w-[15px]" />
+                      </motion.button>
+                    )}
+                  </AnimatePresence>
                 </div>
 
                 {/* Filter chips with Deep Navy active pill */}
@@ -1179,7 +1200,9 @@ export function PatientStepFlow() {
                               aria-describedby={fieldErrors.patientPhone ? "err-phone" : undefined}
                               value={patientPhone}
                               onChange={(e) => {
-                                setPatientPhone(e.target.value);
+                                setPatientPhone(
+                                  e.target.value.replace(/[^\d+\s-]/g, "")
+                                );
                                 clearFieldError("patientPhone");
                               }}
                               placeholder="+91 98765 43210"
@@ -1294,7 +1317,7 @@ export function PatientStepFlow() {
                                 aria-describedby={fieldErrors.opNumber ? "err-op" : undefined}
                                 value={opNumber}
                                 onChange={(e) => {
-                                  setOpNumber(e.target.value);
+                                  setOpNumber(e.target.value.toUpperCase());
                                   clearFieldError("opNumber");
                                 }}
                                 placeholder="OP-2026-4418"
@@ -1359,7 +1382,9 @@ export function PatientStepFlow() {
                               aria-describedby={fieldErrors.patientPhone ? "err-phone-ex" : undefined}
                               value={patientPhone}
                               onChange={(e) => {
-                                setPatientPhone(e.target.value);
+                                setPatientPhone(
+                                  e.target.value.replace(/[^\d+\s-]/g, "")
+                                );
                                 clearFieldError("patientPhone");
                               }}
                               placeholder="+91 98765 43210"
@@ -1665,8 +1690,17 @@ export function PatientStepFlow() {
                   onClick={handleShareToken}
                   className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-[var(--bg-primary)] bg-[var(--bg-surface)] px-[14px] text-[14px] font-bold text-[var(--text-brand)] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
                 >
-                  <Users aria-hidden="true" className="h-[17px] w-[17px]" />
-                  <span>Share Token with Family</span>
+                  {sharedDone ? (
+                    <>
+                      <Check aria-hidden="true" className="h-[17px] w-[17px] text-[var(--status-success)]" strokeWidth={2.6} />
+                      <span>Link Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Users aria-hidden="true" className="h-[17px] w-[17px]" />
+                      <span>Share Token with Family</span>
+                    </>
+                  )}
                 </motion.button>
               </div>
             </motion.div>
