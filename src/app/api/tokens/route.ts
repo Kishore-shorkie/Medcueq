@@ -1,11 +1,25 @@
 import { NextResponse } from "next/server";
 import { issueToken, QueueError } from "@/lib/db";
+import { getServerClinicStatus } from "@/lib/clinicStatusServer";
 import type { TokenPriority } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
+    const clinicStatus = getServerClinicStatus();
+    if (!clinicStatus.isOpen) {
+      return NextResponse.json(
+        {
+          error:
+            clinicStatus.message ||
+            "Online token booking is currently closed for a holiday.",
+          code: "BOOKING_CLOSED",
+        },
+        { status: 403, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
     const body = await req.json();
     const {
       departmentId,

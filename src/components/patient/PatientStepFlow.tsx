@@ -58,6 +58,11 @@ import {
   type FlowStep,
 } from "./patientFlowShared";
 import { ClinicDetailsSheet } from "./ClinicDetailsSheet";
+import {
+  DEFAULT_CLINIC_BOOKING_STATUS,
+  loadClinicBookingStatus,
+  type ClinicBookingStatus,
+} from "@/lib/portalAuth";
 
 export function PatientStepFlow() {
   const prefersReduced = useReducedMotion();
@@ -67,6 +72,43 @@ export function PatientStepFlow() {
   const [step, setStep] = useState<FlowStep>("landing");
   const [direction, setDirection] = useState<1 | -1>(1);
   const [showClinicSheet, setShowClinicSheet] = useState(false);
+  const [bookingStatus, setBookingStatus] = useState<ClinicBookingStatus>(
+    DEFAULT_CLINIC_BOOKING_STATUS
+  );
+
+  useEffect(() => {
+    const syncFromServer = () => {
+      fetch("/api/clinic-status", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.status) {
+            setBookingStatus(data.status);
+          }
+        })
+        .catch(() => {
+          setBookingStatus(loadClinicBookingStatus());
+        });
+    };
+
+    setBookingStatus(loadClinicBookingStatus());
+    syncFromServer();
+
+    const interval = window.setInterval(syncFromServer, 4000);
+    const onCustom = (e: Event) => {
+      const detail = (e as CustomEvent<ClinicBookingStatus>).detail;
+      if (detail) setBookingStatus(detail);
+    };
+    const onStorage = () => setBookingStatus(loadClinicBookingStatus());
+    window.addEventListener("medcueq:booking-status", onCustom);
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", syncFromServer);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("medcueq:booking-status", onCustom);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", syncFromServer);
+    };
+  }, []);
 
   // Saved active token for quick resume on Step 01
   const [savedToken, setSavedToken] = useState<string | null>(null);
@@ -568,13 +610,23 @@ export function PatientStepFlow() {
                         className="h-[12px] w-[12px] shrink-0 text-[#2a9d8f]"
                       />
                     </p>
-                    <span className="mt-[8px] inline-flex items-center gap-[6px] rounded-full bg-[#d7f3ea] px-[12px] py-[4px] text-[11.5px] font-semibold text-[#177a69] whitespace-nowrap">
-                      <span
-                        aria-hidden="true"
-                        className="h-[6px] w-[6px] rounded-full bg-[#1fa18d] animate-live-dot"
-                      />
-                      Open Now
-                    </span>
+                    {bookingStatus.isOpen ? (
+                      <span className="mt-[8px] inline-flex items-center gap-[6px] rounded-full bg-[#d7f3ea] px-[12px] py-[4px] text-[11.5px] font-semibold text-[#177a69] whitespace-nowrap">
+                        <span
+                          aria-hidden="true"
+                          className="h-[6px] w-[6px] rounded-full bg-[#1fa18d] animate-live-dot"
+                        />
+                        Open Now
+                      </span>
+                    ) : (
+                      <span className="mt-[8px] inline-flex items-center gap-[6px] rounded-full bg-[#fff1f2] border border-[#fecdd3] px-[12px] py-[4px] text-[11.5px] font-semibold text-[#be123c] whitespace-nowrap">
+                        <span
+                          aria-hidden="true"
+                          className="h-[6px] w-[6px] rounded-full bg-[#be123c]"
+                        />
+                        Closed Today
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -753,14 +805,33 @@ export function PatientStepFlow() {
                   </Link>
                 )}
 
+                {!bookingStatus.isOpen && (
+                  <div className="mb-[12px] w-full rounded-[14px] border border-[#fecdd3] bg-[#fff1f2] px-[14px] py-[10px] text-center">
+                    <p className="text-[12.5px] font-bold text-[#be123c]">
+                      {bookingStatus.reason} — Token Booking Closed
+                    </p>
+                    <p className="mt-[2px] text-[11.5px] text-[#881337]">
+                      {bookingStatus.message}
+                    </p>
+                    {bookingStatus.reopenInfo && (
+                      <p className="mt-[3px] text-[11px] font-semibold text-[#be123c]">
+                        {bookingStatus.reopenInfo}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <motion.button
                   type="button"
-                  whileTap={tapSpring}
-                  onClick={() => goToStep("doctor")}
-                  className="medicueq-cta-primary mt-[12px] flex min-h-[50px] w-full items-center justify-center gap-[10px] px-[16px] text-[15px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
+                  whileTap={bookingStatus.isOpen ? tapSpring : undefined}
+                  disabled={!bookingStatus.isOpen}
+                  onClick={() => {
+                    if (bookingStatus.isOpen) goToStep("doctor");
+                  }}
+                  className="medicueq-cta-primary mt-[12px] flex min-h-[50px] w-full items-center justify-center gap-[10px] px-[16px] text-[15px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ScanLine aria-hidden="true" className="h-[18px] w-[18px]" />
-                  Get Your Token
+                  {bookingStatus.isOpen ? "Get Your Token" : "Booking Closed"}
                 </motion.button>
 
                 <button

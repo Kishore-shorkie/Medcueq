@@ -1,42 +1,107 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import {
-  Activity,
-  AlertTriangle,
-  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Lock,
   Maximize2,
   Minimize2,
+  Pause,
+  Play,
+  Shield,
+  Smartphone,
+  User,
+  Users,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
-import { formatMinutes, playCallChime } from "@/lib/utils";
+import { playCallChime } from "@/lib/utils";
+import {
+  DEFAULT_CLINIC_BOOKING_STATUS,
+  loadClinicBookingStatus,
+  type ClinicBookingStatus,
+} from "@/lib/portalAuth";
+
+interface DisplayQueueRow {
+  tokenNumber: string;
+  patientName: string;
+  cabin: string;
+  doctorName: string;
+  status: "next" | "waiting" | "paused";
+}
+
+const DEMO_NOW_SERVING = {
+  tokenNumber: "D-018",
+  patientName: "Karthik M.",
+  doctorName: "Dr. Kumar",
+  cabin: "Cabin 2",
+};
+
+const DEMO_UP_NEXT: DisplayQueueRow[] = [
+  {
+    tokenNumber: "D-019",
+    patientName: "Meena S.",
+    cabin: "Cabin 2",
+    doctorName: "Dr. Kumar",
+    status: "next",
+  },
+  {
+    tokenNumber: "D-020",
+    patientName: "Vijay Anand",
+    cabin: "Cabin 3",
+    doctorName: "Dr. Priya",
+    status: "waiting",
+  },
+  {
+    tokenNumber: "P-006",
+    patientName: "Suresh K.",
+    cabin: "Cabin 4",
+    doctorName: "Dr. Priya",
+    status: "waiting",
+  },
+  {
+    tokenNumber: "R-011",
+    patientName: "Fathima A.",
+    cabin: "Cabin 7",
+    doctorName: "Dr. Arjun Rao",
+    status: "paused",
+  },
+];
+
+function toInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "P.";
+  if (parts.length === 1) return `${parts[0][0].toUpperCase()}.`;
+  return `${parts[0][0].toUpperCase()}. ${parts[parts.length - 1][0].toUpperCase()}.`;
+}
 
 export default function DisplayBoardPage() {
+  const prefersReduced = useReducedMotion();
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [lastAnnouncement, setLastAnnouncement] = useState<{
-    tokenNumber: string;
-    cabin: string;
-    departmentName: string;
-    priority: string;
-  } | null>(null);
-  const [clock, setClock] = useState("");
+  const [privacyMode, setPrivacyMode] = useState(true);
+  const [viewAllOpen, setViewAllOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [clock, setClock] = useState("11:20 AM");
+  const [bookingStatus, setBookingStatus] = useState<ClinicBookingStatus>(
+    DEFAULT_CLINIC_BOOKING_STATUS
+  );
+  const [demoLiveQueue, setDemoLiveQueue] = useState<{
+    nowServing: typeof DEMO_NOW_SERVING;
+    upNext: DisplayQueueRow[];
+  } | null>(null);
+  const lastChimedTokenRef = useRef<string>("D-018");
 
-  const { snapshot, connected } = useQueueStream({
+  const { snapshot } = useQueueStream({
     onEvent: (event) => {
       if (event.type === "token_called" && event.tokenNumber) {
-        const urgent = event.priority === "emergency";
-        setLastAnnouncement({
-          tokenNumber: event.tokenNumber,
-          cabin: event.cabin || "Reception",
-          departmentName: event.departmentName || "",
-          priority: event.priority || "normal",
-        });
+        lastChimedTokenRef.current = event.tokenNumber;
         if (soundEnabled) {
-          playCallChime(urgent);
+          playCallChime(event.priority === "emergency");
         }
       }
     },
@@ -45,61 +110,165 @@ export default function DisplayBoardPage() {
   useEffect(() => {
     const updateClock = () => {
       setClock(
-        new Date().toLocaleTimeString([], {
-          hour: "2-digit",
+        new Date().toLocaleTimeString("en-US", {
+          hour: "numeric",
           minute: "2-digit",
-          second: "2-digit",
         })
       );
     };
     updateClock();
-    const t = setInterval(updateClock, 1000);
-    return () => clearInterval(t);
+    const timer = window.setInterval(updateClock, 10000);
+    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
-    if (!lastAnnouncement) return;
-    const t = setTimeout(() => setLastAnnouncement(null), 9000);
-    return () => clearTimeout(t);
-  }, [lastAnnouncement]);
+    setBookingStatus(loadClinicBookingStatus());
+    fetch("/api/clinic-status", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.status) setBookingStatus(d.status);
+      })
+      .catch(() => {});
 
-  const toggleFullscreen = () => {
+    const fetchDemoQueue = () => {
+      fetch("/api/live-demo-queue", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.queue?.nowServing) {
+            setDemoLiveQueue({
+              nowServing: d.queue.nowServing,
+              upNext: d.queue.upNext || DEMO_UP_NEXT,
+            });
+          }
+        })
+        .catch(() => {});
+    };
+
+    fetchDemoQueue();
+    const timer = window.setInterval(fetchDemoQueue, 1500);
+    let ch: BroadcastChannel | null = null;
+    try {
+      ch = new BroadcastChannel("medcueq-queue");
+      ch.onmessage = (ev) => {
+        if (ev.data?.nowServing) {
+          setDemoLiveQueue({
+            nowServing: ev.data.nowServing,
+            upNext: ev.data.upNext || DEMO_UP_NEXT,
+          });
+        }
+      };
+    } catch {
+      // ignore
+    }
+
+    return () => {
+      window.clearInterval(timer);
+      ch?.close();
+    };
+  }, []);
+
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  const nowServing = useMemo(() => {
+    if (snapshot?.activeCalls && snapshot.activeCalls.length > 0) {
+      const top = snapshot.activeCalls[0];
+      return {
+        tokenNumber: top.tokenNumber,
+        patientName: top.patientName,
+        doctorName: top.doctorName || "Dr. Kumar",
+        cabin: top.cabin || "Cabin 2",
+      };
+    }
+    return demoLiveQueue?.nowServing || DEMO_NOW_SERVING;
+  }, [snapshot, demoLiveQueue]);
+
+  const upNextRows: DisplayQueueRow[] = useMemo(() => {
+    if (snapshot && (snapshot.waitingTokens.length > 0 || snapshot.heldTokens.length > 0)) {
+      const waiting: DisplayQueueRow[] = snapshot.waitingTokens.map((t, idx) => ({
+        tokenNumber: t.tokenNumber,
+        patientName: t.patientName,
+        cabin: t.cabin || "Cabin 2",
+        doctorName: t.doctorName || "Doctor",
+        status: idx === 0 ? "next" : "waiting",
+      }));
+      const held: DisplayQueueRow[] = snapshot.heldTokens.map((t) => ({
+        tokenNumber: t.tokenNumber,
+        patientName: t.patientName,
+        cabin: t.cabin || "Cabin 2",
+        doctorName: t.doctorName || "Doctor",
+        status: "paused",
+      }));
+      return [...waiting, ...held];
+    }
+    return demoLiveQueue?.upNext || DEMO_UP_NEXT;
+  }, [snapshot, demoLiveQueue]);
+
+  // Play chime whenever the active token changes
+  useEffect(() => {
+    if (nowServing.tokenNumber !== lastChimedTokenRef.current) {
+      lastChimedTokenRef.current = nowServing.tokenNumber;
+      if (soundEnabled) {
+        playCallChime(false);
+      }
+    }
+  }, [nowServing.tokenNumber, soundEnabled]);
+
+  const toggleFullscreen = async () => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-      setIsFullscreen(true);
+      await document.documentElement.requestFullscreen().catch(() => {});
     } else {
-      document.exitFullscreen?.().catch(() => {});
-      setIsFullscreen(false);
+      await document.exitFullscreen().catch(() => {});
     }
   };
 
-  const activeCalls = snapshot?.activeCalls ?? [];
-  const waitingUpNext = (snapshot?.waitingTokens ?? []).slice(0, 8);
-  const emergencyActive = activeCalls.some((t) => t.priority === "emergency");
-
   return (
-    <div className="min-h-screen bg-[var(--display-bg)] text-white flex flex-col">
-      {/* Top Signage Bar */}
-      <header className="flex items-center justify-between border-b border-teal-900/70 px-6 py-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/20 text-teal-300 hover:bg-teal-500/30"
-            title="Back to hub"
-          >
-            <Activity className="h-5 w-5" />
-          </Link>
+    <div
+      className="min-h-screen w-full text-[#17365D] flex flex-col justify-between px-6 py-4 gap-4 overflow-x-hidden"
+      style={{
+        backgroundImage:
+          "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(232,248,246,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}
+    >
+      {/* Top Header */}
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <img
+            src="/images/medcueq-logo.png"
+            alt="MedcueQ"
+            className="h-[58px] xl:h-[66px] w-auto object-contain"
+          />
+          <div className="h-10 w-px bg-[#CFE2F3]" />
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-white">
-              MediCueQ Live Queue Board
+            <h1 className="text-[20px] font-extrabold text-[#17365D] leading-tight">
+              Apollo City OPD
             </h1>
-            <p className="text-xs text-teal-200/70">
-              City Care Outpatient Hospital
+            <p className="text-[12.5px] font-medium text-[#5B7493]">
+              Your health. Our priority.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="inline-flex items-center gap-2.5 rounded-full bg-white/95 border border-[#DCEAF7] px-4 py-2 shadow-sm text-[13px] font-bold text-[#17365D]">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#13A47B] animate-pulse" />
+            <span>Live</span>
+            <span className="text-[#C4D6EA]">|</span>
+            <span className="tabular-nums text-[#355273] font-semibold">
+              Today: 27 Dec 2026
+            </span>
+          </div>
+
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-4 py-2 shadow-sm text-[13.5px] font-extrabold text-[#17365D] tabular-nums">
+            <Clock className="w-4 h-4 text-[#0E74E8]" />
+            <span>{clock}</span>
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -107,236 +276,274 @@ export default function DisplayBoardPage() {
               setSoundEnabled(next);
               if (next) playCallChime(false);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-800 bg-[var(--display-surface)] px-3 py-2 text-xs font-semibold text-teal-100 hover:bg-teal-900/60 cursor-pointer"
+            title={soundEnabled ? "Sound On (Click to mute)" : "Muted (Click to enable chime)"}
+            className={`w-10 h-10 rounded-full border shadow-sm flex items-center justify-center transition-colors ${
+              soundEnabled
+                ? "bg-[#E8F8F4] border-[#BDECE2] text-[#0D6B53]"
+                : "bg-white border-[#DCEAF7] text-[#5B7493]"
+            }`}
           >
-            {soundEnabled ? (
-              <>
-                <Volume2 className="h-4 w-4 text-teal-300" />
-                Chime on
-              </>
-            ) : (
-              <>
-                <VolumeX className="h-4 w-4 text-slate-400" />
-                Muted
-              </>
-            )}
+            {soundEnabled ? <Volume2 className="w-4.5 h-4.5" /> : <VolumeX className="w-4.5 h-4.5" />}
           </button>
 
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-800 bg-[var(--display-surface)] px-3 py-2 text-xs font-semibold text-teal-100 hover:bg-teal-900/60 cursor-pointer"
+            aria-label="Toggle fullscreen"
+            className="w-10 h-10 rounded-full bg-white/95 border border-[#DCEAF7] shadow-sm flex items-center justify-center text-[#355273] hover:bg-[#F3F9FF]"
           >
             {isFullscreen ? (
-              <Minimize2 className="h-4 w-4" />
+              <Minimize2 className="w-4 h-4" />
             ) : (
-              <Maximize2 className="h-4 w-4" />
+              <Maximize2 className="w-4 h-4" />
             )}
-            <span className="hidden sm:inline">
-              {isFullscreen ? "Exit" : "Fullscreen"}
-            </span>
           </button>
-
-          <div className="hidden sm:flex items-center gap-2 rounded-lg bg-[var(--display-surface)] px-3.5 py-2 text-sm font-bold text-teal-50 tabular-nums">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                connected ? "bg-emerald-400" : "bg-amber-400"
-              }`}
-            />
-            {clock}
-          </div>
         </div>
       </header>
 
-      {/* Emergency Banner */}
-      {emergencyActive && (
-        <div className="flex items-center justify-center gap-2 bg-orange-600 px-4 py-2 text-sm font-bold text-white">
-          <AlertTriangle className="h-4 w-4" />
-          <span>Emergency triage is active — urgent tokens are prioritized first.</span>
-        </div>
-      )}
-
-      {/* Fresh Call Announcement Banner */}
-      {lastAnnouncement && (
-        <div
-          className={`mx-6 mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border px-6 py-4 ${
-            lastAnnouncement.priority === "emergency"
-              ? "border-orange-400 bg-orange-500/20 animate-urgent-pulse"
-              : "border-teal-400 bg-teal-500/20 animate-call-pulse"
-          }`}
+      {/* Main 2-Column Stage */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-5 items-stretch flex-1">
+        {/* Left: NOW SERVING Hero Card */}
+        <motion.section
+          key={nowServing.tokenNumber}
+          initial={prefersReduced ? false : { opacity: 0.9, scale: 0.99 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.25 }}
+          className="relative rounded-[26px] p-7 text-white flex flex-col items-center justify-between text-center overflow-hidden shadow-[0_20px_45px_rgba(14,116,232,0.28)]"
+          style={{
+            background:
+              "linear-gradient(135deg, #0758C8 0%, #0E74E8 52%, #19A2EC 100%)",
+          }}
         >
-          <div>
-            <p className="text-xs font-semibold text-teal-200">
-              Now calling
+          {/* Subtle Medical Cross Watermark */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-6 left-6 text-white/10 text-[160px] font-black leading-none select-none"
+          >
+            +
+          </div>
+
+          {/* NOW SERVING Pill with Sound Arcs */}
+          <div className="relative z-10 flex items-center gap-3 mt-1">
+            <span className="text-white/50 text-[22px] font-bold tracking-widest select-none">
+              (((
+            </span>
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#1EC98B] px-6 py-2 text-[15px] font-extrabold tracking-wider uppercase text-white shadow-md">
+              <Volume2 className="w-5 h-5" />
+              <span>NOW SERVING</span>
+            </div>
+            <span className="text-white/50 text-[22px] font-bold tracking-widest select-none">
+              )))
+            </span>
+          </div>
+
+          {/* Giant Token + Initials + Doctor */}
+          <div className="relative z-10 my-2 space-y-2">
+            <p className="text-[116px] lg:text-[132px] xl:text-[152px] font-black tracking-tight tabular-nums leading-[0.95] drop-shadow-sm">
+              {nowServing.tokenNumber}
             </p>
-            <p className="text-4xl font-extrabold tracking-tight tabular-nums text-white sm:text-5xl">
-              {lastAnnouncement.tokenNumber}
+            <p className="text-[38px] xl:text-[46px] font-bold tracking-wide text-white/95">
+              {privacyMode ? toInitials(nowServing.patientName) : nowServing.patientName}
+            </p>
+            <p className="inline-flex items-center justify-center gap-2 text-[20px] xl:text-[22px] font-semibold text-white/90 pt-1">
+              <User className="w-4.5 h-4.5 text-white/85" />
+              <span>
+                {nowServing.doctorName} · {nowServing.cabin}
+              </span>
             </p>
           </div>
-          <div className="text-right">
-            <p className="text-xl font-bold text-teal-100 sm:text-2xl">
-              Please proceed to {lastAnnouncement.cabin}
+
+          {/* White Bottom Pill CTA */}
+          <div className="relative z-10 w-full max-w-[440px] rounded-2xl bg-white text-[#17365D] py-3.5 px-6 shadow-lg flex items-center justify-center gap-2.5 text-[19px] font-extrabold">
+            <span>Please proceed to {nowServing.cabin}</span>
+            <ArrowRight className="w-5 h-5 text-[#0E74E8]" />
+          </div>
+        </motion.section>
+
+        {/* Right: Up Next in Queue */}
+        <section className="rounded-[26px] bg-white/95 border border-[#DCEAF7] shadow-[0_14px_34px_rgba(23,54,93,0.06)] p-5 flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2.5">
+              <Users className="w-6 h-6 text-[#0E74E8]" />
+              <h2 className="text-[22px] xl:text-[24px] font-extrabold text-[#17365D]">
+                Up Next in Queue
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setViewAllOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF6FF] hover:bg-[#E0EEFE] text-[#0E74E8] px-4 py-1.5 text-[13.5px] font-bold transition-colors"
+            >
+              <span>View All</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex-1 flex flex-col gap-3">
+            {upNextRows.slice(0, 4).map((row) => {
+              const isNext = row.status === "next";
+              const isPaused = row.status === "paused";
+              return (
+                <div
+                  key={row.tokenNumber}
+                  className={`flex-1 rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 border transition-colors ${
+                    isNext
+                      ? "bg-[#E5F1FF] border-[#C4DFFD] border-l-4 border-l-[#0E74E8]"
+                      : isPaused
+                        ? "bg-[#FFF5DC] border-[#FDE2A6]"
+                        : "bg-white border-[#E5EFF9]"
+                  }`}
+                >
+                  <div className="flex items-center gap-4 min-w-0">
+                    <span className="text-[26px] xl:text-[30px] font-extrabold text-[#17365D] tabular-nums whitespace-nowrap min-w-[92px] shrink-0">
+                      {row.tokenNumber}
+                    </span>
+                    <span className="text-[18px] xl:text-[20px] font-bold text-[#17365D] truncate">
+                      {row.patientName}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3.5 shrink-0">
+                    <span className="text-[15px] font-semibold text-[#5B7493] whitespace-nowrap">
+                      {row.cabin}
+                    </span>
+
+                    {isNext ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0E74E8] text-white px-4 py-1.5 text-[14px] font-bold min-w-[104px] justify-center">
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>Next</span>
+                      </span>
+                    ) : isPaused ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF0C7] border border-[#F9D98C] text-[#B45309] px-4 py-1.5 text-[14px] font-bold min-w-[104px] justify-center">
+                        <Pause className="w-3.5 h-3.5" />
+                        <span>Paused</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F1F6FB] border border-[#DCEAF7] text-[#476485] px-4 py-1.5 text-[14px] font-bold min-w-[104px] justify-center">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>Waiting</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      {/* Bottom Footer Strip */}
+      <footer className="rounded-[20px] bg-white/95 border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] px-5 py-3 flex flex-wrap items-center justify-between gap-4">
+        {/* QR + Track on Phone */}
+        <div className="flex items-center gap-4">
+          <div className="w-[62px] h-[62px] rounded-xl bg-white border border-[#DCEAF7] p-1.5 shrink-0 flex items-center justify-center">
+            <svg viewBox="0 0 36 36" className="w-full h-full text-[#17365D]" aria-label="QR Code">
+              <rect x="2" y="2" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
+              <rect x="5" y="5" width="4" height="4" fill="currentColor" />
+              <rect x="24" y="2" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
+              <rect x="27" y="5" width="4" height="4" fill="currentColor" />
+              <rect x="2" y="24" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
+              <rect x="5" y="27" width="4" height="4" fill="currentColor" />
+              <path d="M15 4h3v3h-3zM19 8h3v4h-3zM15 15h6v6h-6zM25 16h3v3h-3zM30 16h4v4h-4zM15 25h4v4h-4zM22 25h5v3h-5zM29 25h5v5h-5zM24 31h4v3h-4z" fill="currentColor" />
+            </svg>
+          </div>
+
+          <div className="flex items-start gap-2.5">
+            <Smartphone className="w-5 h-5 text-[#0E74E8] shrink-0 mt-0.5" />
+            <div>
+              <p className="text-[14.5px] font-extrabold text-[#17365D]">
+                Track your queue on your phone
+              </p>
+              <p className="text-[12px] text-[#5B7493]">
+                Scan the QR code to view your live token status and estimated waiting time.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Clinic Open / Closed Status */}
+        <div className="flex items-center gap-2.5">
+          <div
+            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+              bookingStatus.isOpen
+                ? "bg-[#D9F7EE] text-[#13A47B]"
+                : "bg-[#FFF1F2] text-[#BE123C]"
+            }`}
+          >
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+          <div>
+            <p
+              className={`text-[15px] font-extrabold ${
+                bookingStatus.isOpen ? "text-[#0D6B53]" : "text-[#BE123C]"
+              }`}
+            >
+              {bookingStatus.isOpen ? "Clinic Open" : "Booking Closed"}
             </p>
-            <p className="text-sm text-teal-200/80">
-              {lastAnnouncement.departmentName}
+            <p className="text-[12px] text-[#5B7493]">
+              {bookingStatus.isOpen ? "Live Queue in Operation" : bookingStatus.reason}
             </p>
           </div>
         </div>
-      )}
 
-      {/* Main Board Grid */}
-      <main className="flex-1 grid gap-6 p-6 lg:grid-cols-[1.6fr_1fr]">
-        {/* Now Serving / Calling */}
-        <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-bold text-teal-100">
-              Now calling &amp; serving
-            </h2>
-            <span className="text-xs font-medium text-teal-300/80 tabular-nums">
-              {activeCalls.length} active cabins
-            </span>
+        {/* Privacy Mode */}
+        <button
+          type="button"
+          onClick={() => setPrivacyMode((p) => !p)}
+          className="flex items-center gap-2.5 text-left hover:opacity-85 transition-opacity"
+        >
+          <div className="w-9 h-9 rounded-full bg-[#EAF4FF] text-[#0E74E8] flex items-center justify-center shrink-0">
+            {privacyMode ? <Shield className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
           </div>
-
-          {activeCalls.length === 0 ? (
-            <div className="rounded-2xl border border-teal-900 bg-[var(--display-surface)] p-16 text-center">
-              <p className="text-xl font-semibold text-teal-100">
-                Waiting for the next cabin call
-              </p>
-              <p className="mt-2 text-sm text-teal-200/70">
-                Open the Doctor Console to call the next patient in queue.
-              </p>
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {activeCalls.map((t) => {
-                const isFresh = lastAnnouncement?.tokenNumber === t.tokenNumber;
-                const isEmergency = t.priority === "emergency";
-                return (
-                  <div
-                    key={t.id}
-                    className={`rounded-2xl border p-6 transition-all ${
-                      isEmergency
-                        ? "border-orange-400/70 bg-orange-950/40"
-                        : t.status === "calling"
-                        ? "border-teal-400/70 bg-[var(--display-surface)]"
-                        : "border-teal-900/90 bg-[var(--display-surface)]/80"
-                    } ${isFresh ? "animate-call-pulse" : ""}`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span
-                        className="rounded-md px-2.5 py-0.5 text-xs font-bold text-white"
-                        style={{ backgroundColor: t.departmentColor }}
-                      >
-                        {t.departmentName}
-                      </span>
-                      <span
-                        className={`text-xs font-semibold ${
-                          isEmergency
-                            ? "text-orange-300"
-                            : t.status === "calling"
-                            ? "text-teal-300"
-                            : "text-emerald-300"
-                        }`}
-                      >
-                        {isEmergency
-                          ? "Emergency"
-                          : t.status === "calling"
-                          ? "Calling now"
-                          : "In cabin"}
-                      </span>
-                    </div>
-
-                    <p className="mt-5 text-6xl font-extrabold tracking-tight text-white tabular-nums xl:text-7xl">
-                      {t.tokenNumber}
-                    </p>
-
-                    <div className="mt-5 flex items-end justify-between border-t border-teal-900/80 pt-4">
-                      <div>
-                        <p className="text-lg font-bold text-teal-100">
-                          {t.cabin || "Counter"}
-                        </p>
-                        <p className="text-xs text-teal-200/70">
-                          {t.doctorName || "Assigned doctor"}
-                        </p>
-                      </div>
-                      <p className="text-xs text-teal-300/70">{t.floor}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Up Next Queue */}
-        <section className="rounded-2xl border border-teal-900/80 bg-[var(--display-surface)]/80 p-5 flex flex-col">
-          <div className="flex items-center justify-between border-b border-teal-900/80 pb-3.5">
-            <h2 className="text-base font-bold text-teal-100">Up next</h2>
-            <span className="text-xs font-medium text-teal-300/80 tabular-nums">
-              {snapshot?.stats.waiting ?? 0} total waiting
-            </span>
-          </div>
-
-          {waitingUpNext.length === 0 ? (
-            <p className="py-12 text-center text-sm text-teal-200/70">
-              No patients currently waiting.
+          <div>
+            <p className="text-[14.5px] font-extrabold text-[#17365D]">
+              {privacyMode ? "Privacy Mode" : "Full Name Mode"}
             </p>
-          ) : (
-            <ul className="mt-2 divide-y divide-teal-900/60 flex-1">
-              {waitingUpNext.map((t) => (
-                <li
-                  key={t.id}
-                  className="flex items-center justify-between gap-4 py-3.5"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`text-2xl font-extrabold tabular-nums ${
-                          t.priority === "emergency"
-                            ? "text-orange-400"
-                            : "text-white"
-                        }`}
-                      >
-                        {t.tokenNumber}
-                      </span>
-                      {t.priority !== "normal" && (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            t.priority === "emergency"
-                              ? "bg-orange-500/25 text-orange-200"
-                              : "bg-amber-500/25 text-amber-200"
-                          }`}
-                        >
-                          {t.priority === "emergency" ? "Emergency" : "Priority"}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-teal-200/70">
-                      {t.departmentName} · {t.cabin || "Next cabin"}
-                    </p>
-                  </div>
-                  <span className="text-sm font-semibold text-teal-300 tabular-nums">
-                    {t.priority === "emergency"
-                      ? "Next"
-                      : formatMinutes(t.estimatedWaitMin)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="mt-4 flex items-center justify-between border-t border-teal-900/80 pt-3 text-xs text-teal-200/70">
-            <span>Track on phone: /track</span>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1 font-semibold text-teal-300 hover:text-white"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Exit board
-            </Link>
+            <p className="text-[12px] text-[#5B7493]">
+              {privacyMode ? "Token numbers & initials only" : "Showing patient full names"}
+            </p>
           </div>
-        </section>
-      </main>
+        </button>
+      </footer>
+
+      {/* View All Queue Modal */}
+      {viewAllOpen && (
+        <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[18px] font-extrabold text-[#17365D]">
+                Full Lobby Queue ({upNextRows.length})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setViewAllOpen(false)}
+                className="w-8 h-8 rounded-lg bg-[#F3F8FE] text-[#355273] flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-2 max-h-[55vh] overflow-y-auto">
+              {upNextRows.map((row) => (
+                <div
+                  key={row.tokenNumber}
+                  className="rounded-xl border border-[#E2EEF9] bg-[#F8FBFE] px-4 py-2.5 flex items-center justify-between"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="font-extrabold text-[#0E74E8] tabular-nums">
+                      {row.tokenNumber}
+                    </span>
+                    <span className="font-bold text-[#17365D]">{row.patientName}</span>
+                  </div>
+                  <span className="text-[12px] font-semibold text-[#5B7493]">
+                    {row.cabin} · {row.status.toUpperCase()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
