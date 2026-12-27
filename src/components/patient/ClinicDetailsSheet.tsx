@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Clock, MapPin, X } from "lucide-react";
 
@@ -14,6 +15,15 @@ export function ClinicDetailsSheet({
 }) {
   const prefersReduced = useReducedMotion();
   const tapSpring = prefersReduced ? undefined : { scale: 0.97 };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
 
   return (
     <AnimatePresence>

@@ -81,6 +81,7 @@ export function PatientStepFlow() {
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>("");
 
   // Step 03 · Registration (New / Existing toggle)
+  const [hasSavedProfile, setHasSavedProfile] = useState(false);
   const [patientType, setPatientType] = useState<"new" | "existing">("new");
   const [patientName, setPatientName] = useState("");
   const [patientPhone, setPatientPhone] = useState("");
@@ -116,6 +117,7 @@ export function PatientStepFlow() {
     setDirection(STEP_ORDER[next] >= STEP_ORDER[step] ? 1 : -1);
     setStep(next);
     if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
       const nextHash = next === "landing" ? "" : `#${next}`;
       const url = `${window.location.pathname}${window.location.search}${nextHash}`;
       if (replace) {
@@ -124,6 +126,23 @@ export function PatientStepFlow() {
         window.history.pushState({ step: next }, "", url);
       }
     }
+  };
+
+  const handleClearSavedProfile = () => {
+    setPatientName("");
+    setPatientPhone("");
+    setPatientAge("");
+    setPatientGender("");
+    setOpNumber("");
+    setReason("");
+    setFieldErrors({});
+    setHasSavedProfile(false);
+    try {
+      window.localStorage.removeItem(PATIENT_PROFILE_KEY);
+    } catch {
+      // Ignore storage error
+    }
+    showToast("Cleared saved details.");
   };
 
   // Sync hardware Back / Forward button with patient flow steps
@@ -156,7 +175,10 @@ export function PatientStepFlow() {
           opNumber?: string;
           patientType?: "new" | "existing";
         };
-        if (profile.patientName) setPatientName(profile.patientName);
+        if (profile.patientName) {
+          setPatientName(profile.patientName);
+          setHasSavedProfile(true);
+        }
         if (profile.patientPhone) setPatientPhone(profile.patientPhone);
         if (profile.patientAge) setPatientAge(profile.patientAge);
         if (profile.patientGender) setPatientGender(profile.patientGender);
@@ -437,6 +459,7 @@ export function PatientStepFlow() {
 
       setIssuedTokenNumber(tokenNum);
       setSavedToken(tokenNum);
+      setHasSavedProfile(true);
       try {
         window.localStorage.setItem(ACTIVE_TOKEN_KEY, tokenNum);
         window.localStorage.setItem(
@@ -1043,17 +1066,28 @@ export function PatientStepFlow() {
                       <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[#e6f3fa] text-[var(--text-brand)]">
                         <User aria-hidden="true" className="h-[18px] w-[18px]" />
                       </div>
-                      <div>
-                        <h2 className="text-[16px] font-bold text-[var(--text-primary)]">
-                          {patientType === "new"
-                            ? "New Patient Registration"
-                            : "Existing Patient Check-In"}
-                        </h2>
-                        <p className="text-[11.5px] text-[var(--text-secondary)]">
-                          {patientType === "new"
-                            ? "Enter your details to register with the clinic."
-                            : "Enter your OP number and visit details."}
-                        </p>
+                      <div className="flex flex-1 items-start justify-between gap-2">
+                        <div>
+                          <h2 className="text-[16px] font-bold text-[var(--text-primary)]">
+                            {patientType === "new"
+                              ? "New Patient Registration"
+                              : "Existing Patient Check-In"}
+                          </h2>
+                          <p className="text-[11.5px] text-[var(--text-secondary)]">
+                            {patientType === "new"
+                              ? "Enter your details to register with the clinic."
+                              : "Enter your OP number and visit details."}
+                          </p>
+                        </div>
+                        {hasSavedProfile && (
+                          <button
+                            type="button"
+                            onClick={handleClearSavedProfile}
+                            className="shrink-0 min-h-[32px] rounded-lg px-2 text-[11px] font-semibold text-[var(--text-brand)] hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                          >
+                            Not you? Clear
+                          </button>
+                        )}
                       </div>
                     </div>
 
