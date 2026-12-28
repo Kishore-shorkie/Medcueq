@@ -207,7 +207,7 @@ export function LiveQueueView({
           <StepProgressHeader
             step={5}
             total={5}
-            stepLabel="VISIT COMPLETED"
+            title="Visit Completed"
             onBack={onBack}
           />
 
@@ -397,7 +397,7 @@ export function LiveQueueView({
         <StepProgressHeader
           step={5}
           total={5}
-          stepLabel={`YOUR VISIT : ${cabin.toUpperCase()}`}
+          title="Live Queue"
           onBack={onBack}
         />
 
@@ -674,14 +674,11 @@ export function LiveQueueView({
         <StepProgressHeader
           step={5}
           total={5}
-          stepLabel="STEP 05 OF 05 · WAITING"
+          title="Live Queue"
           onBack={onBack}
         />
 
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-[22px] font-extrabold text-[var(--text-primary)]">
-            Live Queue
-          </h1>
+        <div className="flex items-center justify-end">
           {connected ? (
             <span className="inline-flex items-center gap-[6px] rounded-full bg-[#e3f1fc] px-[12px] py-[5px] text-[11.5px] font-semibold text-[var(--text-brand)] whitespace-nowrap">
               <span
@@ -797,7 +794,7 @@ export function LiveQueueView({
             setCancelOpen((v) => !v);
             setCancelError(null);
           }}
-          className="min-h-[38px] w-full rounded-[10px] text-[12.5px] font-semibold text-[var(--text-muted)] hover:text-[var(--status-error)] cursor-pointer transition-colors"
+          className="min-h-[44px] w-full rounded-[10px] text-[12.5px] font-semibold text-[var(--text-muted)] hover:text-[var(--status-error)] cursor-pointer transition-colors"
         >
           Cancel My Token
         </button>
