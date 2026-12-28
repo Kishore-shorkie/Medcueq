@@ -849,34 +849,43 @@ export function PatientStepFlow() {
                 </div>
               </div>
 
-              {/* Bottom: Side-by-side Token Badge + Track/Resume Button + Get Your Token + Clinic Details */}
-              <div className="mt-[8px] flex flex-col items-center gap-[8px] px-[18px]">
-                <div className="flex w-full items-center gap-[10px]">
-                  <div className="shrink-0 scale-90">
-                    <TokenStarBadge />
-                  </div>
-                  {savedToken ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIssuedTokenNumber(savedToken);
-                        goToStep("live");
-                      }}
-                      className="flex min-h-[44px] flex-1 min-w-0 items-center justify-between rounded-[12px] border border-[var(--border-info)] bg-[var(--bg-selected-card)] px-[12px] text-[12.5px] font-bold text-[var(--text-brand)] transition-colors hover:bg-[#dceeff] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
-                    >
-                      <span className="truncate">Resume {savedToken} · Track Live</span>
-                      <ChevronRight aria-hidden="true" className="h-[16px] w-[16px] shrink-0" />
-                    </button>
-                  ) : (
-                    <Link
-                      href="/track"
-                      className="flex min-h-[44px] flex-1 min-w-0 items-center justify-between rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-[12px] text-[12.5px] font-bold text-[var(--text-brand)] shadow-xs transition-colors hover:border-[var(--bg-primary)] hover:bg-[var(--bg-selected-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
-                    >
-                      <span className="truncate">Have a token? Track Live</span>
-                      <ChevronRight aria-hidden="true" className="h-[16px] w-[16px] shrink-0" />
-                    </Link>
-                  )}
+              {/* Bottom: Original stacked Token Badge + Heading + clickable Track Live Queue pill + Get Your Token + Clinic Details */}
+              <div className="mt-[6px] flex flex-col items-center px-[18px]">
+                <div className="-my-1 scale-90">
+                  <TokenStarBadge />
                 </div>
+
+                {savedToken ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIssuedTokenNumber(savedToken);
+                      goToStep("live");
+                    }}
+                    className="mt-[2px] flex flex-col items-center gap-[5px] text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl px-2 py-1"
+                  >
+                    <span className="text-[15.5px] font-bold text-[var(--text-primary)] leading-tight">
+                      Resume token {savedToken}?
+                    </span>
+                    <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-info)] bg-[var(--bg-selected-card)] px-3.5 text-[12px] font-bold text-[var(--text-brand)] shadow-xs transition-colors hover:bg-[#dceeff]">
+                      <span>Track live queue status</span>
+                      <ChevronRight aria-hidden="true" className="h-[14px] w-[14px]" />
+                    </span>
+                  </button>
+                ) : (
+                  <Link
+                    href="/track"
+                    className="mt-[2px] flex flex-col items-center gap-[5px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl px-2 py-1"
+                  >
+                    <span className="text-[15.5px] font-bold text-[var(--text-primary)] leading-tight">
+                      Already have a token?
+                    </span>
+                    <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-info)] bg-[var(--bg-selected-card)] px-3.5 text-[12px] font-bold text-[var(--text-brand)] shadow-xs transition-colors hover:bg-[#dceeff]">
+                      <span>Track live queue status</span>
+                      <ChevronRight aria-hidden="true" className="h-[14px] w-[14px]" />
+                    </span>
+                  </Link>
+                )}
 
                 {!bookingStatus.isOpen && (
                   <div className="w-full rounded-[14px] border border-[#fecdd3] bg-[#fff1f2] px-[14px] py-[8px] text-center">
