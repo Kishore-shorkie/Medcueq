@@ -537,11 +537,6 @@ export default function AdminDashboardPage() {
               <span>Sign In to Admin Panel</span>
             </button>
           </form>
-
-          <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3.5 py-2.5 text-[12px] text-[#476485]">
-            <p className="font-bold text-[var(--text-primary)]">Protected by Better Auth</p>
-            <p>Sign in with your server-verified administrator account.</p>
-          </div>
         </div>
       </div>
     );

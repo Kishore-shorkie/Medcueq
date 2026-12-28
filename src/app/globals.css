@@ -156,6 +156,16 @@
   }
 }
 
+/* Hide scrollbars cleanly while preserving touch/wheel scrolling */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Eased multi-stop edge fade for horizontal filter chip scrollers */
 .scroller-fade-x {
   -webkit-mask-image: linear-gradient(
