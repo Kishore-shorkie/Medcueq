@@ -136,9 +136,6 @@ export function PatientStepFlow() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [existingLookup, setExistingLookup] = useState<
-    "idle" | "loading" | "found" | "not_found"
-  >("idle");
 
   // Field refs for auto-focusing the first invalid input
   const nameRef = useRef<HTMLInputElement>(null);
@@ -427,40 +424,6 @@ export function PatientStepFlow() {
         : "border-[var(--border-alpha)] focus-visible:border-[var(--bg-primary)] focus-visible:ring-[var(--bg-selected-card)]"
     }`;
 
-  useEffect(() => {
-    if (patientType !== "existing") {
-      setExistingLookup("idle");
-      return;
-    }
-    const cleanOp = opNumber.trim();
-    const digits = patientPhone.replace(/\D/g, "");
-    if (!cleanOp || digits.length < 10) {
-      setExistingLookup("idle");
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setExistingLookup("loading");
-      fetch(
-        `/api/patients/lookup?opNumber=${encodeURIComponent(cleanOp)}&phone=${encodeURIComponent(digits)}`,
-        { cache: "no-store" }
-      )
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (data?.found && data.patient?.name) {
-            setPatientName(data.patient.name);
-            if (data.patient.age) setPatientAge(String(data.patient.age));
-            if (data.patient.gender) setPatientGender(data.patient.gender);
-            setExistingLookup("found");
-            setFieldErrors((prev) => ({ ...prev, patientName: "" }));
-          } else {
-            setExistingLookup("not_found");
-          }
-        })
-        .catch(() => setExistingLookup("not_found"));
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [patientType, opNumber, patientPhone]);
-
   const handleRegistrationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -478,10 +441,10 @@ export function PatientStepFlow() {
     };
 
     const phoneDigits = patientPhone.replace(/\D/g, "");
+    if (!patientName.trim()) {
+      flag("patientName", "Enter the patient's full name.");
+    }
     if (patientType === "new") {
-      if (!patientName.trim()) {
-        flag("patientName", "Enter the patient's full name.");
-      }
       if (!patientPhone.trim()) {
         flag("patientPhone", "Enter a phone number for queue updates.");
       } else if (phoneDigits.length < 10) {
@@ -494,13 +457,13 @@ export function PatientStepFlow() {
       if (!opNumber.trim()) {
         flag("opNumber", "Enter your OP number.");
       }
+      if (!patientAge.trim()) {
+        flag("patientAge", "Enter the patient's age.");
+      }
       if (!patientPhone.trim()) {
-        flag("patientPhone", "Enter your registered phone number.");
+        flag("patientPhone", "Enter a phone number for queue updates.");
       } else if (phoneDigits.length < 10) {
         flag("patientPhone", "Enter a valid 10-digit phone number.");
-      }
-      if (!patientName.trim() && existingLookup !== "loading") {
-        flag("patientName", "Record not found — please enter your full name.");
       }
     }
     if (!reason.trim()) {
@@ -1307,40 +1270,40 @@ export function PatientStepFlow() {
                       </div>
                     </div>
 
+                    {/* Patient Name */}
+                    <div className="flex flex-col gap-[5px]">
+                      <label
+                        htmlFor="patient-name"
+                        className="text-[12px] font-semibold text-[var(--text-primary)]"
+                      >
+                        Patient Name *
+                      </label>
+                      <div className="relative">
+                        <User
+                          aria-hidden="true"
+                          className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
+                        />
+                        <input
+                          ref={nameRef}
+                          id="patient-name"
+                          type="text"
+                          autoComplete="name"
+                          aria-invalid={Boolean(fieldErrors.patientName)}
+                          aria-describedby={fieldErrors.patientName ? "err-name" : undefined}
+                          value={patientName}
+                          onChange={(e) => {
+                            setPatientName(e.target.value);
+                            clearFieldError("patientName");
+                          }}
+                          placeholder="Enter your full name"
+                          className={`${inputClass(Boolean(fieldErrors.patientName))} ps-[36px]`}
+                        />
+                      </div>
+                      <FieldError id="err-name" message={fieldErrors.patientName} />
+                    </div>
+
                     {patientType === "new" ? (
                       <>
-                        {/* Patient Name (New Patient only; Existing Patient auto-fetches from OP# + Phone) */}
-                        <div className="flex flex-col gap-[5px]">
-                          <label
-                            htmlFor="patient-name"
-                            className="text-[12px] font-semibold text-[var(--text-primary)]"
-                          >
-                            Patient Name *
-                          </label>
-                          <div className="relative">
-                            <User
-                              aria-hidden="true"
-                              className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
-                            />
-                            <input
-                              ref={nameRef}
-                              id="patient-name"
-                              type="text"
-                              autoComplete="name"
-                              aria-invalid={Boolean(fieldErrors.patientName)}
-                              aria-describedby={fieldErrors.patientName ? "err-name" : undefined}
-                              value={patientName}
-                              onChange={(e) => {
-                                setPatientName(e.target.value);
-                                clearFieldError("patientName");
-                              }}
-                              placeholder="Enter your full name"
-                              className={`${inputClass(Boolean(fieldErrors.patientName))} ps-[36px]`}
-                            />
-                          </div>
-                          <FieldError id="err-name" message={fieldErrors.patientName} />
-                        </div>
-
                         {/* Phone Number */}
                         <div className="flex flex-col gap-[5px]">
                           <label
@@ -1459,35 +1422,69 @@ export function PatientStepFlow() {
                       </>
                     ) : (
                       <>
-                        {/* Existing Patient: OP Number + Phone Number only (auto-fetches Name/Age/Gender) */}
-                        <div className="flex flex-col gap-[5px]">
-                          <label
-                            htmlFor="op-number"
-                            className="text-[12px] font-semibold text-[var(--text-primary)]"
-                          >
-                            OP Number *
-                          </label>
-                          <div className="relative">
-                            <Hash
-                              aria-hidden="true"
-                              className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
-                            />
-                            <input
-                              ref={opRef}
-                              id="op-number"
-                              type="text"
-                              aria-invalid={Boolean(fieldErrors.opNumber)}
-                              aria-describedby={fieldErrors.opNumber ? "err-op" : undefined}
-                              value={opNumber}
-                              onChange={(e) => {
-                                setOpNumber(e.target.value.toUpperCase());
-                                clearFieldError("opNumber");
-                              }}
-                              placeholder="OP-2026-4418"
-                              className={`${inputClass(Boolean(fieldErrors.opNumber))} ps-[34px]`}
-                            />
+                        {/* Existing Patient: OP Number & Age */}
+                        <div className="grid grid-cols-2 gap-[10px]">
+                          <div className="flex flex-col gap-[5px]">
+                            <label
+                              htmlFor="op-number"
+                              className="text-[12px] font-semibold text-[var(--text-primary)]"
+                            >
+                              OP Number *
+                            </label>
+                            <div className="relative">
+                              <Hash
+                                aria-hidden="true"
+                                className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
+                              />
+                              <input
+                                ref={opRef}
+                                id="op-number"
+                                type="text"
+                                aria-invalid={Boolean(fieldErrors.opNumber)}
+                                aria-describedby={fieldErrors.opNumber ? "err-op" : undefined}
+                                value={opNumber}
+                                onChange={(e) => {
+                                  setOpNumber(e.target.value.toUpperCase());
+                                  clearFieldError("opNumber");
+                                }}
+                                placeholder="OP-2026-4418"
+                                className={`${inputClass(Boolean(fieldErrors.opNumber))} ps-[34px]`}
+                              />
+                            </div>
+                            <FieldError id="err-op" message={fieldErrors.opNumber} />
                           </div>
-                          <FieldError id="err-op" message={fieldErrors.opNumber} />
+                          <div className="flex flex-col gap-[5px]">
+                            <label
+                              htmlFor="existing-age"
+                              className="text-[12px] font-semibold text-[var(--text-primary)]"
+                            >
+                              Age *
+                            </label>
+                            <div className="relative">
+                              <Calendar
+                                aria-hidden="true"
+                                className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
+                              />
+                              <input
+                                ref={ageRef}
+                                id="existing-age"
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                max={120}
+                                aria-invalid={Boolean(fieldErrors.patientAge)}
+                                aria-describedby={fieldErrors.patientAge ? "err-age-ex" : undefined}
+                                value={patientAge}
+                                onChange={(e) => {
+                                  setPatientAge(e.target.value);
+                                  clearFieldError("patientAge");
+                                }}
+                                placeholder="28"
+                                className={`${inputClass(Boolean(fieldErrors.patientAge))} ps-[36px]`}
+                              />
+                            </div>
+                            <FieldError id="err-age-ex" message={fieldErrors.patientAge} />
+                          </div>
                         </div>
 
                         <div className="flex flex-col gap-[5px]">
@@ -1495,7 +1492,7 @@ export function PatientStepFlow() {
                             htmlFor="existing-phone"
                             className="text-[12px] font-semibold text-[var(--text-primary)]"
                           >
-                            Registered Phone Number *
+                            Phone Number *
                           </label>
                           <div className="relative">
                             <Phone
@@ -1523,41 +1520,6 @@ export function PatientStepFlow() {
                           </div>
                           <FieldError id="err-phone-ex" message={fieldErrors.patientPhone} />
                         </div>
-
-                        {existingLookup === "loading" && (
-                          <p className="text-[12px] font-medium text-[var(--text-muted)]">
-                            Looking up your patient record...
-                          </p>
-                        )}
-                        {existingLookup === "found" && patientName && (
-                          <div className="flex items-center gap-2 rounded-[12px] border border-[#bfe9dc] bg-[#e5f5f0] px-3 py-2 text-[12.5px] font-semibold text-[#146c5c]">
-                            <Check aria-hidden="true" className="h-4 w-4 shrink-0" />
-                            <span>Welcome back, {patientName}</span>
-                          </div>
-                        )}
-                        {existingLookup === "not_found" && (
-                          <div className="flex flex-col gap-[5px]">
-                            <label
-                              htmlFor="existing-name-fallback"
-                              className="text-[12px] font-semibold text-[var(--text-primary)]"
-                            >
-                              Full Name * <span className="font-normal text-[var(--text-muted)]">(not found in records yet)</span>
-                            </label>
-                            <input
-                              ref={nameRef}
-                              id="existing-name-fallback"
-                              type="text"
-                              value={patientName}
-                              onChange={(e) => {
-                                setPatientName(e.target.value);
-                                clearFieldError("patientName");
-                              }}
-                              placeholder="Enter your full name"
-                              className={inputClass(Boolean(fieldErrors.patientName))}
-                            />
-                            <FieldError id="err-name-ex" message={fieldErrors.patientName} />
-                          </div>
-                        )}
                       </>
                     )}
 
