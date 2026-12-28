@@ -1202,7 +1202,7 @@ export function PatientStepFlow() {
                     step={3}
                     total={5}
                     title="Patient Registration"
-                    subtitle="Choose how you want to register."
+                    subtitle="Fill in your details below."
                     onBack={() => goBack("doctor")}
                   />
 
@@ -1272,34 +1272,17 @@ export function PatientStepFlow() {
                         }
                         className="medicueq-card flex flex-col gap-[8px] p-[12px]"
                       >
-                    <div className="flex items-center gap-[10px]">
-                      <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[#e6f3fa] text-[var(--text-brand)]">
-                        <User aria-hidden="true" className="h-[18px] w-[18px]" />
+                    {hasSavedProfile && (
+                      <div className="flex justify-end -mb-1">
+                        <button
+                          type="button"
+                          onClick={handleClearSavedProfile}
+                          className="shrink-0 min-h-[28px] rounded-lg px-2 text-[11px] font-semibold text-[var(--text-brand)] hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                        >
+                          Not you? Clear
+                        </button>
                       </div>
-                      <div className="flex flex-1 items-start justify-between gap-2">
-                        <div>
-                          <h2 className="text-[16px] font-bold text-[var(--text-primary)]">
-                            {patientType === "new"
-                              ? "New Patient Registration"
-                              : "Existing Patient Check-In"}
-                          </h2>
-                          <p className="text-[11.5px] text-[var(--text-secondary)]">
-                            {patientType === "new"
-                              ? "Enter your details to register with the clinic."
-                              : "Enter your OP number and visit details."}
-                          </p>
-                        </div>
-                        {hasSavedProfile && (
-                          <button
-                            type="button"
-                            onClick={handleClearSavedProfile}
-                            className="shrink-0 min-h-[32px] rounded-lg px-2 text-[11px] font-semibold text-[var(--text-brand)] hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
-                          >
-                            Not you? Clear
-                          </button>
-                        )}
-                      </div>
-                    </div>
+                    )}
 
                     {/* Patient Name */}
                     <div className="flex flex-col gap-[5px]">
