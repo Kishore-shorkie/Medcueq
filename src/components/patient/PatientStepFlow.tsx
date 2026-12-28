@@ -629,18 +629,18 @@ export function PatientStepFlow() {
               className="relative flex min-h-full flex-1 flex-col justify-between overflow-hidden pb-[14px] pt-[12px]"
             >
               <div className="flex flex-col">
-                {/* Top Brand & Progress Header */}
+                {/* Top Brand Header (progress bar removed on Landing) */}
                 <div className="px-[20px]">
-                  <StepProgressHeader step={1} total={5} showBrand />
+                  <StepProgressHeader step={1} total={5} showBrand hideProgress />
                 </div>
 
-                {/* Hero: Hospital Building (Left) + Clinic Title & Open Now (Right) */}
-                <div className="relative mt-[8px] flex items-center justify-between pr-[18px]">
-                  <div className="-ml-[4px] shrink-0">
+                {/* Hero: Hospital Building (Left, nudged up) + Clinic Title & Open Now (Right, near top) */}
+                <div className="relative -mt-[6px] flex items-start justify-between pr-[18px]">
+                  <div className="-ml-[4px] -mt-[8px] shrink-0">
                     <HospitalHeroIllustration />
                   </div>
 
-                  <div className="flex flex-1 flex-col items-center text-center">
+                  <div className="mt-[6px] flex flex-1 flex-col items-center text-center">
                     <h1 className="text-balance text-[22px] font-extrabold leading-[1.15] tracking-tight text-[var(--text-primary)]">
                       {bookingStatus.clinicName || "Apollo City OPD"}
                     </h1>
@@ -700,7 +700,7 @@ export function PatientStepFlow() {
                       </div>
                     ) : (
                       <>
-                        <div className="no-scrollbar flex max-h-[192px] flex-col gap-[8px] overflow-y-auto pe-0.5">
+                        <div className="no-scrollbar flex max-h-[256px] flex-col gap-[8px] overflow-y-auto pe-0.5">
                           {landingDoctors.map((doc) => {
                             const isSelected = activeLandingDoctor?.id === doc.id;
                             return (

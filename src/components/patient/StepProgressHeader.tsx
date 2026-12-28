@@ -10,6 +10,7 @@ export function StepProgressHeader({
   subtitle,
   showBrand = false,
   showLogoWithBack = false,
+  hideProgress = false,
   onBack,
   dark = false,
 }: {
@@ -19,6 +20,7 @@ export function StepProgressHeader({
   subtitle?: string;
   showBrand?: boolean;
   showLogoWithBack?: boolean;
+  hideProgress?: boolean;
   stepLabel?: string;
   onBack?: () => void;
   dark?: boolean;
@@ -63,7 +65,7 @@ export function StepProgressHeader({
         )}
       </div>
 
-      {!dark && (
+      {!dark && !hideProgress && (
         <div className="h-[4px] w-full overflow-hidden rounded-full bg-[var(--border-subtle)]">
           <motion.div
             className="h-full w-full origin-left rounded-full bg-[var(--bg-primary)]"
