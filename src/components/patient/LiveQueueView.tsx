@@ -76,6 +76,10 @@ export function LiveQueueView({
   const [nearCabin, setNearCabin] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [secondsAgo, setSecondsAgo] = useState(0);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelLast4, setCancelLast4] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     setSecondsAgo(0);
@@ -789,29 +793,73 @@ export function LiveQueueView({
         </motion.button>
         <button
           type="button"
-          onClick={async () => {
-            if (!window.confirm(`Cancel token ${tokenNumber}? You will leave today's queue.`)) return;
-            try {
-              const res = await fetch(
-                `/api/tokens/${encodeURIComponent(tokenNumber)}/patient-event`,
-                {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ action: "cancel" }),
-                }
-              );
-              if (res.ok) {
-                showToast(`Token ${tokenNumber} cancelled.`);
-                onDone?.();
-              }
-            } catch {
-              showToast("Could not cancel token. Please ask reception.");
-            }
+          onClick={() => {
+            setCancelOpen((v) => !v);
+            setCancelError(null);
           }}
           className="min-h-[38px] w-full rounded-[10px] text-[12.5px] font-semibold text-[var(--text-muted)] hover:text-[var(--status-error)] cursor-pointer transition-colors"
         >
           Cancel My Token
         </button>
+        {cancelOpen && (
+          <div className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2.5 shadow-xs">
+            <p className="text-[12px] font-semibold text-[var(--text-primary)]">
+              Enter the last 4 digits of your phone number to cancel <strong>{tokenNumber}</strong>:
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={cancelLast4}
+                onChange={(e) => {
+                  setCancelLast4(e.target.value.replace(/\D/g, "").slice(0, 4));
+                  setCancelError(null);
+                }}
+                placeholder="e.g. 3210"
+                className="min-h-[40px] flex-1 rounded-[10px] border border-[var(--border-subtle)] px-3 text-[13.5px] font-bold tracking-widest tabular-nums outline-none focus:border-[var(--bg-primary)]"
+              />
+              <button
+                type="button"
+                disabled={cancelling || cancelLast4.length !== 4}
+                onClick={async () => {
+                  setCancelling(true);
+                  setCancelError(null);
+                  try {
+                    const res = await fetch(
+                      `/api/tokens/${encodeURIComponent(tokenNumber)}/patient-event`,
+                      {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "cancel", phoneLast4: cancelLast4 }),
+                      }
+                    );
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                      setCancelError(data.error || "Last 4 digits did not match.");
+                      return;
+                    }
+                    showToast(`Token ${tokenNumber} cancelled.`);
+                    setCancelOpen(false);
+                    onDone?.();
+                  } catch {
+                    setCancelError("Network error. Please ask reception.");
+                  } finally {
+                    setCancelling(false);
+                  }
+                }}
+                className="min-h-[40px] rounded-[10px] bg-[var(--status-error)] px-3.5 text-[12.5px] font-bold text-white cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                {cancelling ? "..." : "Confirm"}
+              </button>
+            </div>
+            {cancelError && (
+              <p role="alert" className="text-[11.5px] font-semibold text-[var(--status-error)]">
+                {cancelError}
+              </p>
+            )}
+          </div>
+        )}
       </div>
       {toastBanner}
     </div>

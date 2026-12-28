@@ -77,13 +77,13 @@ export default function AdminDashboardPage() {
   // Navigation & Shared Roster
   const [activeTab, setActiveTab] = useState<AdminTab>("settings");
   const [doctors, setDoctors] = useState<PortalDoctorAccount[]>(DEFAULT_PORTAL_DOCTORS);
-  const selectedClinic = {
-    name: "ABC Dental Clinic",
-    location: "Suchindrum, TN",
-  };
   const [bookingStatus, setBookingStatus] = useState<ClinicBookingStatus>(
     DEFAULT_CLINIC_BOOKING_STATUS
   );
+  const selectedClinic = {
+    name: bookingStatus.clinicName || "Apollo City OPD",
+    location: bookingStatus.clinicLocation || "Chennai",
+  };
 
   // WhatsApp / SMS Alert Rules
   const [alertsEnabled, setAlertsEnabled] = useState(true);

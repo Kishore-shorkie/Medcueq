@@ -853,10 +853,10 @@ export default function DoctorPortalPage() {
             </div>
             <div className="min-w-0">
               <p className="text-[12px] font-bold text-[var(--text-primary)] truncate leading-tight">
-                ABC Dental Clinic
+                {selectedClinic.name}
               </p>
               <p className="text-[10.5px] text-[#5B7493] truncate">
-                Suchindrum, TN
+                {selectedClinic.location}
               </p>
             </div>
           </div>

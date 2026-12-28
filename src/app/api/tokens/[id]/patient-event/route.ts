@@ -51,6 +51,25 @@ export async function POST(
     }
 
     const now = new Date();
+    if (action === "cancel") {
+      const storedDigits = (token.patientPhone || "").replace(/\D/g, "");
+      if (storedDigits.length >= 4) {
+        const providedLast4 =
+          typeof body.phoneLast4 === "string"
+            ? body.phoneLast4.replace(/\D/g, "").slice(-4)
+            : "";
+        if (providedLast4.length !== 4 || !storedDigits.endsWith(providedLast4)) {
+          return NextResponse.json(
+            {
+              error: "Please enter the last 4 digits of the registered phone number to cancel.",
+              code: "FORBIDDEN",
+            },
+            { status: 403, headers: { "Cache-Control": "no-store" } }
+          );
+        }
+      }
+    }
+
     const updated =
       action === "cancel"
         ? await prisma.token.update({
