@@ -737,7 +737,7 @@ export function PatientStepFlow() {
                       </div>
                     ) : (
                       <>
-                        <div className="no-scrollbar flex max-h-[160px] flex-col gap-[8px] overflow-y-auto pe-0.5">
+                        <div className="no-scrollbar flex max-h-[192px] flex-col gap-[8px] overflow-y-auto pe-0.5">
                           {landingDoctors.map((doc) => {
                             const isSelected = activeLandingDoctor?.id === doc.id;
                             return (
@@ -849,38 +849,34 @@ export function PatientStepFlow() {
                 </div>
               </div>
 
-              {/* Bottom: Token Badge + Track Live Queue (clear secondary button) + Get Your Token + Clinic Details */}
-              <div className="mt-[6px] flex flex-col items-center gap-[7px] px-[18px]">
-                <div className="-my-1 scale-90">
-                  <TokenStarBadge />
+              {/* Bottom: Side-by-side Token Badge + Track/Resume Button + Get Your Token + Clinic Details */}
+              <div className="mt-[8px] flex flex-col items-center gap-[8px] px-[18px]">
+                <div className="flex w-full items-center gap-[10px]">
+                  <div className="shrink-0 scale-90">
+                    <TokenStarBadge />
+                  </div>
+                  {savedToken ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIssuedTokenNumber(savedToken);
+                        goToStep("live");
+                      }}
+                      className="flex min-h-[44px] flex-1 min-w-0 items-center justify-between rounded-[12px] border border-[var(--border-info)] bg-[var(--bg-selected-card)] px-[12px] text-[12.5px] font-bold text-[var(--text-brand)] transition-colors hover:bg-[#dceeff] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                    >
+                      <span className="truncate">Resume {savedToken} · Track Live</span>
+                      <ChevronRight aria-hidden="true" className="h-[16px] w-[16px] shrink-0" />
+                    </button>
+                  ) : (
+                    <Link
+                      href="/track"
+                      className="flex min-h-[44px] flex-1 min-w-0 items-center justify-between rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-[12px] text-[12.5px] font-bold text-[var(--text-brand)] shadow-xs transition-colors hover:border-[var(--bg-primary)] hover:bg-[var(--bg-selected-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                    >
+                      <span className="truncate">Have a token? Track Live</span>
+                      <ChevronRight aria-hidden="true" className="h-[16px] w-[16px] shrink-0" />
+                    </Link>
+                  )}
                 </div>
-                {savedToken ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIssuedTokenNumber(savedToken);
-                      goToStep("live");
-                    }}
-                    className="flex min-h-[44px] w-full items-center justify-between rounded-[12px] border border-[var(--border-info)] bg-[var(--bg-selected-card)] px-[14px] text-[13px] font-bold text-[var(--text-brand)] transition-colors hover:bg-[#dceeff] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
-                  >
-                    <span className="inline-flex items-center gap-2 truncate">
-                      <Search aria-hidden="true" className="h-[15px] w-[15px] shrink-0" />
-                      <span className="truncate">Resume token {savedToken} · Track Live</span>
-                    </span>
-                    <ChevronRight aria-hidden="true" className="h-[16px] w-[16px] shrink-0" />
-                  </button>
-                ) : (
-                  <Link
-                    href="/track"
-                    className="flex min-h-[44px] w-full items-center justify-between rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-[14px] text-[13px] font-bold text-[var(--text-brand)] shadow-xs transition-colors hover:border-[var(--bg-primary)] hover:bg-[var(--bg-selected-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
-                  >
-                    <span className="inline-flex items-center gap-2 truncate">
-                      <Search aria-hidden="true" className="h-[15px] w-[15px] shrink-0" />
-                      <span className="truncate">Already have a token? Track Live</span>
-                    </span>
-                    <ChevronRight aria-hidden="true" className="h-[16px] w-[16px] shrink-0" />
-                  </Link>
-                )}
 
                 {!bookingStatus.isOpen && (
                   <div className="w-full rounded-[14px] border border-[#fecdd3] bg-[#fff1f2] px-[14px] py-[8px] text-center">
