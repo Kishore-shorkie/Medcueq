@@ -34,6 +34,7 @@ import {
   X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
+import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
 import type { DoctorStatus, Token } from "@/lib/types";
@@ -114,21 +115,27 @@ export default function AdminDashboardPage() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  const { data: session, isPending: sessionPending } = useSession();
+
   useEffect(() => {
     setDoctors(loadPortalDoctors());
     setBookingStatus(loadClinicBookingStatus());
     fetch("/api/clinic-status", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.status?.updatedAt) {
+        if (data?.status) {
           setBookingStatus(data.status);
           saveClinicBookingStatus(data.status);
         }
       })
       .catch(() => {});
-    setAuthenticated(getAdminSession());
     setHydrated(true);
   }, []);
+
+  useEffect(() => {
+    const role = (session?.user as { role?: string } | undefined)?.role;
+    setAuthenticated(Boolean(session?.user && role === "admin"));
+  }, [session]);
 
   const handleSaveBookingStatus = async (next: ClinicBookingStatus) => {
     const stamped = { ...next, updatedAt: new Date().toISOString() };
@@ -155,22 +162,35 @@ export default function AdminDashboardPage() {
     setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3200);
   };
 
-  const handleAdminLogin = (e: React.FormEvent) => {
+  const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (
-      loginUsername.trim().toLowerCase() === ADMIN_CREDENTIALS.username &&
-      loginPassword === ADMIN_CREDENTIALS.password
-    ) {
+    setLoginError(null);
+    try {
+      const result = await signIn.email({
+        email: loginUsername.trim().toLowerCase(),
+        password: loginPassword,
+      });
+      if (result.error) {
+        setLoginError(result.error.message || "Invalid admin email or password.");
+        return;
+      }
+      const nextSession = await authClient.getSession();
+      const role = (nextSession?.data?.user as { role?: string } | undefined)?.role;
+      if (role !== "admin") {
+        await signOut();
+        setLoginError("This account does not have administrator access.");
+        return;
+      }
       setAdminSession(true);
       setAuthenticated(true);
-      setLoginError(null);
       setLoginPassword("");
-    } else {
-      setLoginError("Invalid admin username or password.");
+    } catch {
+      setLoginError("Unable to sign in right now. Please try again.");
     }
   };
 
-  const handleAdminLogout = () => {
+  const handleAdminLogout = async () => {
+    await signOut().catch(() => {});
     setAdminSession(false);
     setAuthenticated(false);
     setLoginUsername("");
@@ -359,7 +379,7 @@ export default function AdminDashboardPage() {
         ? "Monthly (Dec 2026)"
         : `Custom (${fromDate} to ${toDate})`;
 
-  if (!hydrated) {
+  if (!hydrated || sessionPending) {
     return null;
   }
 
@@ -452,21 +472,9 @@ export default function AdminDashboardPage() {
             </button>
           </form>
 
-          <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3.5 py-2.5 text-[12px] text-[#476485] flex items-center justify-between gap-2">
-            <div>
-              <p className="font-bold text-[var(--text-primary)]">Demo Admin Credentials</p>
-              <p>admin@medcueq.com · Admin@123</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setLoginUsername(ADMIN_CREDENTIALS.username);
-                setLoginPassword(ADMIN_CREDENTIALS.password);
-              }}
-              className="rounded-lg bg-[var(--bg-surface)] border border-[#C5DCF3] px-2.5 py-1 text-[11.5px] font-bold text-[var(--text-brand)] hover:bg-[#EAF4FF]"
-            >
-              Fill
-            </button>
+          <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3.5 py-2.5 text-[12px] text-[#476485]">
+            <p className="font-bold text-[var(--text-primary)]">Protected by Better Auth</p>
+            <p>Sign in with your server-verified administrator account.</p>
           </div>
         </div>
       </div>

@@ -32,6 +32,7 @@ import {
   X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
+import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
 import type { DoctorStatus, Token } from "@/lib/types";
@@ -245,38 +246,67 @@ export default function DoctorPortalPage() {
   const [callError, setCallError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
+  const { data: session, isPending: sessionPending } = useSession();
+
   useEffect(() => {
     const storedDoctors = loadPortalDoctors();
     setPortalDoctors(storedDoctors);
-    const savedId = getDoctorSessionId();
-    if (savedId && storedDoctors.some((d) => d.id === savedId)) {
-      setLoggedInDoctorId(savedId);
-      setSelectedDoctorId(savedId);
-    }
+    fetch("/api/clinic-status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.status?.clinicName) {
+          setSelectedClinic({
+            name: data.status.clinicName,
+            location: data.status.clinicLocation || "Chennai",
+          });
+        }
+      })
+      .catch(() => {});
     setHydrated(true);
   }, []);
 
-  const handleDoctorLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const latestDoctors = loadPortalDoctors();
-    setPortalDoctors(latestDoctors);
-    const match = latestDoctors.find(
-      (d) =>
-        d.username.toLowerCase() === loginUsername.trim().toLowerCase() &&
-        d.password === loginPassword
-    );
-    if (!match) {
-      setLoginError("Invalid doctor username or password.");
-      return;
+  useEffect(() => {
+    const user = session?.user as { role?: string; doctorId?: string | null; id?: string } | undefined;
+    if (user && (user.role === "doctor" || user.role === "admin")) {
+      const targetId = user.doctorId || user.id || "doc-kumar";
+      setLoggedInDoctorId(targetId);
+      setSelectedDoctorId(targetId);
+    } else if (!sessionPending) {
+      setLoggedInDoctorId(null);
     }
-    setDoctorSessionId(match.id);
-    setLoggedInDoctorId(match.id);
-    setSelectedDoctorId(match.id);
+  }, [session, sessionPending]);
+
+  const handleDoctorLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
     setLoginError(null);
-    setLoginPassword("");
+    try {
+      const result = await signIn.email({
+        email: loginUsername.trim().toLowerCase(),
+        password: loginPassword,
+      });
+      if (result.error) {
+        setLoginError(result.error.message || "Invalid doctor email or password.");
+        return;
+      }
+      const nextSession = await authClient.getSession();
+      const user = nextSession?.data?.user as { role?: string; doctorId?: string | null; id?: string } | undefined;
+      if (!user || (user.role !== "doctor" && user.role !== "admin")) {
+        await signOut();
+        setLoginError("This account does not have doctor portal access.");
+        return;
+      }
+      const targetId = user.doctorId || user.id || "doc-kumar";
+      setDoctorSessionId(targetId);
+      setLoggedInDoctorId(targetId);
+      setSelectedDoctorId(targetId);
+      setLoginPassword("");
+    } catch {
+      setLoginError("Unable to sign in right now. Please try again.");
+    }
   };
 
-  const handleDoctorLogout = () => {
+  const handleDoctorLogout = async () => {
+    await signOut().catch(() => {});
     setDoctorSessionId(null);
     setLoggedInDoctorId(null);
     setLoginUsername("");

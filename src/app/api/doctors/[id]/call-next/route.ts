@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { callNextToken } from "@/lib/db";
+import { requireStaffRole } from "@/lib/requireAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -7,6 +8,8 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const authResult = await requireStaffRole(req, ["admin", "doctor", "receptionist"]);
+  if (authResult.response) return authResult.response;
   try {
     const { id } = await context.params;
     const body = await req.json().catch(() => ({}));

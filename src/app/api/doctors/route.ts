@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { addDoctor, updateDoctorStatus } from "@/lib/db";
+import { requireStaffRole } from "@/lib/requireAuth";
 import type { DoctorStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const authResult = await requireStaffRole(req, ["admin"]);
+  if (authResult.response) return authResult.response;
   try {
     const body = await req.json();
     if (!body?.name || !body?.departmentId || !body?.cabin) {
@@ -36,6 +39,8 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const authResult = await requireStaffRole(req, ["admin", "doctor"]);
+  if (authResult.response) return authResult.response;
   try {
     const body = await req.json();
     const status = body.status as DoctorStatus;

@@ -251,10 +251,10 @@ export default function DisplayBoardPage() {
           <div className="h-10 w-px bg-[#CFE2F3]" />
           <div>
             <h1 className="text-[20px] font-extrabold text-[var(--text-primary)] leading-tight">
-              Apollo City OPD
+              {bookingStatus.clinicName || "Apollo City OPD"}
             </h1>
             <p className="text-[12.5px] font-medium text-[#5B7493]">
-              Your health. Our priority.
+              {bookingStatus.clinicTagline || "Your health. Our priority."}
             </p>
           </div>
         </div>

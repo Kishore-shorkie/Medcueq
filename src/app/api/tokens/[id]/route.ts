@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getTokenByNumber, performTokenAction, QueueError, type TokenAction } from "@/lib/db";
+import { requireStaffRole } from "@/lib/requireAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,8 @@ export async function PATCH(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const authResult = await requireStaffRole(req, ["admin", "doctor", "receptionist"]);
+  if (authResult.response) return authResult.response;
   try {
     const { id } = await context.params;
     const tokenId = Number(id);

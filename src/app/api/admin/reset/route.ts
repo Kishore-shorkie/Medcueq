@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { resetDemoData } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { requireStaffRole } from "@/lib/requireAuth";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const authResult = await requireStaffRole(req, ["admin"]);
+  if (authResult.response) return authResult.response;
+
   // Never allow accidental demo-data wipes in production unless explicitly enabled
   if (
     process.env.NODE_ENV === "production" &&

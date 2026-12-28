@@ -127,6 +127,10 @@ export const DEFAULT_PATIENT_REPORTS: PatientReportRow[] = [
 ];
 
 export interface ClinicBookingStatus {
+  clinicName?: string;
+  clinicLocation?: string;
+  clinicTagline?: string;
+  supportPhone?: string;
   isOpen: boolean;
   reason: string;
   message: string;
@@ -135,6 +139,10 @@ export interface ClinicBookingStatus {
 }
 
 export const DEFAULT_CLINIC_BOOKING_STATUS: ClinicBookingStatus = {
+  clinicName: "Apollo City OPD",
+  clinicLocation: "Chennai",
+  clinicTagline: "Your health. Our priority.",
+  supportPhone: "Extension 101",
   isOpen: true,
   reason: "Public Holiday",
   message:
