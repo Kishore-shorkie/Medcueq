@@ -950,7 +950,6 @@ export function PatientStepFlow() {
                   total={5}
                   title="Select Doctor"
                   subtitle="Choose your preferred doctor to continue."
-                  showLogoWithBack
                   onBack={() => goBack("landing")}
                 />
 

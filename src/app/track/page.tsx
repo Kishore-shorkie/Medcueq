@@ -82,7 +82,6 @@ export default function TrackLookupPage() {
             total={5}
             title="Track Your Token"
             subtitle="Search by token number or phone number."
-            showLogoWithBack
             onBack={() => router.push("/")}
           />
 
