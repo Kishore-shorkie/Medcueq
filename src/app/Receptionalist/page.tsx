@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -18,6 +18,8 @@ import {
   Footprints,
   Hash,
   LayoutGrid,
+  Lock,
+  LogOut,
   MonitorPlay,
   Phone,
   RotateCcw,
@@ -30,6 +32,7 @@ import {
   Users,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
+import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
 import type { Token, TokenPriority, TokenStatus } from "@/lib/types";
@@ -254,8 +257,70 @@ function getStatusPill(row: ConsoleRow) {
 
 export default function ConsolePage() {
   const prefersReduced = useReducedMotion();
+  const { data: session, isPending: sessionPending } = useSession();
   const { snapshot, loading, connected, refresh } = useQueueStream();
   const isLiveBackend = Boolean(snapshot && snapshot.doctors.length > 0);
+
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+
+  const [clinicInfo, setClinicInfo] = useState({
+    clinicName: "Apollo City OPD",
+    clinicLocation: "Chennai",
+    isOpen: true,
+    reason: "",
+  });
+
+  useEffect(() => {
+    fetch("/api/clinic-status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.status) {
+          setClinicInfo({
+            clinicName: data.status.clinicName || "Apollo City OPD",
+            clinicLocation: data.status.clinicLocation || "Chennai",
+            isOpen: typeof data.status.isOpen === "boolean" ? data.status.isOpen : true,
+            reason: data.status.reason || "Clinic Closed",
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const userRole = (session?.user as { role?: string } | undefined)?.role;
+  const isAuthorized = Boolean(
+    session?.user && (userRole === "receptionist" || userRole === "admin")
+  );
+
+  const handleReceptionLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setSigningIn(true);
+    try {
+      const result = await signIn.email({
+        email: loginEmail.trim().toLowerCase(),
+        password: loginPassword,
+      });
+      if (result.error) {
+        setLoginError(result.error.message || "Invalid email or password.");
+        return;
+      }
+      const next = await authClient.getSession();
+      const role = (next?.data?.user as { role?: string } | undefined)?.role;
+      if (role !== "receptionist" && role !== "admin") {
+        await signOut();
+        setLoginError("This account does not have reception desk access.");
+        return;
+      }
+      setLoginPassword("");
+    } catch {
+      setLoginError("Unable to sign in right now. Please try again.");
+    } finally {
+      setSigningIn(false);
+    }
+  };
 
   const [activeTab, setActiveTab] = useState<ConsoleTab>("overview");
   const [showActivity, setShowActivity] = useState(false);
@@ -550,6 +615,80 @@ export default function ConsolePage() {
     { key: "patients", label: "Patients", icon: Users },
   ];
 
+  if (sessionPending) {
+    return null;
+  }
+
+  if (!isAuthorized) {
+    return (
+      <div
+        style={{
+          backgroundImage: "url('/images/mint-healthcare-bg.webp')",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+        className="flex min-h-dvh items-center justify-center p-4 text-[var(--text-primary)]"
+      >
+        <div className="w-full max-w-md rounded-[24px] border border-[#dce8f0] bg-[var(--bg-surface)] p-7 shadow-[0_20px_50px_rgba(23,54,93,0.10)] space-y-5">
+          <div className="flex flex-col items-center text-center gap-2">
+            <img
+              src="/images/medcueq-logo.png"
+              alt="MedcueQ"
+              className="h-[44px] w-auto object-contain"
+            />
+            <h1 className="text-[22px] font-extrabold text-[var(--text-primary)]">
+              Reception Sign In
+            </h1>
+            <p className="text-[13px] text-[var(--text-secondary)]">
+              Sign in with your reception or admin account to manage today&apos;s queue.
+            </p>
+          </div>
+          <form onSubmit={handleReceptionLogin} className="space-y-4">
+            <label className="block">
+              <span className="text-[12.5px] font-bold text-[var(--text-primary)]">
+                Staff Email
+              </span>
+              <input
+                type="email"
+                required
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="reception@medcueq.com"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#dce8f0] bg-[#f7fafc] px-3.5 text-[14px] outline-none focus:ring-2 focus:ring-[#0e74e8]/30"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[12.5px] font-bold text-[var(--text-primary)]">
+                Password
+              </span>
+              <input
+                type="password"
+                required
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Enter password"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#dce8f0] bg-[#f7fafc] px-3.5 text-[14px] outline-none focus:ring-2 focus:ring-[#0e74e8]/30"
+              />
+            </label>
+            {loginError && (
+              <p role="alert" className="rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-3 py-2 text-[12.5px] font-semibold text-[#be123c]">
+                {loginError}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--bg-primary)] text-[14.5px] font-bold text-[var(--text-on-primary)] hover:bg-[var(--bg-primary-hover)] cursor-pointer disabled:opacity-60"
+            >
+              <Lock aria-hidden="true" className="h-4 w-4" />
+              <span>{signingIn ? "Signing in..." : "Sign In to Reception"}</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       style={{
@@ -579,9 +718,11 @@ export default function ConsolePage() {
               </span>
               <div className="leading-tight">
                 <p className="text-[12.5px] font-bold text-[#17365d]">
-                  Apollo City OPD
+                  {clinicInfo.clinicName}
                 </p>
-                <p className="text-[11px] font-medium text-[#6b8299]">Chennai</p>
+                <p className="text-[11px] font-medium text-[#6b8299]">
+                  {clinicInfo.clinicLocation}
+                </p>
               </div>
             </div>
             <ChevronDown aria-hidden="true" className="h-4 w-4 text-[#6b8299]" />
@@ -718,6 +859,16 @@ export default function ConsolePage() {
 
               <button
                 type="button"
+                aria-label="Sign out"
+                onClick={() => signOut().catch(() => {})}
+                className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#dce8f0] bg-[var(--bg-surface)] text-[#47627e] shadow-xs hover:bg-[#fff1f2] hover:text-[#be123c] cursor-pointer"
+                title="Sign Out"
+              >
+                <LogOut aria-hidden="true" className="h-[16px] w-[16px]" />
+              </button>
+
+              <button
+                type="button"
                 aria-label="Activity history"
                 onClick={() => setShowActivity((v) => !v)}
                 className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#dce8f0] bg-[var(--bg-surface)] text-[#17365d] shadow-xs hover:bg-[#f2f7fb] cursor-pointer"
@@ -742,6 +893,18 @@ export default function ConsolePage() {
               )}
             </div>
           </header>
+
+          {!clinicInfo.isOpen && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-[12px] border border-[#fecdd3] bg-[#fff1f2] px-4 py-2.5 text-[12.5px] font-bold text-[#be123c]"
+            >
+              <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <span>
+                Online patient booking is currently CLOSED ({clinicInfo.reason}). Walk-ins can still be managed here.
+              </span>
+            </div>
+          )}
 
           {/* 4 KPI Cards with Sparkline Waves */}
           <section className="grid grid-cols-2 gap-[14px] lg:grid-cols-4">

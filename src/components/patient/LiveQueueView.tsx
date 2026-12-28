@@ -787,6 +787,31 @@ export function LiveQueueView({
           <Users aria-hidden="true" className="h-[17px] w-[17px]" />
           <span>Share Token with Family</span>
         </motion.button>
+        <button
+          type="button"
+          onClick={async () => {
+            if (!window.confirm(`Cancel token ${tokenNumber}? You will leave today's queue.`)) return;
+            try {
+              const res = await fetch(
+                `/api/tokens/${encodeURIComponent(tokenNumber)}/patient-event`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "cancel" }),
+                }
+              );
+              if (res.ok) {
+                showToast(`Token ${tokenNumber} cancelled.`);
+                onDone?.();
+              }
+            } catch {
+              showToast("Could not cancel token. Please ask reception.");
+            }
+          }}
+          className="min-h-[38px] w-full rounded-[10px] text-[12.5px] font-semibold text-[var(--text-muted)] hover:text-[var(--status-error)] cursor-pointer transition-colors"
+        >
+          Cancel My Token
+        </button>
       </div>
       {toastBanner}
     </div>

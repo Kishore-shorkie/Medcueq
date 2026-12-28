@@ -34,6 +34,7 @@ import {
   X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
+import { getLocalDateIso, getLocalMonthPrefix } from "@/lib/dateUtils";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
@@ -93,8 +94,8 @@ export default function AdminDashboardPage() {
   // Reports Tab State
   const [reportMode, setReportMode] = useState<ReportMode>("daily");
   const [reportDoctorFilter, setReportDoctorFilter] = useState<string>("all");
-  const [fromDate, setFromDate] = useState("2026-12-27");
-  const [toDate, setToDate] = useState("2026-12-27");
+  const [fromDate, setFromDate] = useState(() => getLocalDateIso());
+  const [toDate, setToDate] = useState(() => getLocalDateIso());
 
   // Add Doctor Modal State
   const [addDoctorOpen, setAddDoctorOpen] = useState(false);
@@ -273,8 +274,9 @@ export default function AdminDashboardPage() {
 
     try {
       const deptId = snapshot?.departments?.[0]?.id;
+      let createdDoctorId: string | undefined;
       if (deptId) {
-        await fetch("/api/doctors", {
+        const docRes = await fetch("/api/doctors", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -285,10 +287,28 @@ export default function AdminDashboardPage() {
             prefix: created.prefix.replace(/-$/, ""),
           }),
         });
-        await refresh();
+        if (docRes.ok) {
+          const docData = await docRes.json();
+          createdDoctorId = docData?.id;
+        }
       }
+
+      // Create the real Better Auth login account in Neon linked to this doctor
+      await fetch("/api/admin/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: created.name,
+          email: created.username,
+          password: created.password,
+          role: "doctor",
+          doctorId: createdDoctorId || created.id,
+        }),
+      });
+
+      await refresh();
     } catch {
-      // Local roster already persisted
+      // Surface via toast below
     }
 
     setAddDoctorOpen(false);
@@ -300,18 +320,39 @@ export default function AdminDashboardPage() {
     showToast(`${created.name} added with login credentials.`);
   };
 
-  const handleResetPasswordSubmit = (e: React.FormEvent) => {
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resetModalDoc || newResetPassword.trim().length < 4) return;
+    if (!resetModalDoc || newResetPassword.trim().length < 8) {
+      showToast("Password must be at least 8 characters.");
+      return;
+    }
+    const email = resetModalDoc.username;
+    try {
+      const res = await fetch("/api/admin/staff", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          password: newResetPassword.trim(),
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || `Could not reset password for ${email}.`);
+        return;
+      }
+    } catch {
+      showToast("Network error while resetting password.");
+      return;
+    }
     const updated = doctors.map((d) =>
       d.id === resetModalDoc.id ? { ...d, password: newResetPassword.trim() } : d
     );
     setDoctors(updated);
     savePortalDoctors(updated);
-    const email = resetModalDoc.username;
     setResetModalDoc(null);
     setNewResetPassword("");
-    showToast(`Password updated for ${email}.`);
+    showToast(`Password updated in database for ${email}.`);
   };
 
   const handleResetDayQueue = async () => {
@@ -329,7 +370,7 @@ export default function AdminDashboardPage() {
     return snapshot.tokens.map((t: Token) => {
       const created = t.createdAt ? new Date(t.createdAt) : new Date();
       const finished = t.completedAt ? new Date(t.completedAt) : null;
-      const dateIso = created.toISOString().slice(0, 10);
+      const dateIso = getLocalDateIso(created);
       const waitMin = finished
         ? Math.max(1, Math.round((finished.getTime() - created.getTime()) / 60_000))
         : 0;
@@ -356,23 +397,21 @@ export default function AdminDashboardPage() {
   }, [isLiveBackend, snapshot]);
 
   const filteredReportRows = useMemo(() => {
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const monthPrefix = todayIso.slice(0, 7);
+    const todayIso = getLocalDateIso();
+    const monthPrefix = getLocalMonthPrefix();
     return liveReportRows.filter((row) => {
       if (reportDoctorFilter !== "all" && row.doctorName !== reportDoctorFilter) {
         return false;
       }
       if (reportMode === "daily") {
-        return isLiveBackend ? row.dateIso === todayIso : row.dateIso === "2026-12-27";
+        return row.dateIso === todayIso;
       }
       if (reportMode === "monthly") {
-        return isLiveBackend
-          ? row.dateIso.startsWith(monthPrefix)
-          : row.dateIso.startsWith("2026-12");
+        return row.dateIso.startsWith(monthPrefix);
       }
       return row.dateIso >= fromDate && row.dateIso <= toDate;
     });
-  }, [liveReportRows, isLiveBackend, reportDoctorFilter, reportMode, fromDate, toDate]);
+  }, [liveReportRows, reportDoctorFilter, reportMode, fromDate, toDate]);
 
   const reportPeriodLabel =
     reportMode === "daily"
@@ -807,6 +846,66 @@ export default function AdminDashboardPage() {
                     />
                   </button>
                 </div>
+              </div>
+
+              {/* Hospital Profile (stored in PostgreSQL ClinicSettings) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-4 border-b border-[#E8F1FA]">
+                <label className="block">
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">
+                    Hospital / Clinic Name
+                  </span>
+                  <input
+                    type="text"
+                    value={bookingStatus.clinicName || ""}
+                    onChange={(e) =>
+                      setBookingStatus((prev) => ({ ...prev, clinicName: e.target.value }))
+                    }
+                    placeholder="Apollo City OPD"
+                    className="mt-1 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">
+                    Location / Branch
+                  </span>
+                  <input
+                    type="text"
+                    value={bookingStatus.clinicLocation || ""}
+                    onChange={(e) =>
+                      setBookingStatus((prev) => ({ ...prev, clinicLocation: e.target.value }))
+                    }
+                    placeholder="Chennai"
+                    className="mt-1 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">
+                    TV Display Tagline
+                  </span>
+                  <input
+                    type="text"
+                    value={bookingStatus.clinicTagline || ""}
+                    onChange={(e) =>
+                      setBookingStatus((prev) => ({ ...prev, clinicTagline: e.target.value }))
+                    }
+                    placeholder="Your health. Our priority."
+                    className="mt-1 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">
+                    Reception Desk Phone / Ext
+                  </span>
+                  <input
+                    type="text"
+                    value={bookingStatus.supportPhone || ""}
+                    onChange={(e) =>
+                      setBookingStatus((prev) => ({ ...prev, supportPhone: e.target.value }))
+                    }
+                    placeholder="Extension 101"
+                    className="mt-1 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                  />
+                </label>
               </div>
 
               <div>

@@ -641,10 +641,10 @@ export function PatientStepFlow() {
 
                   <div className="flex flex-1 flex-col items-center text-center">
                     <h1 className="text-balance text-[22px] font-extrabold leading-[1.15] tracking-tight text-[var(--text-primary)]">
-                      Apollo City OPD
+                      {bookingStatus.clinicName || "Apollo City OPD"}
                     </h1>
                     <p className="mt-[4px] inline-flex items-center gap-[4px] text-[12px] font-medium text-[var(--text-secondary)]">
-                      Greams Road, Chennai
+                      {bookingStatus.clinicLocation || "Chennai"}
                       <MapPin
                         aria-hidden="true"
                         className="h-[12px] w-[12px] shrink-0 text-[#2a9d8f]"

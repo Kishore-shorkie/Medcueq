@@ -32,6 +32,7 @@ import {
   X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
+import { getLocalDateIso } from "@/lib/dateUtils";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
@@ -196,7 +197,7 @@ function mapTokenToDoctorItem(token: Token): DoctorQueueItem {
         hour: "numeric",
         minute: "2-digit",
       })
-    : "11:18 AM";
+    : "—";
   return {
     id: token.id,
     tokenNumber: token.tokenNumber,
@@ -240,8 +241,8 @@ export default function DoctorPortalPage() {
   const [completedList, setCompletedList] = useState<DoctorQueueItem[]>(INITIAL_COMPLETED);
   const [clinicalNote, setClinicalNote] = useState("");
   const [isPaused, setIsPaused] = useState(false);
-  const [fromDate, setFromDate] = useState("2026-12-27");
-  const [toDate, setToDate] = useState("2026-12-27");
+  const [fromDate, setFromDate] = useState(() => getLocalDateIso());
+  const [toDate, setToDate] = useState(() => getLocalDateIso());
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -557,6 +558,31 @@ export default function DoctorPortalPage() {
         ? `Queue paused for ${activeDoctor.name}. Lobby display updated.`
         : `Queue resumed for ${activeDoctor.name}.`
     );
+  };
+
+  const handleRecallCurrent = async () => {
+    if (!liveCurrent || busy) return;
+    setBusy(true);
+    setCallError(null);
+    try {
+      if (isLiveBackend) {
+        const res = await fetch(`/api/tokens/${liveCurrent.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "recall", doctorId: activeDoctor.id }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Could not recall patient.");
+        }
+        await refresh();
+      }
+      showToast(`Recalled ${liveCurrent.tokenNumber} to ${activeDoctor.cabin}.`);
+    } catch (err) {
+      setCallError(err instanceof Error ? err.message : "Recall failed.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleUndoLastComplete = async () => {
@@ -973,6 +999,17 @@ export default function DoctorPortalPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0 relative">
+            {liveCurrent && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleRecallCurrent}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#C4DFFD] bg-[#EEF6FF] px-3.5 text-[12px] font-bold text-[var(--text-brand)] hover:bg-[#DCEEFF] cursor-pointer whitespace-nowrap"
+              >
+                <Bell aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Recall</span>
+              </button>
+            )}
             {lastCompleted && (
               <button
                 type="button"

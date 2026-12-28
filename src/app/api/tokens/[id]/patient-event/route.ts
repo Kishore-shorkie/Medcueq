@@ -5,7 +5,7 @@ import { checkRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
-type PatientEventAction = "step_out" | "return" | "near_cabin";
+type PatientEventAction = "step_out" | "return" | "near_cabin" | "cancel";
 
 export async function POST(
   req: Request,
@@ -31,9 +31,9 @@ export async function POST(
     const body = await req.json().catch(() => ({}));
     const action = body.action as PatientEventAction;
 
-    if (!["step_out", "return", "near_cabin"].includes(action)) {
+    if (!["step_out", "return", "near_cabin", "cancel"].includes(action)) {
       return NextResponse.json(
-        { error: "Unsupported action. Use step_out, return, or near_cabin." },
+        { error: "Unsupported action. Use step_out, return, near_cabin, or cancel." },
         { status: 400 }
       );
     }
@@ -52,7 +52,17 @@ export async function POST(
 
     const now = new Date();
     const updated =
-      action === "step_out"
+      action === "cancel"
+        ? await prisma.token.update({
+            where: { id: token.id },
+            data: {
+              status: "skipped",
+              completedAt: now,
+              steppingOutUntil: null,
+              note: token.note ? `${token.note} | Cancelled by patient` : "Cancelled by patient",
+            },
+          })
+        : action === "step_out"
         ? await prisma.token.update({
             where: { id: token.id },
             data: { steppingOutUntil: new Date(now.getTime() + 5 * 60_000) },
