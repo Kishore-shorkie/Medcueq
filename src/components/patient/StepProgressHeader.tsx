@@ -29,8 +29,8 @@ export function StepProgressHeader({
   const progress = Math.min(1, Math.max(0.05, step / total));
 
   return (
-    <div className="flex w-full flex-col gap-[10px]">
-      <div className="flex min-h-[36px] items-center justify-between gap-2">
+    <div className="flex w-full flex-col gap-[6px]">
+      <div className="flex min-h-[42px] items-center justify-between gap-2">
         {showBrand ? (
           <img
             src="/images/medcueq-logo.png"
@@ -38,13 +38,13 @@ export function StepProgressHeader({
             className="h-[40px] w-auto object-contain"
           />
         ) : onBack ? (
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <motion.button
               type="button"
               onClick={onBack}
               aria-label="Go back"
               whileTap={prefersReduced ? undefined : { scale: 0.92 }}
-              className={`inline-flex h-[42px] w-[42px] items-center justify-center rounded-full border backdrop-blur-md shadow-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+              className={`inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border backdrop-blur-md shadow-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
                 dark
                   ? "border-white/25 bg-white/15 text-white hover:bg-white/25 focus-visible:ring-white"
                   : "border-white/75 bg-white/55 text-[var(--text-primary)] hover:bg-white/80"
@@ -52,6 +52,15 @@ export function StepProgressHeader({
             >
               <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2.2} />
             </motion.button>
+            {title && (
+              <h1
+                className={`truncate text-[20px] font-bold leading-tight ${
+                  dark ? "text-white" : "text-[var(--text-primary)]"
+                }`}
+              >
+                {title}
+              </h1>
+            )}
             {showLogoWithBack && (
               <img
                 src="/images/medcueq-logo.png"
@@ -65,19 +74,23 @@ export function StepProgressHeader({
         )}
       </div>
 
-      {(title || subtitle) && (
-        <div className="flex flex-col gap-[4px]">
-          {title && (
-            <h1 className="text-balance text-[22px] font-bold leading-tight text-[var(--text-primary)]">
-              {title}
-            </h1>
-          )}
-          {subtitle && (
-            <p className="text-[13px] font-medium text-[var(--text-secondary)]">
-              {subtitle}
-            </p>
-          )}
-        </div>
+      {(!onBack && title) && (
+        <h1
+          className={`text-balance text-[22px] font-bold leading-tight ${
+            dark ? "text-white" : "text-[var(--text-primary)]"
+          }`}
+        >
+          {title}
+        </h1>
+      )}
+      {subtitle && (
+        <p
+          className={`text-[12.5px] font-medium ${
+            dark ? "text-white/80" : "text-[var(--text-secondary)]"
+          }`}
+        >
+          {subtitle}
+        </p>
       )}
     </div>
   );
