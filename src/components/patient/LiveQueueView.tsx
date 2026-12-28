@@ -765,23 +765,6 @@ export function LiveQueueView({
         <motion.button
           type="button"
           whileTap={tapSpring}
-          onClick={handleSteppingOut}
-          className={`flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] border px-[14px] text-[14px] font-bold tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap ${
-            steppedOutSeconds !== null
-              ? "border-[var(--bg-primary)] bg-[var(--bg-selected-card)] text-[var(--text-brand)]"
-              : "border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-brand)] shadow-xs hover:bg-[var(--bg-muted)]"
-          }`}
-        >
-          <LogOut aria-hidden="true" className="h-[16px] w-[16px]" />
-          <span>
-            {steppedOutSeconds !== null
-              ? `Stepping out · ${formatCountdown(steppedOutSeconds)} left (I'm back)`
-              : "Stepping Out (5 min)"}
-          </span>
-        </motion.button>
-        <motion.button
-          type="button"
-          whileTap={tapSpring}
           onClick={handleShare}
           className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-[#1d64d2] bg-[var(--bg-surface)] px-[14px] text-[14px] font-bold text-[var(--text-brand)] transition-colors hover:bg-[var(--bg-selected-card)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
         >

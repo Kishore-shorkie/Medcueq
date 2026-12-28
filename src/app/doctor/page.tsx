@@ -247,7 +247,27 @@ export default function DoctorPortalPage() {
   const [reportsOpen, setReportsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lastCompleted, setLastCompleted] = useState<{ id: number; tokenNumber: string } | null>(null);
+  const [undoSecondsLeft, setUndoSecondsLeft] = useState(0);
   const [callError, setCallError] = useState<string | null>(null);
+
+  // Auto-hide the Undo button after a 10-second countdown
+  useEffect(() => {
+    if (!lastCompleted) {
+      setUndoSecondsLeft(0);
+      return;
+    }
+    setUndoSecondsLeft(10);
+    const interval = window.setInterval(() => {
+      setUndoSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setLastCompleted(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [lastCompleted]);
   const [toast, setToast] = useState<string | null>(null);
 
   const { data: session, isPending: sessionPending } = useSession();
@@ -1052,7 +1072,9 @@ export default function DoctorPortalPage() {
                 onClick={handleUndoLastComplete}
                 className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#F5DFA1] bg-[#FEF7E2] px-3.5 text-[12px] font-bold text-[#9A6500] hover:bg-[#FCEEC5] cursor-pointer whitespace-nowrap"
               >
-                <span>Undo {lastCompleted.tokenNumber}</span>
+                <span className="tabular-nums">
+                  Undo {lastCompleted.tokenNumber} · {undoSecondsLeft}s
+                </span>
               </button>
             )}
             <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3 py-1.5 shadow-sm text-[12.5px] font-semibold text-[var(--text-primary)]">
