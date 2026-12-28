@@ -737,7 +737,7 @@ export function PatientStepFlow() {
                       </div>
                     ) : (
                       <>
-                        <div className="no-scrollbar flex max-h-[192px] flex-col gap-[8px] overflow-y-auto pe-0.5">
+                        <div className="no-scrollbar flex max-h-[160px] flex-col gap-[8px] overflow-y-auto pe-0.5">
                           {landingDoctors.map((doc) => {
                             const isSelected = activeLandingDoctor?.id === doc.id;
                             return (
@@ -849,8 +849,11 @@ export function PatientStepFlow() {
                 </div>
               </div>
 
-              {/* Bottom: Get Your Token + Track Live Queue (clear secondary button) + Clinic Details */}
-              <div className="mt-[10px] flex flex-col items-center gap-[8px] px-[18px]">
+              {/* Bottom: Token Badge + Track Live Queue (clear secondary button) + Get Your Token + Clinic Details */}
+              <div className="mt-[6px] flex flex-col items-center gap-[7px] px-[18px]">
+                <div className="-my-1 scale-90">
+                  <TokenStarBadge />
+                </div>
                 {savedToken ? (
                   <button
                     type="button"
