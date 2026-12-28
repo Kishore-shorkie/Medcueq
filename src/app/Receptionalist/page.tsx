@@ -51,6 +51,7 @@ interface ConsoleRow {
   tokenNumber: string;
   patientName: string;
   patientPhone: string | null;
+  opNumber?: string | null;
   doctorId: string;
   doctorName: string;
   cabin: string;
@@ -324,6 +325,7 @@ export default function ConsolePage() {
         tokenNumber: t.tokenNumber,
         patientName: t.patientName,
         patientPhone: t.patientPhone,
+        opNumber: t.opNumber ?? null,
         doctorId: t.doctorId || "",
         doctorName: t.doctorName || "Assigned Doctor",
         cabin: t.cabin || "",
@@ -341,6 +343,7 @@ export default function ConsolePage() {
         tokenNumber: t.tokenNumber,
         patientName: t.patientName,
         patientPhone: t.patientPhone,
+        opNumber: t.opNumber ?? null,
         doctorId: t.doctorId || "",
         doctorName: t.doctorName || "Assigned Doctor",
         cabin: t.cabin || "",
@@ -467,6 +470,17 @@ export default function ConsolePage() {
   ) => {
     setBusyRowId(row.id);
     setOpenMoreId(null);
+
+    const messages: Record<typeof action, string> = {
+      call: `Called ${row.tokenNumber} (${row.patientName}) to ${row.cabin}.`,
+      hold: `Put ${row.tokenNumber} (${row.patientName}) on hold.`,
+      resume: `Reopened ${row.tokenNumber} (${row.patientName}) into active queue.`,
+      skip: `Skipped ${row.tokenNumber} (${row.patientName}).`,
+      complete: `Completed visit for ${row.tokenNumber} (${row.patientName}).`,
+    };
+    // Instant optimistic feedback (< 100ms Doherty Threshold)
+    pushActivity(messages[action]);
+
     try {
       if (isLiveBackend) {
         const res = await fetch(`/api/tokens/${row.id}`, {
@@ -474,7 +488,12 @@ export default function ConsolePage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action, doctorId: row.doctorId }),
         });
-        if (res.ok) await refresh();
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setNotice(data.error || `Could not ${action} ${row.tokenNumber}.`);
+          return;
+        }
+        await refresh();
       } else {
         if (action === "complete") {
           const timeStr = new Date().toLocaleTimeString([], {
@@ -502,15 +521,8 @@ export default function ConsolePage() {
           );
         }
       }
-
-      const messages: Record<typeof action, string> = {
-        call: `Called ${row.tokenNumber} (${row.patientName}) to ${row.cabin}.`,
-        hold: `Put ${row.tokenNumber} (${row.patientName}) on hold.`,
-        resume: `Reopened ${row.tokenNumber} (${row.patientName}) into active queue.`,
-        skip: `Skipped ${row.tokenNumber} (${row.patientName}).`,
-        complete: `Completed visit for ${row.tokenNumber} (${row.patientName}).`,
-      };
-      pushActivity(messages[action]);
+    } catch {
+      setNotice(`Network error while updating ${row.tokenNumber}.`);
     } finally {
       setBusyRowId(null);
     }
@@ -1290,9 +1302,16 @@ export default function ConsolePage() {
                               {row.tokenNumber}
                             </span>
 
-                            <span className="truncate text-[13.5px] font-bold text-[#17365d]">
-                              {row.patientName}
-                            </span>
+                            <div className="min-w-0">
+                              <span className="block truncate text-[13.5px] font-bold text-[#17365d]">
+                                {row.patientName}
+                              </span>
+                              {row.opNumber && (
+                                <span className="inline-block text-[11px] font-semibold text-[var(--text-brand)] tabular-nums">
+                                  OP: {row.opNumber}
+                                </span>
+                              )}
+                            </div>
 
                             <span className="truncate text-[12.5px] font-medium text-[#47627e]">
                               {row.doctorName} · {row.cabin}
@@ -1403,25 +1422,20 @@ export default function ConsolePage() {
                     )}
                   </div>
 
-                  {/* Accidental Completion? Reopen Visit Banner */}
-                  <div className="mt-1 flex flex-col gap-2 rounded-[12px] border border-[#f5dfa1] bg-[#fef7e2] px-[14px] py-[10px] sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-center gap-[8px] text-[12px] text-[#7c5308]">
-                      <AlertTriangle aria-hidden="true" className="h-[16px] w-[16px] shrink-0 text-[#d97706]" />
-                      <span>
-                        <strong className="font-bold">Accidental completion?</strong>{" "}
-                        You can reopen this visit and it will be recorded in activity history.
-                      </span>
+                  {/* Compact Reopen Latest Action */}
+                  {completedRows.length > 0 && (
+                    <div className="mt-1 flex justify-end">
+                      <motion.button
+                        type="button"
+                        whileTap={tapSpring}
+                        onClick={handleReopenLatest}
+                        className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-[9px] border border-[#0e74e8] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[#0e74e8] hover:bg-[#eaf4fb] cursor-pointer whitespace-nowrap"
+                      >
+                        <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+                        <span>Reopen Visit</span>
+                      </motion.button>
                     </div>
-                    <motion.button
-                      type="button"
-                      whileTap={tapSpring}
-                      onClick={handleReopenLatest}
-                      className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-[9px] border border-[#0e74e8] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[#0e74e8] hover:bg-[#eaf4fb] cursor-pointer whitespace-nowrap"
-                    >
-                      <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
-                      <span>Reopen Visit</span>
-                    </motion.button>
-                  </div>
+                  )}
                 </section>
 
                 {/* Recently Completed Card */}

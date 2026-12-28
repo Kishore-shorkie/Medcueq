@@ -51,7 +51,8 @@ export async function PATCH(
       return NextResponse.json({ error: "Unsupported token action" }, { status: 400 });
     }
 
-    const token = await performTokenAction(tokenId, action, body.doctorId);
+    const note = typeof body.note === "string" ? body.note : undefined;
+    const token = await performTokenAction(tokenId, action, body.doctorId, note);
     return NextResponse.json(
       { token },
       { headers: { "Cache-Control": "no-store" } }

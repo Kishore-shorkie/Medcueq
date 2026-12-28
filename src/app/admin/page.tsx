@@ -282,6 +282,7 @@ export default function AdminDashboardPage() {
             specialty: created.role,
             departmentId: deptId,
             cabin: created.cabin,
+            prefix: created.prefix.replace(/-$/, ""),
           }),
         });
         await refresh();
@@ -338,6 +339,7 @@ export default function AdminDashboardPage() {
         doctorName: t.doctorName || "Assigned Doctor",
         cabin: t.cabin || "Cabin",
         reason: t.reason || "General consultation",
+        note: t.note ?? "",
         dateIso,
         completedAt: finished
           ? finished.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })

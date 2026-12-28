@@ -38,9 +38,11 @@ import { PortalToast } from "@/components/portal/PortalToast";
 import type { DoctorStatus, Token } from "@/lib/types";
 import {
   DEFAULT_PORTAL_DOCTORS,
+  downloadPdfReport,
   getDoctorSessionId,
   loadPortalDoctors,
   setDoctorSessionId,
+  type PatientReportRow,
   type PortalDoctorAccount,
 } from "@/lib/portalAuth";
 
@@ -243,6 +245,7 @@ export default function DoctorPortalPage() {
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [lastCompleted, setLastCompleted] = useState<{ id: number; tokenNumber: string } | null>(null);
   const [callError, setCallError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -266,15 +269,31 @@ export default function DoctorPortalPage() {
   }, []);
 
   useEffect(() => {
-    const user = session?.user as { role?: string; doctorId?: string | null; id?: string } | undefined;
+    const user = session?.user as { role?: string; doctorId?: string | null; id?: string; name?: string } | undefined;
     if (user && (user.role === "doctor" || user.role === "admin")) {
-      const targetId = user.doctorId || user.id || "doc-kumar";
-      setLoggedInDoctorId(targetId);
-      setSelectedDoctorId(targetId);
+      let targetId = user.doctorId || "";
+      if (!targetId && snapshot?.doctors?.length && user.name) {
+        const matched = snapshot.doctors.find(
+          (d) => d.name.trim().toLowerCase() === user.name!.trim().toLowerCase()
+        );
+        if (matched) targetId = matched.id;
+      }
+      if (!targetId && snapshot?.doctors?.length && user.role === "doctor") {
+        const lastToken = (user.name || "").split(/\s+/).pop()?.toLowerCase() || "";
+        const partial = lastToken
+          ? snapshot.doctors.find((d) => d.name.toLowerCase().includes(lastToken))
+          : undefined;
+        if (partial) targetId = partial.id;
+      }
+      if (!targetId) {
+        targetId = user.doctorId || user.id || "";
+      }
+      setLoggedInDoctorId(targetId || "session");
+      if (targetId) setSelectedDoctorId(targetId);
     } else if (!sessionPending) {
       setLoggedInDoctorId(null);
     }
-  }, [session, sessionPending]);
+  }, [session, sessionPending, snapshot?.doctors]);
 
   const handleDoctorLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -415,6 +434,9 @@ export default function DoctorPortalPage() {
     if (busy) return;
     setBusy(true);
     setCallError(null);
+    const prevCurrent = liveCurrent
+      ? { id: liveCurrent.id, tokenNumber: liveCurrent.tokenNumber }
+      : null;
     try {
       if (isLiveBackend) {
         const res = await fetch(`/api/doctors/${encodeURIComponent(activeDoctor.id)}/call-next`, {
@@ -426,6 +448,7 @@ export default function DoctorPortalPage() {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.error || "Could not call the next patient. Please try again.");
         }
+        if (prevCurrent) setLastCompleted(prevCurrent);
         await refresh();
       } else {
         if (currentPatient) {
@@ -536,20 +559,106 @@ export default function DoctorPortalPage() {
     );
   };
 
-  const handleExportCsv = (mode: "daily" | "monthly") => {
-    const filtered = completedList.filter((r) => {
+  const handleUndoLastComplete = async () => {
+    if (!lastCompleted || busy) return;
+    setBusy(true);
+    setCallError(null);
+    try {
+      if (isLiveBackend) {
+        const res = await fetch(`/api/tokens/${lastCompleted.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "call", doctorId: activeDoctor.id }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Could not undo last completion.");
+        }
+        await refresh();
+      }
+      showToast(`Restored ${lastCompleted.tokenNumber} back into ${activeDoctor.cabin}.`);
+      setLastCompleted(null);
+    } catch (err) {
+      setCallError(err instanceof Error ? err.message : "Undo failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportCsv = (mode: "daily" | "monthly", format: "csv" | "pdf" = "csv") => {
+    const sourceRows =
+      isLiveBackend && snapshot
+        ? snapshot.tokens
+            .filter((t) => t.doctorId === activeDoctor.id && t.status === "completed")
+            .map((t) => ({
+              tokenNumber: t.tokenNumber,
+              patientName: t.patientName,
+              ageLabel: t.patientAge ? `${t.patientAge} years` : "—",
+              genderLabel: t.patientGender || "—",
+              reason: t.reason || "General consultation",
+              dateIso: (t.completedAt || t.createdAt).slice(0, 10),
+              startedAt:
+                t.servingAt || t.calledAt
+                  ? new Date(t.servingAt || t.calledAt!).toLocaleTimeString("en-US", {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })
+                  : "—",
+              completedAt: t.completedAt
+                ? new Date(t.completedAt).toLocaleTimeString("en-US", {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })
+                : "—",
+              note: t.note || "",
+              waitMin: t.completedAt
+                ? Math.max(
+                    1,
+                    Math.round(
+                      (new Date(t.completedAt).getTime() - new Date(t.createdAt).getTime()) /
+                        60_000
+                    )
+                  )
+                : 0,
+            }))
+        : completedList.map((r) => ({ ...r, dateIso: r.dateIso || "2026-12-27", waitMin: 12 }));
+
+    const filtered = sourceRows.filter((r) => {
       if (mode === "monthly") return true;
-      const d = r.dateIso || "2026-12-27";
-      return d >= fromDate && d <= toDate;
+      return r.dateIso >= fromDate && r.dateIso <= toDate;
     });
+
+    if (format === "pdf") {
+      const pdfRows: PatientReportRow[] = filtered.map((r) => ({
+        token: r.tokenNumber,
+        patientName: r.patientName,
+        doctorName: activeDoctor.name,
+        cabin: activeDoctor.cabin,
+        reason: r.reason,
+        note: r.note || "",
+        dateIso: r.dateIso,
+        completedAt: r.completedAt || "—",
+        status: "Completed",
+        waitMin: r.waitMin,
+      }));
+      downloadPdfReport(
+        `medcueq-${activeDoctor.prefix.toLowerCase()}-${mode}-${fromDate}`,
+        `${activeDoctor.name} — ${mode === "daily" ? "Daily" : "Monthly"} Report`,
+        `Period: ${fromDate} to ${toDate} | Records: ${pdfRows.length}`,
+        pdfRows
+      );
+      showToast(`PDF report downloaded (${pdfRows.length} records).`);
+      return;
+    }
+
     const rows = [
-      ["Token", "Patient", "Age/Gender", "Reason", "Date", "Started", "Completed", "Clinical Note"],
+      ["Token", "Patient", "Age/Gender", "Reason", "Date", "Started", "Completed", "Quick Doctor Note"],
       ...filtered.map((r) => [
         r.tokenNumber,
         r.patientName,
         `${r.ageLabel} · ${r.genderLabel}`,
         r.reason,
-        r.dateIso || "2026-12-27",
+        r.dateIso,
         r.startedAt,
         r.completedAt || "-",
         (r.note || "").replaceAll('"', '""'),
@@ -863,7 +972,17 @@ export default function DoctorPortalPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0 relative">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 relative">
+            {lastCompleted && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleUndoLastComplete}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#F5DFA1] bg-[#FEF7E2] px-3.5 text-[12px] font-bold text-[#9A6500] hover:bg-[#FCEEC5] cursor-pointer whitespace-nowrap"
+              >
+                <span>Undo {lastCompleted.tokenNumber}</span>
+              </button>
+            )}
             <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3 py-1.5 shadow-sm text-[12.5px] font-semibold text-[var(--text-primary)]">
               <ConnectionStatusPill connected={connected || !isLiveBackend} />
               <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
@@ -1501,7 +1620,7 @@ export default function DoctorPortalPage() {
 
             <button
               type="button"
-              onClick={() => handleExportCsv("monthly")}
+              onClick={() => handleExportCsv("monthly", "pdf")}
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F8B7E] to-[#12A394] text-[var(--text-on-primary)] px-3 py-2 text-[12px] font-semibold shadow-sm hover:brightness-105 transition-all shrink-0"
             >
               <Download className="w-3.5 h-3.5" />

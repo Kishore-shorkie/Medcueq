@@ -14,7 +14,8 @@ export async function POST(
     const { id } = await context.params;
     const body = await req.json().catch(() => ({}));
     const completeCurrent = body.completeCurrent !== false;
-    const token = await callNextToken(id, completeCurrent);
+    const note = typeof body.note === "string" ? body.note : undefined;
+    const token = await callNextToken(id, completeCurrent, note);
     return NextResponse.json(
       { token },
       { headers: { "Cache-Control": "no-store" } }

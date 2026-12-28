@@ -384,17 +384,14 @@ export default function DisplayBoardPage() {
             </span>
           </div>
 
-          {/* Giant Token + Initials + Doctor */}
+          {/* Giant Token + Doctor */}
           {nowServing ? (
             <div className="relative z-10 my-2 space-y-2">
-              <p className="text-[116px] lg:text-[132px] xl:text-[152px] font-black tracking-tight tabular-nums leading-[0.95] drop-shadow-sm">
+              <p className="text-[124px] lg:text-[142px] xl:text-[164px] font-black tracking-tight tabular-nums leading-[0.95] drop-shadow-sm">
                 {nowServing.tokenNumber}
               </p>
-              <p className="text-[38px] xl:text-[46px] font-bold tracking-wide text-white/95">
-                {privacyMode ? toInitials(nowServing.patientName) : nowServing.patientName}
-              </p>
-              <p className="inline-flex items-center justify-center gap-2 text-[20px] xl:text-[22px] font-semibold text-white/90 pt-1">
-                <User className="w-4.5 h-4.5 text-white/85" />
+              <p className="inline-flex items-center justify-center gap-2 text-[22px] xl:text-[26px] font-semibold text-white/95 pt-2">
+                <User className="w-5 h-5 text-white/85" />
                 <span>
                   {nowServing.doctorName} · {nowServing.cabin}
                 </span>

@@ -21,6 +21,7 @@ export async function POST(req: Request) {
       specialty: body.specialty,
       departmentId: body.departmentId,
       cabin: body.cabin,
+      prefix: typeof body.prefix === "string" ? body.prefix : undefined,
       avgConsultMin: body.avgConsultMin,
     });
     return NextResponse.json(

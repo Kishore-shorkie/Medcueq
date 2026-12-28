@@ -31,6 +31,7 @@ export interface Doctor {
   departmentCode?: string;
   departmentName?: string;
   cabin: string;
+  prefix?: string | null;
   status: DoctorStatus;
   avgConsultMin: number;
   currentToken?: Token | null;
@@ -57,6 +58,7 @@ export interface Token {
   patientGender?: string | null;
   opNumber?: string | null;
   reason: string | null;
+  note?: string | null;
   priority: TokenPriority;
   status: TokenStatus;
   recallCount: number;

@@ -9,7 +9,7 @@ export function StepProgressHeader({
   title,
   subtitle,
   showBrand = false,
-  stepLabel,
+  showLogoWithBack = false,
   onBack,
   dark = false,
 }: {
@@ -18,19 +18,17 @@ export function StepProgressHeader({
   title?: string;
   subtitle?: string;
   showBrand?: boolean;
+  showLogoWithBack?: boolean;
   stepLabel?: string;
   onBack?: () => void;
   dark?: boolean;
 }) {
   const prefersReduced = useReducedMotion();
   const progress = Math.min(1, Math.max(0.05, step / total));
-  const label =
-    stepLabel ??
-    `STEP ${String(step).padStart(2, "0")} OF ${String(total).padStart(2, "0")}`;
 
   return (
     <div className="flex w-full flex-col gap-[10px]">
-      <div className="flex min-h-[28px] items-center justify-between">
+      <div className="flex min-h-[32px] items-center justify-between gap-2">
         {showBrand ? (
           <img
             src="/images/medcueq-logo.png"
@@ -38,30 +36,31 @@ export function StepProgressHeader({
             className="h-[40px] w-auto object-contain"
           />
         ) : onBack ? (
-          <motion.button
-            type="button"
-            onClick={onBack}
-            aria-label="Go back"
-            whileTap={prefersReduced ? undefined : { scale: 0.92 }}
-            className={`inline-flex min-h-[44px] min-w-[44px] -ms-3 -my-2 items-center justify-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
-              dark
-                ? "text-white hover:bg-white/15 focus-visible:ring-white"
-                : "text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
-            }`}
-          >
-            <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2.2} />
-          </motion.button>
+          <div className="flex items-center gap-1.5">
+            <motion.button
+              type="button"
+              onClick={onBack}
+              aria-label="Go back"
+              whileTap={prefersReduced ? undefined : { scale: 0.92 }}
+              className={`inline-flex min-h-[44px] min-w-[44px] -ms-3 -my-2 items-center justify-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                dark
+                  ? "text-white hover:bg-white/15 focus-visible:ring-white"
+                  : "text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+              }`}
+            >
+              <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2.2} />
+            </motion.button>
+            {showLogoWithBack && (
+              <img
+                src="/images/medcueq-logo.png"
+                alt="MedcueQ"
+                className="h-[34px] w-auto object-contain"
+              />
+            )}
+          </div>
         ) : (
           <span className="h-[18px] w-[18px]" />
         )}
-
-        <span
-          className={`text-[11px] font-semibold tracking-wide whitespace-nowrap ${
-            dark ? "text-[var(--bg-highlight)]" : "text-[var(--text-muted)]"
-          }`}
-        >
-          {label}
-        </span>
       </div>
 
       {!dark && (

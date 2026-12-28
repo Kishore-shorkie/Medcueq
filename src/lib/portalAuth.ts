@@ -19,6 +19,7 @@ export interface PatientReportRow {
   doctorName: string;
   cabin: string;
   reason: string;
+  note?: string;
   dateIso: string;
   completedAt: string;
   status: "Completed" | "Skipped" | "Waiting";
@@ -245,21 +246,53 @@ export function downloadExcelReport(
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;");
 
-  const tableRows = rows
-    .map(
-      (r) => `
+  // Partition rows doctor-wise so each doctor's patients are grouped together
+  const grouped = new Map<string, PatientReportRow[]>();
+  for (const r of rows) {
+    const key = r.doctorName || "Unassigned";
+    const list = grouped.get(key) ?? [];
+    list.push(r);
+    grouped.set(key, list);
+  }
+
+  const sections = Array.from(grouped.entries())
+    .map(([doctorName, docRows]) => {
+      const tableRows = docRows
+        .map(
+          (r) => `
       <tr>
         <td>${escapeHtml(r.token)}</td>
         <td>${escapeHtml(r.patientName)}</td>
-        <td>${escapeHtml(r.doctorName)}</td>
         <td>${escapeHtml(r.cabin)}</td>
         <td>${escapeHtml(r.reason)}</td>
+        <td>${escapeHtml(r.note || "—")}</td>
         <td>${escapeHtml(r.dateIso)}</td>
         <td>${escapeHtml(r.completedAt)}</td>
         <td>${r.waitMin} min</td>
         <td>${escapeHtml(r.status)}</td>
       </tr>`
-    )
+        )
+        .join("");
+
+      return `
+        <h3 style="margin-top:16px;color:#17365d;">${escapeHtml(doctorName)} (${docRows.length} patients)</h3>
+        <table border="1" cellspacing="0" cellpadding="6">
+          <thead>
+            <tr style="background:#0E74E8;color:#FFFFFF;font-weight:bold;">
+              <th>Token</th>
+              <th>Patient</th>
+              <th>Cabin</th>
+              <th>Reason</th>
+              <th>Quick Doctor Note</th>
+              <th>Date</th>
+              <th>Completed At</th>
+              <th>Wait Time</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>${tableRows}</tbody>
+        </table>`;
+    })
     .join("");
 
   const html = `
@@ -269,22 +302,7 @@ export function downloadExcelReport(
       <head><meta charset="utf-8" /></head>
       <body>
         <h2>${escapeHtml(title)}</h2>
-        <table border="1" cellspacing="0" cellpadding="6">
-          <thead>
-            <tr style="background:#0E74E8;color:#FFFFFF;font-weight:bold;">
-              <th>Token</th>
-              <th>Patient</th>
-              <th>Doctor</th>
-              <th>Cabin</th>
-              <th>Reason</th>
-              <th>Date</th>
-              <th>Completed At</th>
-              <th>Wait Time</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>${tableRows}</tbody>
-        </table>
+        ${sections || "<p>No records matched this filter.</p>"}
       </body>
     </html>`;
 
@@ -298,7 +316,7 @@ export function downloadExcelReport(
 }
 
 /**
- * Generates a valid single-page PDF 1.4 file directly in the browser without external dependencies.
+ * Generates a valid PDF 1.4 file directly in the browser, partitioned doctor-wise with Quick Doctor Notes.
  */
 export function downloadPdfReport(
   filename: string,
@@ -313,17 +331,38 @@ export function downloadPdfReport(
       .replaceAll("(", "\\(")
       .replaceAll(")", "\\)");
 
+  const grouped = new Map<string, PatientReportRow[]>();
+  for (const r of rows) {
+    const key = r.doctorName || "Unassigned";
+    const list = grouped.get(key) ?? [];
+    list.push(r);
+    grouped.set(key, list);
+  }
+
   const lines: string[] = [
-    `BT /F2 15 Tf 42 752 Td (${escapePdfText(title)}) Tj ET`,
-    `BT /F1 9 Tf 42 735 Td (${escapePdfText(subtitle)}) Tj ET`,
-    `BT /F2 9 Tf 42 708 Td (Token     Patient          Doctor         Cabin     Date         Wait   Status) Tj ET`,
+    `BT /F2 15 Tf 36 756 Td (${escapePdfText(title)}) Tj ET`,
+    `BT /F1 9 Tf 36 740 Td (${escapePdfText(subtitle)}) Tj ET`,
   ];
 
-  let y = 692;
-  for (const row of rows.slice(0, 34)) {
-    const line = `${row.token.padEnd(9)} ${row.patientName.slice(0, 15).padEnd(16)} ${row.doctorName.slice(0, 13).padEnd(14)} ${row.cabin.slice(0, 8).padEnd(9)} ${row.dateIso}   ${String(row.waitMin).padStart(2)}m    ${row.status}`;
-    lines.push(`BT /F1 8.5 Tf 42 ${y} Td (${escapePdfText(line)}) Tj ET`);
-    y -= 16;
+  let y = 716;
+  for (const [doctorName, docRows] of grouped.entries()) {
+    if (y < 60) break;
+    lines.push(
+      `BT /F2 10.5 Tf 36 ${y} Td (${escapePdfText(`${doctorName} (${docRows.length} patients)`)}) Tj ET`
+    );
+    y -= 14;
+    lines.push(
+      `BT /F2 8 Tf 36 ${y} Td (Token    Patient         Cabin    Date       Wait  Status     Doctor Note) Tj ET`
+    );
+    y -= 13;
+    for (const row of docRows) {
+      if (y < 42) break;
+      const noteSnippet = (row.note || "-").replace(/\s+/g, " ").slice(0, 26);
+      const line = `${row.token.padEnd(8)} ${row.patientName.slice(0, 14).padEnd(15)} ${row.cabin.slice(0, 7).padEnd(8)} ${row.dateIso} ${String(row.waitMin).padStart(2)}m   ${row.status.padEnd(10)} ${noteSnippet}`;
+      lines.push(`BT /F1 7.5 Tf 36 ${y} Td (${escapePdfText(line)}) Tj ET`);
+      y -= 13;
+    }
+    y -= 10;
   }
 
   const streamContent = lines.join("\n");
