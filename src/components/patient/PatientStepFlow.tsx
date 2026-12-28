@@ -174,6 +174,15 @@ export function PatientStepFlow() {
     }
   };
 
+  // Keep the inbuilt glassy Back button 100% in sync with the phone's hardware Back stack
+  const goBack = (fallback: FlowStep) => {
+    if (typeof window !== "undefined" && window.history.state?.step) {
+      window.history.back();
+    } else {
+      goToStep(fallback, true);
+    }
+  };
+
   const handleClearSavedProfile = () => {
     setPatientName("");
     setPatientPhone("");
@@ -207,6 +216,23 @@ export function PatientStepFlow() {
   }, []);
 
   // Restore saved token & last patient details from localStorage
+  // Auto-clear savedToken once completed, skipped, or from a previous day
+  // (keep it while actively on Step 05 so the Visit Completed screen stays visible)
+  useEffect(() => {
+    if (!savedToken || !isLiveBackend || !snapshot || step === "live") return;
+    const match = snapshot.tokens.find(
+      (t) => t.tokenNumber.toUpperCase() === savedToken.toUpperCase()
+    );
+    if (!match || match.status === "completed" || match.status === "skipped") {
+      try {
+        window.localStorage.removeItem(ACTIVE_TOKEN_KEY);
+      } catch {
+        // Ignore storage error
+      }
+      setSavedToken(null);
+    }
+  }, [savedToken, isLiveBackend, snapshot, step]);
+
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(ACTIVE_TOKEN_KEY);
@@ -258,7 +284,12 @@ export function PatientStepFlow() {
         departmentId: d.departmentId,
         departmentName: d.departmentName || "General OPD",
         departmentTag: tagFromDepartment(d.departmentName || d.specialty),
-        experience: `${d.status === "active" ? "Available now" : "On break"}`,
+        experience:
+          d.status === "active"
+            ? "Available now"
+            : d.status === "break"
+              ? "On break"
+              : "Offline",
         cabin: d.cabin,
         waitRange: `${Math.max(5, eta - 3)}–${eta + 5} min`,
         etaMin: eta,
@@ -292,8 +323,9 @@ export function PatientStepFlow() {
   }, [doctorOptions, searchQuery, selectedChip, sortByShortest]);
 
   const fastestDoctorId = useMemo(() => {
-    if (doctorOptions.length === 0) return "";
-    return [...doctorOptions].sort((a, b) => a.etaMin - b.etaMin)[0].id;
+    const available = doctorOptions.filter((d) => d.isAvailable);
+    if (available.length === 0) return "";
+    return [...available].sort((a, b) => a.etaMin - b.etaMin)[0].id;
   }, [doctorOptions]);
 
   const selectedDoctor =
@@ -611,7 +643,7 @@ export function PatientStepFlow() {
 
   return (
     <div className="medicueq-backdrop min-h-dvh overflow-x-hidden">
-      <div className="medicueq-shell flex flex-col">
+      <div className="medicueq-shell flex flex-col overflow-hidden">
         <AnimatePresence mode="wait" initial={false}>
           {/* STEP 01 · Clinic Landing */}
           {step === "landing" && (
@@ -626,21 +658,21 @@ export function PatientStepFlow() {
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
-              className="relative flex min-h-full flex-1 flex-col justify-between overflow-hidden pb-[14px] pt-[12px]"
+              className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden pb-[12px] pt-[12px]"
             >
-              <div className="flex flex-col">
-                {/* Top Brand & Progress Header */}
-                <div className="px-[20px]">
-                  <StepProgressHeader step={1} total={5} showBrand />
+              <div className="flex min-h-0 flex-1 flex-col">
+                {/* Top Brand Header (progress bar removed on Landing) */}
+                <div className="shrink-0 px-[20px]">
+                  <StepProgressHeader step={1} total={5} showBrand hideProgress />
                 </div>
 
-                {/* Hero: Hospital Building (Left) + Clinic Title & Open Now (Right) */}
-                <div className="relative mt-[8px] flex items-center justify-between pr-[18px]">
-                  <div className="-ml-[4px] shrink-0">
+                {/* Hero: Hospital Building (Left, nudged up) + Clinic Title & Open Now (Right, near top) */}
+                <div className="relative -mt-[6px] flex shrink-0 items-start justify-between pr-[18px]">
+                  <div className="-ml-[4px] -mt-[8px] shrink-0">
                     <HospitalHeroIllustration />
                   </div>
 
-                  <div className="flex flex-1 flex-col items-center text-center">
+                  <div className="mt-[6px] flex flex-1 flex-col items-center text-center">
                     <h1 className="text-balance text-[22px] font-extrabold leading-[1.15] tracking-tight text-[var(--text-primary)]">
                       {bookingStatus.clinicName || "Apollo City OPD"}
                     </h1>
@@ -671,9 +703,9 @@ export function PatientStepFlow() {
                   </div>
                 </div>
 
-                {/* Live Queue Card */}
-                <div className="px-[16px] -mt-[12px] relative z-10">
-                  <div className="medicueq-card flex w-full flex-col gap-[10px] p-[14px]">
+                {/* Live Queue Card (flexes to fill remaining phone height) */}
+                <div className="relative z-10 -mt-[12px] flex min-h-0 flex-1 flex-col px-[16px]">
+                  <div className="medicueq-card flex min-h-0 flex-1 w-full flex-col gap-[10px] p-[14px]">
                     <div className="flex items-center justify-between">
                       <h2 className="inline-flex items-center gap-[7px] text-[16px] font-bold text-[var(--text-primary)]">
                         <Users
@@ -700,7 +732,7 @@ export function PatientStepFlow() {
                       </div>
                     ) : (
                       <>
-                        <div className="no-scrollbar flex max-h-[192px] flex-col gap-[8px] overflow-y-auto pe-0.5">
+                        <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto pe-0.5">
                           {landingDoctors.map((doc) => {
                             const isSelected = activeLandingDoctor?.id === doc.id;
                             return (
@@ -713,15 +745,15 @@ export function PatientStepFlow() {
                                   setSelectedLandingDocId(doc.id);
                                   setSelectedDoctorId(doc.id);
                                 }}
-                                className={`flex w-full items-center justify-between rounded-[14px] px-[10px] py-[9px] text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                                className={`flex w-full items-center justify-between gap-[6px] rounded-[14px] px-[9px] py-[9px] text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
                                   isSelected
                                     ? "border border-[#bfe9dc] border-l-[4px] border-l-[#1b998b] bg-[#e5f5f0]"
                                     : "border border-[#e6eff5] bg-[#f4f8fb] hover:bg-[#edf5f9]"
                                 }`}
                               >
-                                <div className="flex min-w-0 items-center gap-[9px]">
+                                <div className="flex min-w-0 flex-1 items-center gap-[8px]">
                                   <div
-                                    className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full ${
+                                    className={`flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full ${
                                       isSelected
                                         ? "bg-[#c5ede2] text-[#177e70]"
                                         : "bg-[#dceafa] text-[#3478c8]"
@@ -729,42 +761,42 @@ export function PatientStepFlow() {
                                   >
                                     <Stethoscope
                                       aria-hidden="true"
-                                      className="h-[17px] w-[17px]"
+                                      className="h-[16px] w-[16px]"
                                     />
                                   </div>
                                   <div className="min-w-0">
-                                    <p className="truncate text-[13.5px] font-bold text-[var(--text-primary)]">
+                                    <p className="truncate text-[13px] font-bold leading-snug text-[var(--text-primary)]">
                                       {doc.name}
                                     </p>
-                                    <p className="text-[11px] font-medium text-[var(--text-secondary)]">
+                                    <p className="truncate text-[10.5px] font-medium text-[var(--text-secondary)]">
                                       {doc.series}
                                     </p>
                                   </div>
                                 </div>
 
-                                <div className="flex items-center gap-[10px]">
-                                  <div className="border-s border-[var(--border-subtle)] ps-[10px] text-left">
-                                    <p className="text-[10px] font-medium text-[var(--text-muted)]">
+                                <div className="flex shrink-0 items-center gap-[8px]">
+                                  <div className="border-s border-[var(--border-subtle)] ps-[8px] text-left">
+                                    <p className="whitespace-nowrap text-[9.5px] font-medium text-[var(--text-muted)]">
                                       {doc.statusLabel}
                                     </p>
-                                    <p className="text-[16px] font-extrabold leading-tight text-[var(--text-primary)] tabular-nums">
+                                    <p className="whitespace-nowrap text-[15px] font-extrabold leading-tight text-[var(--text-primary)] tabular-nums">
                                       {doc.token}
                                     </p>
                                   </div>
 
                                   <span
-                                    className={`inline-flex items-center gap-[4px] rounded-full px-[9px] py-[5px] text-[11px] font-semibold tabular-nums whitespace-nowrap ${
+                                    className={`inline-flex shrink-0 items-center gap-[3px] rounded-full px-[8px] py-[4px] text-[10.5px] font-semibold tabular-nums whitespace-nowrap ${
                                       isSelected
                                         ? "bg-[#c7eee3] text-[#176b5e]"
                                         : "bg-[#e4effa] text-[#285a99]"
                                     }`}
                                   >
                                     {doc.isServing ? (
-                                      <Users aria-hidden="true" className="h-[12px] w-[12px]" />
+                                      <Users aria-hidden="true" className="h-[11px] w-[11px]" />
                                     ) : (
-                                      <Clock aria-hidden="true" className="h-[12px] w-[12px]" />
+                                      <Clock aria-hidden="true" className="h-[11px] w-[11px]" />
                                     )}
-                                    {doc.etaMin} min
+                                    {doc.etaMin}m
                                   </span>
                                 </div>
                               </motion.button>
@@ -813,7 +845,7 @@ export function PatientStepFlow() {
               </div>
 
               {/* Bottom: Original stacked Token Badge + Heading + clickable Track Live Queue pill + Get Your Token + Clinic Details */}
-              <div className="my-auto flex flex-col items-center px-[18px] pt-[14px]">
+              <div className="shrink-0 flex flex-col items-center px-[18px] pt-[10px]">
                 <div className="scale-90">
                   <TokenStarBadge />
                 </div>
@@ -828,9 +860,9 @@ export function PatientStepFlow() {
                     className="mt-[4px] flex flex-col items-center gap-[8px] text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl px-2 py-1"
                   >
                     <span className="text-[15.5px] font-bold text-[var(--text-primary)] leading-tight">
-                      Resume token {savedToken}?
+                      Resume token?
                     </span>
-                    <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-info)] bg-[var(--bg-selected-card)] px-3.5 text-[12px] font-bold text-[var(--text-brand)] shadow-xs transition-colors hover:bg-[#dceeff]">
+                    <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#79cfb9] bg-[#e5f5f0] px-3.5 text-[12px] font-bold text-[#0f5d48] shadow-xs transition-colors hover:bg-[#d5f0e8]">
                       <span>Track live queue status</span>
                       <ChevronRight aria-hidden="true" className="h-[14px] w-[14px]" />
                     </span>
@@ -843,7 +875,7 @@ export function PatientStepFlow() {
                     <span className="text-[15.5px] font-bold text-[var(--text-primary)] leading-tight">
                       Already have a token?
                     </span>
-                    <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-info)] bg-[var(--bg-selected-card)] px-3.5 text-[12px] font-bold text-[var(--text-brand)] shadow-xs transition-colors hover:bg-[#dceeff]">
+                    <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#79cfb9] bg-[#e5f5f0] px-3.5 text-[12px] font-bold text-[#0f5d48] shadow-xs transition-colors hover:bg-[#d5f0e8]">
                       <span>Track live queue status</span>
                       <ChevronRight aria-hidden="true" className="h-[14px] w-[14px]" />
                     </span>
@@ -910,16 +942,16 @@ export function PatientStepFlow() {
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
-              className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[20px] pt-[16px]"
+              className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-[20px] pb-[14px] pt-[14px]"
             >
-              <div className="flex flex-col gap-[12px]">
+              <div className="flex min-h-0 flex-1 flex-col gap-[10px]">
                 <StepProgressHeader
                   step={2}
                   total={5}
                   title="Select Doctor"
                   subtitle="Choose your preferred doctor to continue."
                   showLogoWithBack
-                  onBack={() => goToStep("landing")}
+                  onBack={() => goBack("landing")}
                 />
 
                 {/* Search bar */}
@@ -1005,8 +1037,8 @@ export function PatientStepFlow() {
                   </button>
                 </div>
 
-                {/* Doctor cards (internally scrollable, scrollbar hidden) */}
-                <div className="no-scrollbar flex max-h-[380px] flex-col gap-[10px] overflow-y-auto pb-1">
+                {/* Doctor cards (flexes to fill remaining height, scrollbar hidden) */}
+                <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[10px] overflow-y-auto pb-1">
                   {loading && !snapshot ? (
                     [1, 2, 3].map((i) => (
                       <div
@@ -1123,7 +1155,7 @@ export function PatientStepFlow() {
               </div>
 
               {/* Bottom Continue Button & Help Pill */}
-              <div className="mt-3 flex flex-col items-center gap-[8px]">
+              <div className="mt-2 shrink-0 flex flex-col items-center gap-[6px]">
                 <motion.button
                   type="button"
                   whileTap={tapSpring}
@@ -1159,20 +1191,20 @@ export function PatientStepFlow() {
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
-              className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[20px] pt-[16px]"
+              className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-[20px] pb-[14px] pt-[14px]"
             >
               <form
                 noValidate
                 onSubmit={handleRegistrationSubmit}
-                className="flex flex-1 flex-col justify-between gap-[14px]"
+                className="flex min-h-0 flex-1 flex-col gap-[10px]"
               >
-                <div className="flex flex-col gap-[12px]">
+                <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[12px] overflow-y-auto pb-1">
                   <StepProgressHeader
                     step={3}
                     total={5}
                     title="Patient Registration"
                     subtitle="Choose how you want to register."
-                    onBack={() => goToStep("doctor")}
+                    onBack={() => goBack("doctor")}
                   />
 
                   {/* Segmented Horizontal Toggle: New Patient / Existing Patient */}
@@ -1640,7 +1672,7 @@ export function PatientStepFlow() {
                   step={4}
                   total={5}
                   title="Token Confirmed"
-                  onBack={() => goToStep("register")}
+                  onBack={() => goBack("landing")}
                 />
 
                 {/* Celebratory Mint Checkmark Ring with SVG Stroke-Draw */}
@@ -1882,7 +1914,7 @@ export function PatientStepFlow() {
                       })
                     : undefined
                 }
-                onBack={() => goToStep("confirmed")}
+                onBack={() => goBack("confirmed")}
                 onDone={() => {
                   try {
                     window.localStorage.removeItem(ACTIVE_TOKEN_KEY);

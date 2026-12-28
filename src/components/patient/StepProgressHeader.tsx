@@ -10,6 +10,7 @@ export function StepProgressHeader({
   subtitle,
   showBrand = false,
   showLogoWithBack = false,
+  hideProgress = false,
   onBack,
   dark = false,
 }: {
@@ -19,6 +20,7 @@ export function StepProgressHeader({
   subtitle?: string;
   showBrand?: boolean;
   showLogoWithBack?: boolean;
+  hideProgress?: boolean;
   stepLabel?: string;
   onBack?: () => void;
   dark?: boolean;
@@ -28,7 +30,7 @@ export function StepProgressHeader({
 
   return (
     <div className="flex w-full flex-col gap-[10px]">
-      <div className="flex min-h-[32px] items-center justify-between gap-2">
+      <div className="flex min-h-[36px] items-center justify-between gap-2">
         {showBrand ? (
           <img
             src="/images/medcueq-logo.png"
@@ -36,16 +38,16 @@ export function StepProgressHeader({
             className="h-[40px] w-auto object-contain"
           />
         ) : onBack ? (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <motion.button
               type="button"
               onClick={onBack}
               aria-label="Go back"
               whileTap={prefersReduced ? undefined : { scale: 0.92 }}
-              className={`inline-flex min-h-[44px] min-w-[44px] -ms-3 -my-2 items-center justify-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+              className={`inline-flex h-[42px] w-[42px] items-center justify-center rounded-full border backdrop-blur-md shadow-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
                 dark
-                  ? "text-white hover:bg-white/15 focus-visible:ring-white"
-                  : "text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                  ? "border-white/25 bg-white/15 text-white hover:bg-white/25 focus-visible:ring-white"
+                  : "border-white/75 bg-white/55 text-[var(--text-primary)] hover:bg-white/80"
               }`}
             >
               <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2.2} />
@@ -62,21 +64,6 @@ export function StepProgressHeader({
           <span className="h-[18px] w-[18px]" />
         )}
       </div>
-
-      {!dark && (
-        <div className="h-[4px] w-full overflow-hidden rounded-full bg-[var(--border-subtle)]">
-          <motion.div
-            className="h-full w-full origin-left rounded-full bg-[var(--bg-primary)]"
-            initial={false}
-            animate={{ scaleX: progress }}
-            transition={
-              prefersReduced
-                ? { duration: 0 }
-                : { type: "spring", bounce: 0, duration: 0.3 }
-            }
-          />
-        </div>
-      )}
 
       {(title || subtitle) && (
         <div className="flex flex-col gap-[4px]">

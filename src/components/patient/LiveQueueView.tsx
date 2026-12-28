@@ -668,9 +668,9 @@ export function LiveQueueView({
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}
-      className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[20px] pt-[16px]"
+      className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-[20px] pb-[14px] pt-[14px]"
     >
-      <div className="flex flex-col gap-[12px]">
+      <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[12px] overflow-y-auto pb-1">
         <StepProgressHeader
           step={5}
           total={5}

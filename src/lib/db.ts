@@ -360,12 +360,19 @@ export async function issueToken(input: IssueTokenInput): Promise<Token> {
     }
   }
 
+  // Derive a single easy-to-remember English letter per doctor (e.g., "Dr. Ananya" -> "A")
+  const deriveDoctorLetter = (name: string): string => {
+    const cleaned = name.replace(/^\s*dr\.?\s+/i, "").trim().toUpperCase();
+    const match = cleaned.match(/[A-Z]/);
+    return match ? match[0] : "";
+  };
+
   let tokenNumber = "";
   let tokenPrefix = dept.code;
   if (assignedDoctorId) {
     const docForPrefix = await prisma.doctor.findUnique({
       where: { id: assignedDoctorId },
-      select: { prefix: true },
+      select: { name: true, prefix: true },
     });
     const cleanPrefix = docForPrefix?.prefix
       ?.trim()
@@ -374,6 +381,8 @@ export async function issueToken(input: IssueTokenInput): Promise<Token> {
       .slice(0, 6);
     if (cleanPrefix) {
       tokenPrefix = cleanPrefix;
+    } else if (docForPrefix?.name) {
+      tokenPrefix = deriveDoctorLetter(docForPrefix.name) || dept.code;
     }
   }
 
@@ -386,7 +395,16 @@ export async function issueToken(input: IssueTokenInput): Promise<Token> {
           _max: { sequence: true },
         });
         const nextSeq = (maxAgg._max.sequence ?? 0) + 1;
-        const nextNumber = `${tokenPrefix}-${String(nextSeq).padStart(3, "0")}`;
+
+        // Per-doctor display sequence so each doctor starts cleanly at A-001, R-001, etc.
+        let displaySeq = nextSeq;
+        if (assignedDoctorId) {
+          const docCount = await tx.token.count({
+            where: { doctorId: assignedDoctorId, dayKey },
+          });
+          displaySeq = docCount + 1;
+        }
+        const nextNumber = `${tokenPrefix}-${String(displaySeq).padStart(3, "0")}`;
 
         return tx.token.create({
           data: {
