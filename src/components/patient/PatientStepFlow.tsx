@@ -713,15 +713,15 @@ export function PatientStepFlow() {
                                   setSelectedLandingDocId(doc.id);
                                   setSelectedDoctorId(doc.id);
                                 }}
-                                className={`flex w-full items-center justify-between rounded-[14px] px-[10px] py-[9px] text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                                className={`flex w-full items-center justify-between gap-[6px] rounded-[14px] px-[9px] py-[9px] text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
                                   isSelected
                                     ? "border border-[#bfe9dc] border-l-[4px] border-l-[#1b998b] bg-[#e5f5f0]"
                                     : "border border-[#e6eff5] bg-[#f4f8fb] hover:bg-[#edf5f9]"
                                 }`}
                               >
-                                <div className="flex min-w-0 items-center gap-[9px]">
+                                <div className="flex min-w-0 flex-1 items-center gap-[8px]">
                                   <div
-                                    className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full ${
+                                    className={`flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full ${
                                       isSelected
                                         ? "bg-[#c5ede2] text-[#177e70]"
                                         : "bg-[#dceafa] text-[#3478c8]"
@@ -729,42 +729,42 @@ export function PatientStepFlow() {
                                   >
                                     <Stethoscope
                                       aria-hidden="true"
-                                      className="h-[17px] w-[17px]"
+                                      className="h-[16px] w-[16px]"
                                     />
                                   </div>
                                   <div className="min-w-0">
-                                    <p className="truncate text-[13.5px] font-bold text-[var(--text-primary)]">
+                                    <p className="truncate text-[13px] font-bold leading-snug text-[var(--text-primary)]">
                                       {doc.name}
                                     </p>
-                                    <p className="text-[11px] font-medium text-[var(--text-secondary)]">
+                                    <p className="truncate text-[10.5px] font-medium text-[var(--text-secondary)]">
                                       {doc.series}
                                     </p>
                                   </div>
                                 </div>
 
-                                <div className="flex items-center gap-[10px]">
-                                  <div className="border-s border-[var(--border-subtle)] ps-[10px] text-left">
-                                    <p className="text-[10px] font-medium text-[var(--text-muted)]">
+                                <div className="flex shrink-0 items-center gap-[8px]">
+                                  <div className="border-s border-[var(--border-subtle)] ps-[8px] text-left">
+                                    <p className="whitespace-nowrap text-[9.5px] font-medium text-[var(--text-muted)]">
                                       {doc.statusLabel}
                                     </p>
-                                    <p className="text-[16px] font-extrabold leading-tight text-[var(--text-primary)] tabular-nums">
+                                    <p className="whitespace-nowrap text-[15px] font-extrabold leading-tight text-[var(--text-primary)] tabular-nums">
                                       {doc.token}
                                     </p>
                                   </div>
 
                                   <span
-                                    className={`inline-flex items-center gap-[4px] rounded-full px-[9px] py-[5px] text-[11px] font-semibold tabular-nums whitespace-nowrap ${
+                                    className={`inline-flex shrink-0 items-center gap-[3px] rounded-full px-[8px] py-[4px] text-[10.5px] font-semibold tabular-nums whitespace-nowrap ${
                                       isSelected
                                         ? "bg-[#c7eee3] text-[#176b5e]"
                                         : "bg-[#e4effa] text-[#285a99]"
                                     }`}
                                   >
                                     {doc.isServing ? (
-                                      <Users aria-hidden="true" className="h-[12px] w-[12px]" />
+                                      <Users aria-hidden="true" className="h-[11px] w-[11px]" />
                                     ) : (
-                                      <Clock aria-hidden="true" className="h-[12px] w-[12px]" />
+                                      <Clock aria-hidden="true" className="h-[11px] w-[11px]" />
                                     )}
-                                    {doc.etaMin} min
+                                    {doc.etaMin}m
                                   </span>
                                 </div>
                               </motion.button>
