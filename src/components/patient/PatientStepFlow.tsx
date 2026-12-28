@@ -258,7 +258,12 @@ export function PatientStepFlow() {
         departmentId: d.departmentId,
         departmentName: d.departmentName || "General OPD",
         departmentTag: tagFromDepartment(d.departmentName || d.specialty),
-        experience: `${d.status === "active" ? "Available now" : "On break"}`,
+        experience:
+          d.status === "active"
+            ? "Available now"
+            : d.status === "break"
+              ? "On break"
+              : "Offline",
         cabin: d.cabin,
         waitRange: `${Math.max(5, eta - 3)}–${eta + 5} min`,
         etaMin: eta,
