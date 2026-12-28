@@ -1190,14 +1190,14 @@ export function PatientStepFlow() {
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
-              className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-[20px] pb-[14px] pt-[14px]"
+              className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-[18px] pb-[10px] pt-[10px]"
             >
               <form
                 noValidate
                 onSubmit={handleRegistrationSubmit}
-                className="flex min-h-0 flex-1 flex-col gap-[10px]"
+                className="flex min-h-0 flex-1 flex-col gap-[8px]"
               >
-                <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[12px] overflow-y-auto pb-1">
+                <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto pb-1">
                   <StepProgressHeader
                     step={3}
                     total={5}
@@ -1225,7 +1225,7 @@ export function PatientStepFlow() {
                             setPatientType(tab.key);
                             setFieldErrors({});
                           }}
-                          className={`relative flex min-h-[44px] items-center justify-center gap-[8px] rounded-[14px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                          className={`relative flex min-h-[40px] items-center justify-center gap-[8px] rounded-[14px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
                             active
                               ? "text-[var(--text-primary)]"
                               : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -1270,7 +1270,7 @@ export function PatientStepFlow() {
                             ? { duration: 0 }
                             : { type: "spring", bounce: 0, duration: 0.24 }
                         }
-                        className="medicueq-card flex flex-col gap-[12px] p-[16px]"
+                        className="medicueq-card flex flex-col gap-[8px] p-[12px]"
                       >
                     <div className="flex items-center gap-[10px]">
                       <div className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-[#e6f3fa] text-[var(--text-brand)]">
@@ -1555,7 +1555,7 @@ export function PatientStepFlow() {
                     )}
 
                     {/* Reason for Visit */}
-                    <div className="flex flex-col gap-[8px]">
+                    <div className="flex flex-col gap-[6px]">
                       <label
                         htmlFor="visit-reason"
                         className="inline-flex items-center gap-[6px] text-[12px] font-semibold text-[var(--text-primary)]"
@@ -1564,7 +1564,7 @@ export function PatientStepFlow() {
                         <span>Reason for Visit *</span>
                       </label>
 
-                      <div className="flex flex-wrap gap-[7px]">
+                      <div className="no-scrollbar flex flex-nowrap gap-[6px] overflow-x-auto pb-0.5">
                         {REASON_PRESETS.map((preset) => {
                           const PresetIcon = preset.icon;
                           const active =
