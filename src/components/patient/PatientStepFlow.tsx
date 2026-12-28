@@ -1288,7 +1288,7 @@ export function PatientStepFlow() {
                     <div className="flex flex-col gap-[5px]">
                       <label
                         htmlFor="patient-name"
-                        className="text-[12px] font-semibold text-[var(--text-primary)]"
+                        className="text-[12px] font-bold text-[var(--text-primary)]"
                       >
                         Patient Name *
                       </label>
@@ -1322,7 +1322,7 @@ export function PatientStepFlow() {
                         <div className="flex flex-col gap-[5px]">
                           <label
                             htmlFor="patient-phone"
-                            className="text-[12px] font-semibold text-[var(--text-primary)]"
+                            className="text-[12px] font-bold text-[var(--text-primary)]"
                           >
                             Phone Number *
                           </label>
@@ -1358,7 +1358,7 @@ export function PatientStepFlow() {
                           <div className="flex flex-col gap-[5px]">
                             <label
                               htmlFor="patient-age"
-                              className="text-[12px] font-semibold text-[var(--text-primary)]"
+                              className="text-[12px] font-bold text-[var(--text-primary)]"
                             >
                               Age *
                             </label>
@@ -1391,7 +1391,7 @@ export function PatientStepFlow() {
                           <div className="flex flex-col gap-[5px]">
                             <span
                               id="patient-gender-label"
-                              className="text-[12px] font-semibold text-[var(--text-primary)]"
+                              className="text-[12px] font-bold text-[var(--text-primary)]"
                             >
                               Gender
                             </span>
@@ -1441,7 +1441,7 @@ export function PatientStepFlow() {
                           <div className="flex flex-col gap-[5px]">
                             <label
                               htmlFor="op-number"
-                              className="text-[12px] font-semibold text-[var(--text-primary)]"
+                              className="text-[12px] font-bold text-[var(--text-primary)]"
                             >
                               OP Number *
                             </label>
@@ -1470,7 +1470,7 @@ export function PatientStepFlow() {
                           <div className="flex flex-col gap-[5px]">
                             <label
                               htmlFor="existing-age"
-                              className="text-[12px] font-semibold text-[var(--text-primary)]"
+                              className="text-[12px] font-bold text-[var(--text-primary)]"
                             >
                               Age *
                             </label>
@@ -1504,7 +1504,7 @@ export function PatientStepFlow() {
                         <div className="flex flex-col gap-[5px]">
                           <label
                             htmlFor="existing-phone"
-                            className="text-[12px] font-semibold text-[var(--text-primary)]"
+                            className="text-[12px] font-bold text-[var(--text-primary)]"
                           >
                             Phone Number *
                           </label>
@@ -1541,7 +1541,7 @@ export function PatientStepFlow() {
                     <div className="flex flex-col gap-[6px]">
                       <label
                         htmlFor="visit-reason"
-                        className="inline-flex items-center gap-[6px] text-[12px] font-semibold text-[var(--text-primary)]"
+                        className="inline-flex items-center gap-[6px] text-[12px] font-bold text-[var(--text-primary)]"
                       >
                         <ClipboardList aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
                         <span>Reason for Visit *</span>

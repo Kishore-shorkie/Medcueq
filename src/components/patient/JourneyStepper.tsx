@@ -4,15 +4,24 @@ import { motion, useReducedMotion } from "motion/react";
 
 export type LiveQueueStage = "waiting" | "next" | "turn" | "completed";
 
-export function JourneyStepper({ stage }: { stage: LiveQueueStage }) {
+export function JourneyStepper({
+  stage,
+  patientsAhead,
+}: {
+  stage: LiveQueueStage;
+  patientsAhead?: number;
+}) {
   const prefersReduced = useReducedMotion();
   const isCompleted = stage === "completed";
+  // Smooth step-by-step progression as patients ahead finish (Goal-Gradient Effect)
   const scaleX =
     stage === "turn" || isCompleted
       ? 1
       : stage === "next"
-      ? 0.56
-      : 0.22;
+      ? 0.5
+      : typeof patientsAhead === "number"
+      ? Math.max(0.06, Math.min(0.44, 0.5 - (patientsAhead - 1) * 0.08))
+      : 0.08;
 
   const activeIdx =
     stage === "turn" || isCompleted ? 2 : stage === "next" ? 1 : 0;
@@ -36,8 +45,8 @@ export function JourneyStepper({ stage }: { stage: LiveQueueStage }) {
       }
     >
       <div className="relative flex items-center">
-        {/* Track */}
-        <div className="h-[4px] w-full overflow-hidden rounded-full bg-[var(--border-subtle)]">
+        {/* Track (inset 5px so bar starts/ends dead-center inside the outer dots) */}
+        <div className="mx-[5px] h-[4px] w-full overflow-hidden rounded-full bg-[var(--border-subtle)]">
           <motion.div
             className={`h-full w-full origin-left rounded-full ${
               isCompleted ? "bg-[var(--status-success)]" : "bg-[var(--bg-primary)]"
@@ -52,10 +61,10 @@ export function JourneyStepper({ stage }: { stage: LiveQueueStage }) {
           />
         </div>
 
-        {/* 3 Milestone Dots */}
+        {/* 3 Milestone Dots (0%, 50%, 100%) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 flex items-center justify-between px-[6px]"
+          className="pointer-events-none absolute inset-x-0 flex items-center justify-between"
         >
           {[0, 1, 2].map((idx) => {
             const reached = idx <= activeIdx;

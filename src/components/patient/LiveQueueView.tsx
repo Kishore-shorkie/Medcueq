@@ -621,7 +621,7 @@ export function LiveQueueView({
             </div>
           </div>
 
-          <JourneyStepper stage="next" />
+          <JourneyStepper stage="next" patientsAhead={patientsAhead} />
         </div>
 
         <div className="mt-8 flex flex-col gap-[10px]">
@@ -749,7 +749,7 @@ export function LiveQueueView({
           </div>
         </div>
 
-        <JourneyStepper stage="waiting" />
+        <JourneyStepper stage="waiting" patientsAhead={patientsAhead} />
 
         {/* Info Callout Banner */}
         <div className="flex items-center gap-[12px] rounded-[16px] border border-[#d6e8f5] bg-[var(--bg-selected-card)] px-[14px] py-[12px]">
