@@ -344,7 +344,7 @@ export default function DoctorPortalPage() {
         id: d.id,
         name: d.name,
         cabin: d.cabin,
-        prefix: d.departmentCode || "D",
+        prefix: (d.prefix || d.departmentCode || "D").replace(/-$/, ""),
         departmentName: d.departmentName || "OPD",
         status: d.status,
       }));
@@ -359,12 +359,17 @@ export default function DoctorPortalPage() {
     }));
   }, [snapshot, portalDoctors]);
 
-  const activeDoctor = useMemo(
-    () => doctors.find((d) => d.id === selectedDoctorId) || doctors[0],
+  const matchedDoctor = useMemo(
+    () => doctors.find((d) => d.id === selectedDoctorId) ?? null,
     [doctors, selectedDoctorId]
   );
 
   const isLiveBackend = Boolean(snapshot && snapshot.doctors.length > 0);
+  const userRole = (session?.user as { role?: string } | undefined)?.role;
+  const activeDoctor = matchedDoctor ?? doctors[0];
+  const unlinkedDoctorAccount = Boolean(
+    isLiveBackend && userRole === "doctor" && loggedInDoctorId && !matchedDoctor
+  );
 
   const liveCurrent = useMemo(() => {
     if (snapshot?.activeCalls && snapshot.activeCalls.length > 0) {
@@ -816,6 +821,36 @@ export default function DoctorPortalPage() {
               Fill
             </button>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (unlinkedDoctorAccount) {
+    return (
+      <div
+        className="min-h-dvh w-full text-[var(--text-primary)] flex items-center justify-center p-4"
+        style={{
+          backgroundImage:
+            "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(235,248,247,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      >
+        <div className="w-full max-w-md rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_20px_50px_rgba(23,54,93,0.10)] p-7 text-center space-y-4">
+          <h1 className="text-[20px] font-extrabold text-[var(--text-primary)]">
+            No Doctor Profile Linked
+          </h1>
+          <p className="text-[13.5px] text-[#5B7493]">
+            This login account is not linked to an active doctor in the database yet. Ask your administrator to recreate or link your doctor profile in <strong>/admin</strong>.
+          </p>
+          <button
+            type="button"
+            onClick={handleDoctorLogout}
+            className="w-full h-[46px] rounded-xl bg-[var(--bg-primary)] text-[var(--text-on-primary)] font-bold text-[14px] cursor-pointer"
+          >
+            Sign Out
+          </button>
         </div>
       </div>
     );

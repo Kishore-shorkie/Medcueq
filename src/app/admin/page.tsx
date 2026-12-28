@@ -74,9 +74,34 @@ export default function AdminDashboardPage() {
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
-  // Navigation & Shared Roster
+  // Navigation & Shared Roster (synced directly from Neon snapshot.doctors)
   const [activeTab, setActiveTab] = useState<AdminTab>("settings");
-  const [doctors, setDoctors] = useState<PortalDoctorAccount[]>(DEFAULT_PORTAL_DOCTORS);
+  const [localDoctorMeta, setLocalDoctorMeta] = useState<PortalDoctorAccount[]>(DEFAULT_PORTAL_DOCTORS);
+  const setDoctors = setLocalDoctorMeta;
+  const doctors: PortalDoctorAccount[] = useMemo(() => {
+    if (isLiveBackend && snapshot) {
+      return snapshot.doctors.map((d) => {
+        const meta = localDoctorMeta.find(
+          (m) =>
+            m.id === d.id ||
+            m.name.trim().toLowerCase() === d.name.trim().toLowerCase()
+        );
+        return {
+          id: d.id,
+          name: d.name,
+          role: d.specialty || meta?.role || "Consultant",
+          hours: meta?.hours || "09:00 AM – 05:00 PM",
+          cabin: d.cabin,
+          username: meta?.username || `${d.id}@medcueq.com`,
+          password: meta?.password || "",
+          prefix: `${(d.prefix || d.departmentCode || "D").replace(/-$/, "")}-`,
+          status: d.status,
+          attendedCount: d.completedToday ?? 0,
+        };
+      });
+    }
+    return localDoctorMeta;
+  }, [isLiveBackend, snapshot, localDoctorMeta]);
   const [bookingStatus, setBookingStatus] = useState<ClinicBookingStatus>(
     DEFAULT_CLINIC_BOOKING_STATUS
   );
