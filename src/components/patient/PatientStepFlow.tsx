@@ -207,6 +207,23 @@ export function PatientStepFlow() {
   }, []);
 
   // Restore saved token & last patient details from localStorage
+  // Auto-clear savedToken once completed, skipped, or from a previous day
+  // (keep it while actively on Step 05 so the Visit Completed screen stays visible)
+  useEffect(() => {
+    if (!savedToken || !isLiveBackend || !snapshot || step === "live") return;
+    const match = snapshot.tokens.find(
+      (t) => t.tokenNumber.toUpperCase() === savedToken.toUpperCase()
+    );
+    if (!match || match.status === "completed" || match.status === "skipped") {
+      try {
+        window.localStorage.removeItem(ACTIVE_TOKEN_KEY);
+      } catch {
+        // Ignore storage error
+      }
+      setSavedToken(null);
+    }
+  }, [savedToken, isLiveBackend, snapshot, step]);
+
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(ACTIVE_TOKEN_KEY);
