@@ -16,6 +16,7 @@ import {
   ClipboardList,
   Clock,
   Copy,
+  Download,
   Hash,
   Headset,
   Info,
@@ -1044,8 +1045,18 @@ export function PatientStepFlow() {
                       />
                     ))
                   ) : filteredDoctors.length === 0 ? (
-                    <div className="medicueq-card p-6 text-center text-[13px] text-[var(--text-secondary)]">
-                      No doctors match &ldquo;{searchQuery}&rdquo;. Try clearing your search filter.
+                    <div className="medicueq-card flex flex-col items-center gap-3 p-6 text-center text-[13px] text-[var(--text-secondary)]">
+                      <p>No doctors match your current search or filter.</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setSelectedChip("All");
+                        }}
+                        className="inline-flex min-h-[40px] items-center rounded-[10px] border border-[var(--bg-primary)] bg-[var(--bg-surface)] px-4 text-[12.5px] font-bold text-[var(--text-brand)] hover:bg-[var(--bg-selected-card)] cursor-pointer"
+                      >
+                        Clear filters
+                      </button>
                     </div>
                   ) : (
                     filteredDoctors.map((doc) => {
@@ -1288,40 +1299,40 @@ export function PatientStepFlow() {
                       </div>
                     </div>
 
-                    {/* Patient Name */}
-                    <div className="flex flex-col gap-[5px]">
-                      <label
-                        htmlFor="patient-name"
-                        className="text-[12px] font-semibold text-[var(--text-primary)]"
-                      >
-                        Patient Name *
-                      </label>
-                      <div className="relative">
-                        <User
-                          aria-hidden="true"
-                          className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
-                        />
-                        <input
-                          ref={nameRef}
-                          id="patient-name"
-                          type="text"
-                          autoComplete="name"
-                          aria-invalid={Boolean(fieldErrors.patientName)}
-                          aria-describedby={fieldErrors.patientName ? "err-name" : undefined}
-                          value={patientName}
-                          onChange={(e) => {
-                            setPatientName(e.target.value);
-                            clearFieldError("patientName");
-                          }}
-                          placeholder="Enter your full name"
-                          className={`${inputClass(Boolean(fieldErrors.patientName))} ps-[36px]`}
-                        />
-                      </div>
-                      <FieldError id="err-name" message={fieldErrors.patientName} />
-                    </div>
-
                     {patientType === "new" ? (
                       <>
+                        {/* Patient Name (New Patient only; Existing Patient auto-fetches from OP# + Phone) */}
+                        <div className="flex flex-col gap-[5px]">
+                          <label
+                            htmlFor="patient-name"
+                            className="text-[12px] font-semibold text-[var(--text-primary)]"
+                          >
+                            Patient Name *
+                          </label>
+                          <div className="relative">
+                            <User
+                              aria-hidden="true"
+                              className="pointer-events-none absolute start-[12px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--text-muted)]"
+                            />
+                            <input
+                              ref={nameRef}
+                              id="patient-name"
+                              type="text"
+                              autoComplete="name"
+                              aria-invalid={Boolean(fieldErrors.patientName)}
+                              aria-describedby={fieldErrors.patientName ? "err-name" : undefined}
+                              value={patientName}
+                              onChange={(e) => {
+                                setPatientName(e.target.value);
+                                clearFieldError("patientName");
+                              }}
+                              placeholder="Enter your full name"
+                              className={`${inputClass(Boolean(fieldErrors.patientName))} ps-[36px]`}
+                            />
+                          </div>
+                          <FieldError id="err-name" message={fieldErrors.patientName} />
+                        </div>
+
                         {/* Phone Number */}
                         <div className="flex flex-col gap-[5px]">
                           <label
@@ -1802,7 +1813,7 @@ export function PatientStepFlow() {
                   onClick={handleSaveSlipPng}
                   className="no-print inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-[13px] font-bold text-[var(--text-brand)] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
                 >
-                  <Printer aria-hidden="true" className="h-[15px] w-[15px]" />
+                  <Download aria-hidden="true" className="h-[15px] w-[15px]" />
                   <span>Save slip (PNG)</span>
                 </button>
 
