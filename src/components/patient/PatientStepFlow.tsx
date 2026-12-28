@@ -611,7 +611,7 @@ export function PatientStepFlow() {
 
   return (
     <div className="medicueq-backdrop min-h-dvh overflow-x-hidden">
-      <div className="medicueq-shell flex flex-col">
+      <div className="medicueq-shell flex flex-col overflow-hidden">
         <AnimatePresence mode="wait" initial={false}>
           {/* STEP 01 · Clinic Landing */}
           {step === "landing" && (
@@ -626,16 +626,16 @@ export function PatientStepFlow() {
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
-              className="relative flex min-h-full flex-1 flex-col justify-between overflow-hidden pb-[14px] pt-[12px]"
+              className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden pb-[12px] pt-[12px]"
             >
-              <div className="flex flex-col">
+              <div className="flex min-h-0 flex-1 flex-col">
                 {/* Top Brand Header (progress bar removed on Landing) */}
-                <div className="px-[20px]">
+                <div className="shrink-0 px-[20px]">
                   <StepProgressHeader step={1} total={5} showBrand hideProgress />
                 </div>
 
                 {/* Hero: Hospital Building (Left, nudged up) + Clinic Title & Open Now (Right, near top) */}
-                <div className="relative -mt-[6px] flex items-start justify-between pr-[18px]">
+                <div className="relative -mt-[6px] flex shrink-0 items-start justify-between pr-[18px]">
                   <div className="-ml-[4px] -mt-[8px] shrink-0">
                     <HospitalHeroIllustration />
                   </div>
@@ -671,9 +671,9 @@ export function PatientStepFlow() {
                   </div>
                 </div>
 
-                {/* Live Queue Card */}
-                <div className="px-[16px] -mt-[12px] relative z-10">
-                  <div className="medicueq-card flex w-full flex-col gap-[10px] p-[14px]">
+                {/* Live Queue Card (flexes to fill remaining phone height) */}
+                <div className="relative z-10 -mt-[12px] flex min-h-0 flex-1 flex-col px-[16px]">
+                  <div className="medicueq-card flex min-h-0 flex-1 w-full flex-col gap-[10px] p-[14px]">
                     <div className="flex items-center justify-between">
                       <h2 className="inline-flex items-center gap-[7px] text-[16px] font-bold text-[var(--text-primary)]">
                         <Users
@@ -700,7 +700,7 @@ export function PatientStepFlow() {
                       </div>
                     ) : (
                       <>
-                        <div className="no-scrollbar flex max-h-[256px] flex-col gap-[8px] overflow-y-auto pe-0.5">
+                        <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto pe-0.5">
                           {landingDoctors.map((doc) => {
                             const isSelected = activeLandingDoctor?.id === doc.id;
                             return (
@@ -813,7 +813,7 @@ export function PatientStepFlow() {
               </div>
 
               {/* Bottom: Original stacked Token Badge + Heading + clickable Track Live Queue pill + Get Your Token + Clinic Details */}
-              <div className="my-auto flex flex-col items-center px-[18px] pt-[14px]">
+              <div className="shrink-0 flex flex-col items-center px-[18px] pt-[10px]">
                 <div className="scale-90">
                   <TokenStarBadge />
                 </div>
@@ -910,9 +910,9 @@ export function PatientStepFlow() {
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
-              className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[20px] pt-[16px]"
+              className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-[20px] pb-[14px] pt-[14px]"
             >
-              <div className="flex flex-col gap-[12px]">
+              <div className="flex min-h-0 flex-1 flex-col gap-[10px]">
                 <StepProgressHeader
                   step={2}
                   total={5}
@@ -1005,8 +1005,8 @@ export function PatientStepFlow() {
                   </button>
                 </div>
 
-                {/* Doctor cards (internally scrollable, scrollbar hidden) */}
-                <div className="no-scrollbar flex max-h-[380px] flex-col gap-[10px] overflow-y-auto pb-1">
+                {/* Doctor cards (flexes to fill remaining height, scrollbar hidden) */}
+                <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[10px] overflow-y-auto pb-1">
                   {loading && !snapshot ? (
                     [1, 2, 3].map((i) => (
                       <div
@@ -1123,7 +1123,7 @@ export function PatientStepFlow() {
               </div>
 
               {/* Bottom Continue Button & Help Pill */}
-              <div className="mt-3 flex flex-col items-center gap-[8px]">
+              <div className="mt-2 shrink-0 flex flex-col items-center gap-[6px]">
                 <motion.button
                   type="button"
                   whileTap={tapSpring}
@@ -1159,14 +1159,14 @@ export function PatientStepFlow() {
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
-              className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[20px] pt-[16px]"
+              className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-[20px] pb-[14px] pt-[14px]"
             >
               <form
                 noValidate
                 onSubmit={handleRegistrationSubmit}
-                className="flex flex-1 flex-col justify-between gap-[14px]"
+                className="flex min-h-0 flex-1 flex-col gap-[10px]"
               >
-                <div className="flex flex-col gap-[12px]">
+                <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[12px] overflow-y-auto pb-1">
                   <StepProgressHeader
                     step={3}
                     total={5}
