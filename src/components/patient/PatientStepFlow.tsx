@@ -836,7 +836,7 @@ export function PatientStepFlow() {
                     <span className="text-[15.5px] font-bold text-[var(--text-primary)] leading-tight">
                       Resume token?
                     </span>
-                    <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-info)] bg-[var(--bg-selected-card)] px-3.5 text-[12px] font-bold text-[var(--text-brand)] shadow-xs transition-colors hover:bg-[#dceeff]">
+                    <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#79cfb9] bg-[#e5f5f0] px-3.5 text-[12px] font-bold text-[#0f5d48] shadow-xs transition-colors hover:bg-[#d5f0e8]">
                       <span>Track live queue status</span>
                       <ChevronRight aria-hidden="true" className="h-[14px] w-[14px]" />
                     </span>
@@ -849,7 +849,7 @@ export function PatientStepFlow() {
                     <span className="text-[15.5px] font-bold text-[var(--text-primary)] leading-tight">
                       Already have a token?
                     </span>
-                    <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-info)] bg-[var(--bg-selected-card)] px-3.5 text-[12px] font-bold text-[var(--text-brand)] shadow-xs transition-colors hover:bg-[#dceeff]">
+                    <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#79cfb9] bg-[#e5f5f0] px-3.5 text-[12px] font-bold text-[#0f5d48] shadow-xs transition-colors hover:bg-[#d5f0e8]">
                       <span>Track live queue status</span>
                       <ChevronRight aria-hidden="true" className="h-[14px] w-[14px]" />
                     </span>
