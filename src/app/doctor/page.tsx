@@ -778,10 +778,11 @@ export default function DoctorPortalPage() {
               </span>
               <input
                 type="email"
+                autoComplete="username"
                 required
                 value={loginUsername}
                 onChange={(e) => setLoginUsername(e.target.value)}
-                placeholder="dr.kumar@abcare.com"
+                placeholder="dr.kumar@medcueq.com"
                 className="mt-1.5 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[14px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
               />
             </label>
@@ -793,6 +794,7 @@ export default function DoctorPortalPage() {
               <div className="relative mt-1.5">
                 <input
                   type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   required
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}

@@ -487,6 +487,7 @@ export default function AdminDashboardPage() {
               </span>
               <input
                 type="email"
+                autoComplete="username"
                 required
                 value={loginUsername}
                 onChange={(e) => setLoginUsername(e.target.value)}
@@ -502,6 +503,7 @@ export default function AdminDashboardPage() {
               <div className="relative mt-1.5">
                 <input
                   type={showLoginPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   required
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}

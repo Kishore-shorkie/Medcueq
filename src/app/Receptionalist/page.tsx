@@ -650,6 +650,7 @@ export default function ConsolePage() {
               </span>
               <input
                 type="email"
+                autoComplete="username"
                 required
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
@@ -663,6 +664,7 @@ export default function ConsolePage() {
               </span>
               <input
                 type="password"
+                autoComplete="current-password"
                 required
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
