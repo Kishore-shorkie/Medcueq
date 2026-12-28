@@ -292,8 +292,9 @@ export function PatientStepFlow() {
   }, [doctorOptions, searchQuery, selectedChip, sortByShortest]);
 
   const fastestDoctorId = useMemo(() => {
-    if (doctorOptions.length === 0) return "";
-    return [...doctorOptions].sort((a, b) => a.etaMin - b.etaMin)[0].id;
+    const available = doctorOptions.filter((d) => d.isAvailable);
+    if (available.length === 0) return "";
+    return [...available].sort((a, b) => a.etaMin - b.etaMin)[0].id;
   }, [doctorOptions]);
 
   const selectedDoctor =
