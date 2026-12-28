@@ -663,7 +663,7 @@ export function PatientStepFlow() {
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
-              className="relative flex min-h-full flex-1 flex-col justify-between overflow-hidden pb-[12px] pt-[12px]"
+              className="relative flex min-h-full flex-1 flex-col justify-between overflow-hidden pb-[14px] pt-[12px]"
             >
               <div className="flex flex-col">
                 {/* Top Brand & Progress Header */}
@@ -850,8 +850,8 @@ export function PatientStepFlow() {
               </div>
 
               {/* Bottom: Original stacked Token Badge + Heading + clickable Track Live Queue pill + Get Your Token + Clinic Details */}
-              <div className="mt-[6px] flex flex-col items-center px-[18px]">
-                <div className="-my-1 scale-90">
+              <div className="my-auto flex flex-col items-center px-[18px] pt-[14px]">
+                <div className="scale-90">
                   <TokenStarBadge />
                 </div>
 
@@ -862,7 +862,7 @@ export function PatientStepFlow() {
                       setIssuedTokenNumber(savedToken);
                       goToStep("live");
                     }}
-                    className="mt-[2px] flex flex-col items-center gap-[5px] text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl px-2 py-1"
+                    className="mt-[4px] flex flex-col items-center gap-[8px] text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl px-2 py-1"
                   >
                     <span className="text-[15.5px] font-bold text-[var(--text-primary)] leading-tight">
                       Resume token {savedToken}?
@@ -875,7 +875,7 @@ export function PatientStepFlow() {
                 ) : (
                   <Link
                     href="/track"
-                    className="mt-[2px] flex flex-col items-center gap-[5px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl px-2 py-1"
+                    className="mt-[4px] flex flex-col items-center gap-[8px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl px-2 py-1"
                   >
                     <span className="text-[15.5px] font-bold text-[var(--text-primary)] leading-tight">
                       Already have a token?
@@ -888,7 +888,7 @@ export function PatientStepFlow() {
                 )}
 
                 {!bookingStatus.isOpen && (
-                  <div className="w-full rounded-[14px] border border-[#fecdd3] bg-[#fff1f2] px-[14px] py-[8px] text-center">
+                  <div className="mt-[10px] w-full rounded-[14px] border border-[#fecdd3] bg-[#fff1f2] px-[14px] py-[8px] text-center">
                     <p className="text-[12.5px] font-bold text-[#be123c]">
                       {bookingStatus.reason} — Token Booking Closed
                     </p>
@@ -910,7 +910,7 @@ export function PatientStepFlow() {
                   onClick={() => {
                     if (bookingStatus.isOpen) goToStep("doctor");
                   }}
-                  className="medicueq-cta-primary flex min-h-[48px] w-full items-center justify-center gap-[10px] px-[16px] text-[15px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="medicueq-cta-primary mt-[14px] flex min-h-[48px] w-full items-center justify-center gap-[10px] px-[16px] text-[15px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ScanLine aria-hidden="true" className="h-[18px] w-[18px]" />
                   {bookingStatus.isOpen ? "Get Your Token" : "Booking Closed"}
@@ -919,7 +919,7 @@ export function PatientStepFlow() {
                 <button
                   type="button"
                   onClick={() => setShowClinicSheet(true)}
-                  className="inline-flex min-h-[40px] items-center gap-[6px] rounded-lg px-3 text-[13px] font-bold text-[var(--text-primary)] transition-colors hover:bg-white/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                  className="mt-[8px] inline-flex min-h-[40px] items-center gap-[6px] rounded-lg px-3 text-[13px] font-bold text-[var(--text-primary)] transition-colors hover:bg-white/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
                 >
                   <Info aria-hidden="true" className="h-[15px] w-[15px] text-[var(--text-brand)]" />
                   Clinic Details
