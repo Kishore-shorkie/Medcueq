@@ -828,7 +828,7 @@ export function PatientStepFlow() {
                     className="mt-[4px] flex flex-col items-center gap-[8px] text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl px-2 py-1"
                   >
                     <span className="text-[15.5px] font-bold text-[var(--text-primary)] leading-tight">
-                      Resume token {savedToken}?
+                      Resume token?
                     </span>
                     <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-info)] bg-[var(--bg-selected-card)] px-3.5 text-[12px] font-bold text-[var(--text-brand)] shadow-xs transition-colors hover:bg-[#dceeff]">
                       <span>Track live queue status</span>
