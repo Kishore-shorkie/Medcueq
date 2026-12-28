@@ -174,6 +174,15 @@ export function PatientStepFlow() {
     }
   };
 
+  // Keep the inbuilt glassy Back button 100% in sync with the phone's hardware Back stack
+  const goBack = (fallback: FlowStep) => {
+    if (typeof window !== "undefined" && window.history.state?.step) {
+      window.history.back();
+    } else {
+      goToStep(fallback, true);
+    }
+  };
+
   const handleClearSavedProfile = () => {
     setPatientName("");
     setPatientPhone("");
@@ -942,7 +951,7 @@ export function PatientStepFlow() {
                   title="Select Doctor"
                   subtitle="Choose your preferred doctor to continue."
                   showLogoWithBack
-                  onBack={() => goToStep("landing")}
+                  onBack={() => goBack("landing")}
                 />
 
                 {/* Search bar */}
@@ -1195,7 +1204,7 @@ export function PatientStepFlow() {
                     total={5}
                     title="Patient Registration"
                     subtitle="Choose how you want to register."
-                    onBack={() => goToStep("doctor")}
+                    onBack={() => goBack("doctor")}
                   />
 
                   {/* Segmented Horizontal Toggle: New Patient / Existing Patient */}
@@ -1663,7 +1672,7 @@ export function PatientStepFlow() {
                   step={4}
                   total={5}
                   title="Token Confirmed"
-                  onBack={() => goToStep("register")}
+                  onBack={() => goBack("landing")}
                 />
 
                 {/* Celebratory Mint Checkmark Ring with SVG Stroke-Draw */}
@@ -1905,7 +1914,7 @@ export function PatientStepFlow() {
                       })
                     : undefined
                 }
-                onBack={() => goToStep("confirmed")}
+                onBack={() => goBack("confirmed")}
                 onDone={() => {
                   try {
                     window.localStorage.removeItem(ACTIVE_TOKEN_KEY);
