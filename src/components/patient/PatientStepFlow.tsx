@@ -1759,23 +1759,14 @@ export function PatientStepFlow() {
                   </p>
                 </motion.div>
 
-                <div className="no-print flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleSaveSlipPng}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-[13px] font-bold text-[var(--text-brand)] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
-                  >
-                    <Printer aria-hidden="true" className="h-[15px] w-[15px]" />
-                    <span>Save slip (PNG)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex min-h-[40px] items-center rounded-lg px-2 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                  >
-                    Print
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleSaveSlipPng}
+                  className="no-print inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-[13px] font-bold text-[var(--text-brand)] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                >
+                  <Printer aria-hidden="true" className="h-[15px] w-[15px]" />
+                  <span>Save slip (PNG)</span>
+                </button>
 
                 {!isLiveBackend && (
                   <div className="flex w-full items-center gap-3 px-2">
