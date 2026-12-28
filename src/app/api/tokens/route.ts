@@ -61,27 +61,69 @@ export async function POST(req: Request) {
       priority,
     } = body;
 
-    if (!departmentId || typeof departmentId !== "string") {
-      return NextResponse.json({ error: "Please select a department." }, { status: 400 });
+    let resolvedName = typeof patientName === "string" ? patientName.trim() : "";
+    let resolvedAge =
+      patientAge !== undefined && patientAge !== null && patientAge !== ""
+        ? Number(patientAge)
+        : null;
+    let resolvedGender =
+      typeof patientGender === "string" ? patientGender.trim() : undefined;
+
+    const cleanPhoneDigits =
+      typeof patientPhone === "string" ? patientPhone.replace(/\D/g, "") : "";
+
+    // Server-side authority: for existing patients, auto-resolve saved profile from OP# + Phone
+    if (
+      patientType === "existing" &&
+      typeof opNumber === "string" &&
+      opNumber.trim() &&
+      cleanPhoneDigits.length >= 10 &&
+      process.env.DATABASE_URL
+    ) {
+      const prior = await prisma.token.findFirst({
+        where: {
+          opNumber: { equals: opNumber.trim(), mode: "insensitive" },
+          patientPhone: { contains: cleanPhoneDigits.slice(-10) },
+        },
+        select: { patientName: true, patientAge: true, patientGender: true },
+        orderBy: { createdAt: "desc" },
+      });
+      if (prior) {
+        resolvedName = resolvedName || prior.patientName;
+        if (resolvedAge === null && prior.patientAge !== null) {
+          resolvedAge = prior.patientAge;
+        }
+        if (!resolvedGender && prior.patientGender) {
+          resolvedGender = prior.patientGender;
+        }
+      }
     }
-    if (!patientName || typeof patientName !== "string" || !patientName.trim()) {
-      return NextResponse.json({ error: "Please enter the patient's name." }, { status: 400 });
+
+    if (!departmentId || typeof departmentId !== "string") {
+      return NextResponse.json(
+        { error: "Please select a department.", code: "VALIDATION_ERROR" },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    if (!resolvedName) {
+      return NextResponse.json(
+        { error: "Please enter the patient's name.", code: "VALIDATION_ERROR" },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
     }
     if (patientPhone && typeof patientPhone === "string") {
-      const digits = patientPhone.replace(/\D/g, "");
-      if (digits.length > 0 && digits.length < 10) {
+      if (cleanPhoneDigits.length > 0 && cleanPhoneDigits.length < 10) {
         return NextResponse.json(
-          { error: "Please enter a valid 10-digit phone number." },
-          { status: 400 }
+          { error: "Please enter a valid 10-digit phone number.", code: "VALIDATION_ERROR" },
+          { status: 400, headers: { "Cache-Control": "no-store" } }
         );
       }
     }
-    if (patientAge !== undefined && patientAge !== null && patientAge !== "") {
-      const ageNum = Number(patientAge);
-      if (!Number.isFinite(ageNum) || ageNum < 0 || ageNum > 120) {
+    if (resolvedAge !== null) {
+      if (!Number.isFinite(resolvedAge) || resolvedAge < 0 || resolvedAge > 120) {
         return NextResponse.json(
-          { error: "Please enter a valid age between 0 and 120." },
-          { status: 400 }
+          { error: "Please enter a valid age between 0 and 120.", code: "VALIDATION_ERROR" },
+          { status: 400, headers: { "Cache-Control": "no-store" } }
         );
       }
     }
@@ -94,11 +136,11 @@ export async function POST(req: Request) {
     const token = await issueToken({
       departmentId,
       doctorId: doctorId || null,
-      patientName,
+      patientName: resolvedName,
       patientPhone,
       patientType: patientType === "existing" ? "existing" : "new",
-      patientAge: patientAge ? Number(patientAge) : null,
-      patientGender,
+      patientAge: resolvedAge,
+      patientGender: resolvedGender,
       opNumber,
       reason,
       priority: safePriority,
