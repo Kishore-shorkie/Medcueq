@@ -794,7 +794,7 @@ export function LiveQueueView({
             setCancelOpen((v) => !v);
             setCancelError(null);
           }}
-          className="min-h-[44px] w-full rounded-[10px] text-[12.5px] font-semibold text-[var(--text-muted)] hover:text-[var(--status-error)] cursor-pointer transition-colors"
+          className="min-h-[44px] w-full rounded-[12px] border border-[var(--status-error)]/20 bg-[var(--status-error-bg)] text-[13px] font-semibold text-[var(--status-error)] hover:bg-[var(--status-error)]/15 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-error)]"
         >
           Cancel My Token
         </button>
