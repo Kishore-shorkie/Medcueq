@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import QRCode from "qrcode";
 import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
@@ -87,7 +88,8 @@ export default function DisplayBoardPage() {
   const [privacyMode, setPrivacyMode] = useState(true);
   const [viewAllOpen, setViewAllOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [clock, setClock] = useState("11:20 AM");
+  const [clock, setClock] = useState("");
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [bookingStatus, setBookingStatus] = useState<ClinicBookingStatus>(
     DEFAULT_CLINIC_BOOKING_STATUS
   );
@@ -120,6 +122,13 @@ export default function DisplayBoardPage() {
     updateClock();
     const timer = window.setInterval(updateClock, 10000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const trackUrl = `${window.location.origin}/track`;
+    QRCode.toDataURL(trackUrl, { width: 140, margin: 1, color: { dark: "#17365d", light: "#ffffff" } })
+      .then((url) => setQrDataUrl(url))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -251,10 +260,10 @@ export default function DisplayBoardPage() {
           <div className="h-10 w-px bg-[#CFE2F3]" />
           <div>
             <h1 className="text-[20px] font-extrabold text-[var(--text-primary)] leading-tight">
-              Apollo City OPD
+              {bookingStatus.clinicName || "Apollo City OPD"}
             </h1>
             <p className="text-[12.5px] font-medium text-[#5B7493]">
-              Your health. Our priority.
+              {bookingStatus.clinicTagline || "Your health. Our priority."}
             </p>
           </div>
         </div>
@@ -384,17 +393,14 @@ export default function DisplayBoardPage() {
             </span>
           </div>
 
-          {/* Giant Token + Initials + Doctor */}
+          {/* Giant Token + Doctor */}
           {nowServing ? (
             <div className="relative z-10 my-2 space-y-2">
-              <p className="text-[116px] lg:text-[132px] xl:text-[152px] font-black tracking-tight tabular-nums leading-[0.95] drop-shadow-sm">
+              <p className="text-[124px] lg:text-[142px] xl:text-[164px] font-black tracking-tight tabular-nums leading-[0.95] drop-shadow-sm">
                 {nowServing.tokenNumber}
               </p>
-              <p className="text-[38px] xl:text-[46px] font-bold tracking-wide text-white/95">
-                {privacyMode ? toInitials(nowServing.patientName) : nowServing.patientName}
-              </p>
-              <p className="inline-flex items-center justify-center gap-2 text-[20px] xl:text-[22px] font-semibold text-white/90 pt-1">
-                <User className="w-4.5 h-4.5 text-white/85" />
+              <p className="inline-flex items-center justify-center gap-2 text-[22px] xl:text-[26px] font-semibold text-white/95 pt-2">
+                <User className="w-5 h-5 text-white/85" />
                 <span>
                   {nowServing.doctorName} · {nowServing.cabin}
                 </span>
@@ -510,16 +516,16 @@ export default function DisplayBoardPage() {
       <footer className="rounded-[20px] bg-white/95 border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] px-5 py-3 flex flex-wrap items-center justify-between gap-4">
         {/* QR + Track on Phone */}
         <div className="flex items-center gap-4">
-          <div className="w-[62px] h-[62px] rounded-xl bg-[var(--bg-surface)] border border-[#DCEAF7] p-1.5 shrink-0 flex items-center justify-center">
-            <svg viewBox="0 0 36 36" className="w-full h-full text-[var(--text-primary)]" aria-label="QR Code">
-              <rect x="2" y="2" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
-              <rect x="5" y="5" width="4" height="4" fill="currentColor" />
-              <rect x="24" y="2" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
-              <rect x="27" y="5" width="4" height="4" fill="currentColor" />
-              <rect x="2" y="24" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" />
-              <rect x="5" y="27" width="4" height="4" fill="currentColor" />
-              <path d="M15 4h3v3h-3zM19 8h3v4h-3zM15 15h6v6h-6zM25 16h3v3h-3zM30 16h4v4h-4zM15 25h4v4h-4zM22 25h5v3h-5zM29 25h5v5h-5zM24 31h4v3h-4z" fill="currentColor" />
-            </svg>
+          <div className="w-[62px] h-[62px] rounded-xl bg-[var(--bg-surface)] border border-[#DCEAF7] p-1 shrink-0 flex items-center justify-center overflow-hidden">
+            {qrDataUrl ? (
+              <img
+                src={qrDataUrl}
+                alt="Scan to track your live queue token"
+                className="w-full h-full object-contain"
+              />
+            ) : (
+              <Smartphone aria-hidden="true" className="w-6 h-6 text-[var(--text-brand)]" />
+            )}
           </div>
 
           <div className="flex items-start gap-2.5">

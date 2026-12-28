@@ -34,6 +34,8 @@ import {
   X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
+import { getLocalDateIso, getLocalMonthPrefix } from "@/lib/dateUtils";
+import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
 import type { DoctorStatus, Token } from "@/lib/types";
@@ -75,13 +77,13 @@ export default function AdminDashboardPage() {
   // Navigation & Shared Roster
   const [activeTab, setActiveTab] = useState<AdminTab>("settings");
   const [doctors, setDoctors] = useState<PortalDoctorAccount[]>(DEFAULT_PORTAL_DOCTORS);
-  const selectedClinic = {
-    name: "ABC Dental Clinic",
-    location: "Suchindrum, TN",
-  };
   const [bookingStatus, setBookingStatus] = useState<ClinicBookingStatus>(
     DEFAULT_CLINIC_BOOKING_STATUS
   );
+  const selectedClinic = {
+    name: bookingStatus.clinicName || "Apollo City OPD",
+    location: bookingStatus.clinicLocation || "Chennai",
+  };
 
   // WhatsApp / SMS Alert Rules
   const [alertsEnabled, setAlertsEnabled] = useState(true);
@@ -92,8 +94,8 @@ export default function AdminDashboardPage() {
   // Reports Tab State
   const [reportMode, setReportMode] = useState<ReportMode>("daily");
   const [reportDoctorFilter, setReportDoctorFilter] = useState<string>("all");
-  const [fromDate, setFromDate] = useState("2026-12-27");
-  const [toDate, setToDate] = useState("2026-12-27");
+  const [fromDate, setFromDate] = useState(() => getLocalDateIso());
+  const [toDate, setToDate] = useState(() => getLocalDateIso());
 
   // Add Doctor Modal State
   const [addDoctorOpen, setAddDoctorOpen] = useState(false);
@@ -114,21 +116,27 @@ export default function AdminDashboardPage() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  const { data: session, isPending: sessionPending } = useSession();
+
   useEffect(() => {
     setDoctors(loadPortalDoctors());
     setBookingStatus(loadClinicBookingStatus());
     fetch("/api/clinic-status", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.status?.updatedAt) {
+        if (data?.status) {
           setBookingStatus(data.status);
           saveClinicBookingStatus(data.status);
         }
       })
       .catch(() => {});
-    setAuthenticated(getAdminSession());
     setHydrated(true);
   }, []);
+
+  useEffect(() => {
+    const role = (session?.user as { role?: string } | undefined)?.role;
+    setAuthenticated(Boolean(session?.user && role === "admin"));
+  }, [session]);
 
   const handleSaveBookingStatus = async (next: ClinicBookingStatus) => {
     const stamped = { ...next, updatedAt: new Date().toISOString() };
@@ -155,22 +163,35 @@ export default function AdminDashboardPage() {
     setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3200);
   };
 
-  const handleAdminLogin = (e: React.FormEvent) => {
+  const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (
-      loginUsername.trim().toLowerCase() === ADMIN_CREDENTIALS.username &&
-      loginPassword === ADMIN_CREDENTIALS.password
-    ) {
+    setLoginError(null);
+    try {
+      const result = await signIn.email({
+        email: loginUsername.trim().toLowerCase(),
+        password: loginPassword,
+      });
+      if (result.error) {
+        setLoginError(result.error.message || "Invalid admin email or password.");
+        return;
+      }
+      const nextSession = await authClient.getSession();
+      const role = (nextSession?.data?.user as { role?: string } | undefined)?.role;
+      if (role !== "admin") {
+        await signOut();
+        setLoginError("This account does not have administrator access.");
+        return;
+      }
       setAdminSession(true);
       setAuthenticated(true);
-      setLoginError(null);
       setLoginPassword("");
-    } else {
-      setLoginError("Invalid admin username or password.");
+    } catch {
+      setLoginError("Unable to sign in right now. Please try again.");
     }
   };
 
-  const handleAdminLogout = () => {
+  const handleAdminLogout = async () => {
+    await signOut().catch(() => {});
     setAdminSession(false);
     setAuthenticated(false);
     setLoginUsername("");
@@ -253,8 +274,9 @@ export default function AdminDashboardPage() {
 
     try {
       const deptId = snapshot?.departments?.[0]?.id;
+      let createdDoctorId: string | undefined;
       if (deptId) {
-        await fetch("/api/doctors", {
+        const docRes = await fetch("/api/doctors", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -262,12 +284,31 @@ export default function AdminDashboardPage() {
             specialty: created.role,
             departmentId: deptId,
             cabin: created.cabin,
+            prefix: created.prefix.replace(/-$/, ""),
           }),
         });
-        await refresh();
+        if (docRes.ok) {
+          const docData = await docRes.json();
+          createdDoctorId = docData?.id;
+        }
       }
+
+      // Create the real Better Auth login account in Neon linked to this doctor
+      await fetch("/api/admin/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: created.name,
+          email: created.username,
+          password: created.password,
+          role: "doctor",
+          doctorId: createdDoctorId || created.id,
+        }),
+      });
+
+      await refresh();
     } catch {
-      // Local roster already persisted
+      // Surface via toast below
     }
 
     setAddDoctorOpen(false);
@@ -279,18 +320,39 @@ export default function AdminDashboardPage() {
     showToast(`${created.name} added with login credentials.`);
   };
 
-  const handleResetPasswordSubmit = (e: React.FormEvent) => {
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resetModalDoc || newResetPassword.trim().length < 4) return;
+    if (!resetModalDoc || newResetPassword.trim().length < 8) {
+      showToast("Password must be at least 8 characters.");
+      return;
+    }
+    const email = resetModalDoc.username;
+    try {
+      const res = await fetch("/api/admin/staff", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          password: newResetPassword.trim(),
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || `Could not reset password for ${email}.`);
+        return;
+      }
+    } catch {
+      showToast("Network error while resetting password.");
+      return;
+    }
     const updated = doctors.map((d) =>
       d.id === resetModalDoc.id ? { ...d, password: newResetPassword.trim() } : d
     );
     setDoctors(updated);
     savePortalDoctors(updated);
-    const email = resetModalDoc.username;
     setResetModalDoc(null);
     setNewResetPassword("");
-    showToast(`Password updated for ${email}.`);
+    showToast(`Password updated in database for ${email}.`);
   };
 
   const handleResetDayQueue = async () => {
@@ -308,7 +370,7 @@ export default function AdminDashboardPage() {
     return snapshot.tokens.map((t: Token) => {
       const created = t.createdAt ? new Date(t.createdAt) : new Date();
       const finished = t.completedAt ? new Date(t.completedAt) : null;
-      const dateIso = created.toISOString().slice(0, 10);
+      const dateIso = getLocalDateIso(created);
       const waitMin = finished
         ? Math.max(1, Math.round((finished.getTime() - created.getTime()) / 60_000))
         : 0;
@@ -318,6 +380,7 @@ export default function AdminDashboardPage() {
         doctorName: t.doctorName || "Assigned Doctor",
         cabin: t.cabin || "Cabin",
         reason: t.reason || "General consultation",
+        note: t.note ?? "",
         dateIso,
         completedAt: finished
           ? finished.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
@@ -334,23 +397,21 @@ export default function AdminDashboardPage() {
   }, [isLiveBackend, snapshot]);
 
   const filteredReportRows = useMemo(() => {
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const monthPrefix = todayIso.slice(0, 7);
+    const todayIso = getLocalDateIso();
+    const monthPrefix = getLocalMonthPrefix();
     return liveReportRows.filter((row) => {
       if (reportDoctorFilter !== "all" && row.doctorName !== reportDoctorFilter) {
         return false;
       }
       if (reportMode === "daily") {
-        return isLiveBackend ? row.dateIso === todayIso : row.dateIso === "2026-12-27";
+        return row.dateIso === todayIso;
       }
       if (reportMode === "monthly") {
-        return isLiveBackend
-          ? row.dateIso.startsWith(monthPrefix)
-          : row.dateIso.startsWith("2026-12");
+        return row.dateIso.startsWith(monthPrefix);
       }
       return row.dateIso >= fromDate && row.dateIso <= toDate;
     });
-  }, [liveReportRows, isLiveBackend, reportDoctorFilter, reportMode, fromDate, toDate]);
+  }, [liveReportRows, reportDoctorFilter, reportMode, fromDate, toDate]);
 
   const reportPeriodLabel =
     reportMode === "daily"
@@ -359,7 +420,7 @@ export default function AdminDashboardPage() {
         ? "Monthly (Dec 2026)"
         : `Custom (${fromDate} to ${toDate})`;
 
-  if (!hydrated) {
+  if (!hydrated || sessionPending) {
     return null;
   }
 
@@ -452,21 +513,9 @@ export default function AdminDashboardPage() {
             </button>
           </form>
 
-          <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3.5 py-2.5 text-[12px] text-[#476485] flex items-center justify-between gap-2">
-            <div>
-              <p className="font-bold text-[var(--text-primary)]">Demo Admin Credentials</p>
-              <p>admin@medcueq.com · Admin@123</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setLoginUsername(ADMIN_CREDENTIALS.username);
-                setLoginPassword(ADMIN_CREDENTIALS.password);
-              }}
-              className="rounded-lg bg-[var(--bg-surface)] border border-[#C5DCF3] px-2.5 py-1 text-[11.5px] font-bold text-[var(--text-brand)] hover:bg-[#EAF4FF]"
-            >
-              Fill
-            </button>
+          <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3.5 py-2.5 text-[12px] text-[#476485]">
+            <p className="font-bold text-[var(--text-primary)]">Protected by Better Auth</p>
+            <p>Sign in with your server-verified administrator account.</p>
           </div>
         </div>
       </div>
@@ -797,6 +846,66 @@ export default function AdminDashboardPage() {
                     />
                   </button>
                 </div>
+              </div>
+
+              {/* Hospital Profile (stored in PostgreSQL ClinicSettings) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-4 border-b border-[#E8F1FA]">
+                <label className="block">
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">
+                    Hospital / Clinic Name
+                  </span>
+                  <input
+                    type="text"
+                    value={bookingStatus.clinicName || ""}
+                    onChange={(e) =>
+                      setBookingStatus((prev) => ({ ...prev, clinicName: e.target.value }))
+                    }
+                    placeholder="Apollo City OPD"
+                    className="mt-1 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">
+                    Location / Branch
+                  </span>
+                  <input
+                    type="text"
+                    value={bookingStatus.clinicLocation || ""}
+                    onChange={(e) =>
+                      setBookingStatus((prev) => ({ ...prev, clinicLocation: e.target.value }))
+                    }
+                    placeholder="Chennai"
+                    className="mt-1 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">
+                    TV Display Tagline
+                  </span>
+                  <input
+                    type="text"
+                    value={bookingStatus.clinicTagline || ""}
+                    onChange={(e) =>
+                      setBookingStatus((prev) => ({ ...prev, clinicTagline: e.target.value }))
+                    }
+                    placeholder="Your health. Our priority."
+                    className="mt-1 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[12px] font-bold text-[var(--text-primary)]">
+                    Reception Desk Phone / Ext
+                  </span>
+                  <input
+                    type="text"
+                    value={bookingStatus.supportPhone || ""}
+                    onChange={(e) =>
+                      setBookingStatus((prev) => ({ ...prev, supportPhone: e.target.value }))
+                    }
+                    placeholder="Extension 101"
+                    className="mt-1 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                  />
+                </label>
               </div>
 
               <div>

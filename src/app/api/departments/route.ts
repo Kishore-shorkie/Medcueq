@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { addDepartment } from "@/lib/db";
+import { requireStaffRole } from "@/lib/requireAuth";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const authResult = await requireStaffRole(req, ["admin"]);
+  if (authResult.response) return authResult.response;
   try {
     const body = await req.json();
     if (!body?.code || !body?.name) {

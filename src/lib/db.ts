@@ -32,6 +32,7 @@ type PrismaTokenWithRelations = {
   patientGender: string | null;
   opNumber: string | null;
   reason: string | null;
+  note: string | null;
   priority: TokenPriority;
   status: TokenStatus;
   recallCount: number;
@@ -75,6 +76,7 @@ function mapToken(r: PrismaTokenWithRelations): Token {
     patientGender: r.patientGender,
     opNumber: r.opNumber,
     reason: r.reason,
+    note: r.note,
     priority: r.priority,
     status: r.status,
     recallCount: r.recallCount,
@@ -211,6 +213,7 @@ export async function getSnapshot(): Promise<QueueSnapshot> {
       departmentCode: doc.department.code,
       departmentName: doc.department.name,
       cabin: doc.cabin,
+      prefix: doc.prefix,
       status: doc.status,
       avgConsultMin: doc.avgConsultMin,
       currentToken,
@@ -274,7 +277,7 @@ const ALLOWED_TRANSITIONS: Record<TokenStatus, TokenStatus[]> = {
   calling: ["serving", "calling", "hold", "completed", "skipped"],
   serving: ["completed", "hold", "calling"],
   hold: ["waiting", "calling", "skipped"],
-  completed: [],
+  completed: ["waiting", "calling"],
   skipped: ["waiting"],
 };
 
@@ -335,7 +338,44 @@ export async function issueToken(input: IssueTokenInput): Promise<Token> {
   }
 
   const priority: TokenPriority = input.priority ?? "normal";
+  // Duplicate active booking guard: prevent the same phone from holding 2 active tokens for the same doctor today
+  const phoneDigits = (input.patientPhone || "").replace(/\D/g, "");
+  if (phoneDigits.length >= 10) {
+    const last10 = phoneDigits.slice(-10);
+    const duplicate = await prisma.token.findFirst({
+      where: {
+        dayKey,
+        status: { in: ["waiting", "calling", "serving"] },
+        patientPhone: { contains: last10 },
+        ...(assignedDoctorId ? { doctorId: assignedDoctorId } : { departmentId: dept.id }),
+      },
+      select: { tokenNumber: true },
+    });
+    if (duplicate) {
+      throw new QueueError(
+        `You already have an active token (${duplicate.tokenNumber}) for this doctor today.`,
+        "CONFLICT",
+        409
+      );
+    }
+  }
+
   let tokenNumber = "";
+  let tokenPrefix = dept.code;
+  if (assignedDoctorId) {
+    const docForPrefix = await prisma.doctor.findUnique({
+      where: { id: assignedDoctorId },
+      select: { prefix: true },
+    });
+    const cleanPrefix = docForPrefix?.prefix
+      ?.trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 6);
+    if (cleanPrefix) {
+      tokenPrefix = cleanPrefix;
+    }
+  }
 
   // Atomic transaction + retry if two patients hit the same sequence simultaneously
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -346,7 +386,7 @@ export async function issueToken(input: IssueTokenInput): Promise<Token> {
           _max: { sequence: true },
         });
         const nextSeq = (maxAgg._max.sequence ?? 0) + 1;
-        const nextNumber = `${dept.code}-${String(nextSeq).padStart(3, "0")}`;
+        const nextNumber = `${tokenPrefix}-${String(nextSeq).padStart(3, "0")}`;
 
         return tx.token.create({
           data: {
@@ -415,7 +455,8 @@ export async function issueToken(input: IssueTokenInput): Promise<Token> {
 
 export async function callNextToken(
   doctorId: string,
-  completeCurrent = true
+  completeCurrent = true,
+  note?: string
 ): Promise<Token | null> {
   const dayKey = getDayKey();
   const now = new Date();
@@ -438,6 +479,7 @@ export async function callNextToken(
       data: {
         status: "completed",
         completedAt: now,
+        ...(note?.trim() ? { note: note.trim().slice(0, 600) } : {}),
       },
     });
   }
@@ -503,7 +545,8 @@ export type TokenAction =
 export async function performTokenAction(
   tokenId: number,
   action: TokenAction,
-  doctorId?: string
+  doctorId?: string,
+  note?: string
 ): Promise<Token> {
   const now = new Date();
 
@@ -609,7 +652,11 @@ export async function performTokenAction(
     case "complete": {
       await prisma.token.update({
         where: { id: tokenId },
-        data: { status: "completed", completedAt: now },
+        data: {
+          status: "completed",
+          completedAt: now,
+          ...(note?.trim() ? { note: note.trim().slice(0, 600) } : {}),
+        },
       });
       break;
     }
@@ -676,17 +723,24 @@ export async function addDoctor(input: {
   specialty: string;
   departmentId: string;
   cabin: string;
+  prefix?: string;
   avgConsultMin?: number;
 }) {
   if (!input.name.trim() || !input.departmentId || !input.cabin.trim()) {
     throw new Error("Doctor name, department, and cabin are required");
   }
+  const cleanPrefix = input.prefix
+    ?.trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 6) || null;
   const created = await prisma.doctor.create({
     data: {
       name: input.name.trim(),
       specialty: input.specialty.trim() || "Consultant",
       departmentId: input.departmentId,
       cabin: input.cabin.trim(),
+      prefix: cleanPrefix,
       status: "active",
       avgConsultMin: Math.max(1, Math.min(120, Number(input.avgConsultMin) || 10)),
     },

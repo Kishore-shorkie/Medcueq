@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { emitQueueEvent } from "@/lib/events";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { requireStaffRole } from "@/lib/requireAuth";
 import {
-  getServerClinicStatus,
-  setServerClinicStatus,
+  DEFAULT_CLINIC_SETTINGS,
   type ServerClinicStatus,
 } from "@/lib/clinicStatusServer";
 
@@ -12,24 +12,24 @@ export const dynamic = "force-dynamic";
 
 async function readClinicStatus(): Promise<ServerClinicStatus> {
   if (process.env.DATABASE_URL) {
-    try {
-      const row = await prisma.clinicSettings.findUnique({
-        where: { id: "default" },
-      });
-      if (row) {
-        return {
-          isOpen: row.isOpen,
-          reason: row.reason,
-          message: row.message,
-          reopenInfo: row.reopenInfo,
-          updatedAt: row.updatedAt.toISOString(),
-        };
-      }
-    } catch {
-      // Fallback to local temp store until migrations are pushed
+    const row = await prisma.clinicSettings.findUnique({
+      where: { id: "default" },
+    });
+    if (row) {
+      return {
+        clinicName: row.clinicName,
+        clinicLocation: row.clinicLocation,
+        clinicTagline: row.clinicTagline,
+        supportPhone: row.supportPhone,
+        isOpen: row.isOpen,
+        reason: row.reason,
+        message: row.message,
+        reopenInfo: row.reopenInfo,
+        updatedAt: row.updatedAt.toISOString(),
+      };
     }
   }
-  return getServerClinicStatus();
+  return { ...DEFAULT_CLINIC_SETTINGS };
 }
 
 export async function GET() {
@@ -41,6 +41,9 @@ export async function GET() {
 }
 
 export async function PATCH(req: Request) {
+  const authResult = await requireStaffRole(req, ["admin"]);
+  if (authResult.response) return authResult.response;
+
   const rl = checkRateLimit(req, "clinic-status", 20, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
@@ -65,6 +68,22 @@ export async function PATCH(req: Request) {
     }
 
     const patch = {
+      clinicName:
+        typeof body.clinicName === "string"
+          ? body.clinicName.trim().slice(0, 120)
+          : undefined,
+      clinicLocation:
+        typeof body.clinicLocation === "string"
+          ? body.clinicLocation.trim().slice(0, 120)
+          : undefined,
+      clinicTagline:
+        typeof body.clinicTagline === "string"
+          ? body.clinicTagline.trim().slice(0, 160)
+          : undefined,
+      supportPhone:
+        typeof body.supportPhone === "string"
+          ? body.supportPhone.trim().slice(0, 60)
+          : undefined,
       isOpen: typeof body.isOpen === "boolean" ? body.isOpen : undefined,
       reason:
         typeof body.reason === "string"
@@ -80,41 +99,42 @@ export async function PATCH(req: Request) {
           : undefined,
     };
 
-    // Keep local demo fallback in sync
-    let updated = setServerClinicStatus(patch);
+    const saved = await prisma.clinicSettings.upsert({
+      where: { id: "default" },
+      update: {
+        ...(patch.clinicName ? { clinicName: patch.clinicName } : {}),
+        ...(patch.clinicLocation ? { clinicLocation: patch.clinicLocation } : {}),
+        ...(patch.clinicTagline ? { clinicTagline: patch.clinicTagline } : {}),
+        ...(patch.supportPhone ? { supportPhone: patch.supportPhone } : {}),
+        ...(patch.isOpen !== undefined ? { isOpen: patch.isOpen } : {}),
+        ...(patch.reason !== undefined ? { reason: patch.reason } : {}),
+        ...(patch.message !== undefined ? { message: patch.message } : {}),
+        ...(patch.reopenInfo !== undefined ? { reopenInfo: patch.reopenInfo } : {}),
+      },
+      create: {
+        id: "default",
+        clinicName: patch.clinicName || DEFAULT_CLINIC_SETTINGS.clinicName,
+        clinicLocation: patch.clinicLocation || DEFAULT_CLINIC_SETTINGS.clinicLocation,
+        clinicTagline: patch.clinicTagline || DEFAULT_CLINIC_SETTINGS.clinicTagline,
+        supportPhone: patch.supportPhone || DEFAULT_CLINIC_SETTINGS.supportPhone,
+        isOpen: patch.isOpen ?? true,
+        reason: patch.reason ?? DEFAULT_CLINIC_SETTINGS.reason,
+        message: patch.message ?? DEFAULT_CLINIC_SETTINGS.message,
+        reopenInfo: patch.reopenInfo ?? DEFAULT_CLINIC_SETTINGS.reopenInfo,
+      },
+    });
 
-    // Persist to PostgreSQL when DATABASE_URL is configured
-    if (process.env.DATABASE_URL) {
-      try {
-        const saved = await prisma.clinicSettings.upsert({
-          where: { id: "default" },
-          update: {
-            ...(patch.isOpen !== undefined ? { isOpen: patch.isOpen } : {}),
-            ...(patch.reason !== undefined ? { reason: patch.reason } : {}),
-            ...(patch.message !== undefined ? { message: patch.message } : {}),
-            ...(patch.reopenInfo !== undefined
-              ? { reopenInfo: patch.reopenInfo }
-              : {}),
-          },
-          create: {
-            id: "default",
-            isOpen: updated.isOpen,
-            reason: updated.reason,
-            message: updated.message,
-            reopenInfo: updated.reopenInfo,
-          },
-        });
-        updated = {
-          isOpen: saved.isOpen,
-          reason: saved.reason,
-          message: saved.message,
-          reopenInfo: saved.reopenInfo,
-          updatedAt: saved.updatedAt.toISOString(),
-        };
-      } catch {
-        // Fallback already updated above
-      }
-    }
+    const updated: ServerClinicStatus = {
+      clinicName: saved.clinicName,
+      clinicLocation: saved.clinicLocation,
+      clinicTagline: saved.clinicTagline,
+      supportPhone: saved.supportPhone,
+      isOpen: saved.isOpen,
+      reason: saved.reason,
+      message: saved.message,
+      reopenInfo: saved.reopenInfo,
+      updatedAt: saved.updatedAt.toISOString(),
+    };
 
     // Broadcast live to all open Patient & TV Display clients
     emitQueueEvent({ type: "queue_updated" });

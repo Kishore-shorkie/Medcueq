@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { issueToken, QueueError } from "@/lib/db";
 import { prisma } from "@/lib/prisma";
-import { getServerClinicStatus } from "@/lib/clinicStatusServer";
+import { DEFAULT_CLINIC_SETTINGS } from "@/lib/clinicStatusServer";
 import { checkRateLimit } from "@/lib/rateLimit";
 import type { TokenPriority } from "@/lib/types";
 
@@ -23,9 +23,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    // Check PostgreSQL ClinicSettings first so holiday lock survives restarts/multi-node
-    let isClinicOpen = true;
-    let closedMessage = "Online token booking is currently closed for a holiday.";
+    // Check PostgreSQL ClinicSettings so holiday lock survives restarts/multi-node
+    let isClinicOpen = DEFAULT_CLINIC_SETTINGS.isOpen;
+    let closedMessage = DEFAULT_CLINIC_SETTINGS.message;
     if (process.env.DATABASE_URL) {
       try {
         const settings = await prisma.clinicSettings.findUnique({
@@ -34,20 +34,10 @@ export async function POST(req: Request) {
         if (settings) {
           isClinicOpen = settings.isOpen;
           closedMessage = settings.message || closedMessage;
-        } else {
-          const fallback = getServerClinicStatus();
-          isClinicOpen = fallback.isOpen;
-          closedMessage = fallback.message || closedMessage;
         }
       } catch {
-        const fallback = getServerClinicStatus();
-        isClinicOpen = fallback.isOpen;
-        closedMessage = fallback.message || closedMessage;
+        // Leave clinic open default if settings table is unreachable
       }
-    } else {
-      const clinicStatus = getServerClinicStatus();
-      isClinicOpen = clinicStatus.isOpen;
-      closedMessage = clinicStatus.message || closedMessage;
     }
 
     if (!isClinicOpen) {

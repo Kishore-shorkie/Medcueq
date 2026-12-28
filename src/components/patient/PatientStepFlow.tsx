@@ -58,6 +58,7 @@ import {
   type FlowStep,
 } from "./patientFlowShared";
 import { ClinicDetailsSheet } from "./ClinicDetailsSheet";
+import { generateTokenSlipPng, triggerBlobDownload } from "@/lib/tokenSlipImage";
 import {
   DEFAULT_CLINIC_BOOKING_STATUS,
   loadClinicBookingStatus,
@@ -245,7 +246,7 @@ export function PatientStepFlow() {
   }, [showClinicSheet]);
 
   const doctorOptions: DoctorOption[] = useMemo(() => {
-    if (!isLiveBackend || !snapshot) return DEMO_DOCTORS;
+    if (!snapshot) return [];
     return snapshot.doctors.map((d) => {
       const ahead = d.waitingCount ?? 0;
       const eta = Math.max(5, (ahead + 1) * d.avgConsultMin);
@@ -264,11 +265,11 @@ export function PatientStepFlow() {
         isAvailable: d.status === "active",
       };
     });
-  }, [isLiveBackend, snapshot]);
+  }, [snapshot]);
 
   const filterChips = useMemo(() => {
     const tags = Array.from(new Set(doctorOptions.map((d) => d.departmentTag)));
-    return ["All", ...tags.slice(0, 3)];
+    return ["All", ...tags];
   }, [doctorOptions]);
 
   const filteredDoctors = useMemo(() => {
@@ -543,29 +544,68 @@ export function PatientStepFlow() {
     }
   };
 
+  const handleSaveSlipPng = async () => {
+    try {
+      const blob = await generateTokenSlipPng({
+        tokenNumber: issuedTokenNumber,
+        doctorName: selectedDoctor.name,
+        departmentName: selectedDoctor.departmentName,
+        cabin: selectedDoctor.cabin,
+        etaLabel: selectedDoctor.waitRange,
+      });
+      triggerBlobDownload(blob, `MedcueQ-Token-${issuedTokenNumber}.png`);
+      showToast("Token slip saved as PNG image.");
+    } catch {
+      window.print();
+    }
+  };
+
   const handleShareToken = async () => {
     const shareUrl =
       typeof window !== "undefined"
         ? `${window.location.origin}/track/${encodeURIComponent(issuedTokenNumber)}`
         : "";
-    if (typeof navigator !== "undefined" && navigator.share && shareUrl) {
-      try {
+    try {
+      const blob = await generateTokenSlipPng({
+        tokenNumber: issuedTokenNumber,
+        doctorName: selectedDoctor.name,
+        departmentName: selectedDoctor.departmentName,
+        cabin: selectedDoctor.cabin,
+        etaLabel: selectedDoctor.waitRange,
+      });
+      const file = new File([blob], `MedcueQ-Token-${issuedTokenNumber}.png`, {
+        type: "image/png",
+      });
+      if (
+        typeof navigator !== "undefined" &&
+        navigator.canShare &&
+        navigator.canShare({ files: [file] })
+      ) {
         await navigator.share({
-          title: `Medcueq Token ${issuedTokenNumber}`,
-          text: `${selectedDoctor.name} · ${selectedDoctor.cabin} · ${selectedDoctor.departmentName}`,
-          url: shareUrl,
+          title: `MedcueQ Token ${issuedTokenNumber}`,
+          text: `${selectedDoctor.name} · ${selectedDoctor.cabin} · ${shareUrl}`,
+          files: [file],
         });
+        setSharedDone(true);
+        setTimeout(() => setSharedDone(false), 2000);
         return;
-      } catch {
-        // Fallback to clipboard
       }
+      // Desktop / unsupported browser fallback: download PNG + copy tracking link
+      triggerBlobDownload(blob, `MedcueQ-Token-${issuedTokenNumber}.png`);
+      if (typeof navigator !== "undefined" && shareUrl) {
+        await navigator.clipboard?.writeText(shareUrl).catch(() => {});
+      }
+      setSharedDone(true);
+      showToast("Token image saved & link copied for family.");
+      setTimeout(() => setSharedDone(false), 2200);
+    } catch {
+      if (typeof navigator !== "undefined" && shareUrl) {
+        await navigator.clipboard?.writeText(shareUrl).catch(() => {});
+      }
+      setSharedDone(true);
+      showToast("Tracking link copied for family.");
+      setTimeout(() => setSharedDone(false), 2000);
     }
-    if (typeof navigator !== "undefined" && shareUrl) {
-      await navigator.clipboard?.writeText(shareUrl).catch(() => {});
-    }
-    setSharedDone(true);
-    showToast("Tracking link copied for family.");
-    setTimeout(() => setSharedDone(false), 2000);
   };
 
   return (
@@ -601,10 +641,10 @@ export function PatientStepFlow() {
 
                   <div className="flex flex-1 flex-col items-center text-center">
                     <h1 className="text-balance text-[22px] font-extrabold leading-[1.15] tracking-tight text-[var(--text-primary)]">
-                      Apollo City OPD
+                      {bookingStatus.clinicName || "Apollo City OPD"}
                     </h1>
                     <p className="mt-[4px] inline-flex items-center gap-[4px] text-[12px] font-medium text-[var(--text-secondary)]">
-                      Greams Road, Chennai
+                      {bookingStatus.clinicLocation || "Chennai"}
                       <MapPin
                         aria-hidden="true"
                         className="h-[12px] w-[12px] shrink-0 text-[#2a9d8f]"
@@ -873,8 +913,21 @@ export function PatientStepFlow() {
                   total={5}
                   title="Select Doctor"
                   subtitle="Choose your preferred doctor to continue."
+                  showLogoWithBack
                   onBack={() => goToStep("landing")}
                 />
+
+                {/* Upfront Continue Action (accessible without scrolling down) */}
+                <motion.button
+                  type="button"
+                  whileTap={tapSpring}
+                  disabled={filteredDoctors.length === 0}
+                  onClick={() => goToStep("register")}
+                  className="medicueq-cta-primary flex min-h-[48px] w-full items-center justify-center gap-1.5 px-[16px] text-[14.5px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap disabled:opacity-50"
+                >
+                  Continue with {selectedDoctor.name}
+                  <ChevronRight aria-hidden="true" className="h-[17px] w-[17px]" />
+                </motion.button>
 
                 {/* Search bar */}
                 <div className="relative">
@@ -959,8 +1012,8 @@ export function PatientStepFlow() {
                   </button>
                 </div>
 
-                {/* Doctor cards */}
-                <div className="flex flex-col gap-[10px]">
+                {/* Doctor cards (internally scrollable so Continue stays upfront) */}
+                <div className="flex max-h-[380px] flex-col gap-[10px] overflow-y-auto pe-1 pb-1">
                   {loading && !snapshot ? (
                     [1, 2, 3].map((i) => (
                       <div
@@ -1066,18 +1119,8 @@ export function PatientStepFlow() {
                 </div>
               </div>
 
-              {/* Bottom Continue & Help Pill */}
-              <div className="mt-4 flex flex-col items-center gap-[10px]">
-                <motion.button
-                  type="button"
-                  whileTap={tapSpring}
-                  onClick={() => goToStep("register")}
-                  className="medicueq-cta-primary flex min-h-[50px] w-full items-center justify-center gap-1.5 px-[16px] text-[15px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap"
-                >
-                  Continue
-                  <ChevronRight aria-hidden="true" className="h-[17px] w-[17px]" />
-                </motion.button>
-
+              {/* Bottom Help Pill */}
+              <div className="mt-3 flex flex-col items-center gap-[8px]">
                 <button
                   type="button"
                   onClick={() => setShowClinicSheet(true)}
@@ -1722,14 +1765,23 @@ export function PatientStepFlow() {
                   </p>
                 </motion.div>
 
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="no-print inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-[13px] font-bold text-[var(--text-brand)] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
-                >
-                  <Printer aria-hidden="true" className="h-[15px] w-[15px]" />
-                  <span>Print or save slip</span>
-                </button>
+                <div className="no-print flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleSaveSlipPng}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-[13px] font-bold text-[var(--text-brand)] hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                  >
+                    <Printer aria-hidden="true" className="h-[15px] w-[15px]" />
+                    <span>Save slip (PNG)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex min-h-[40px] items-center rounded-lg px-2 text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    Print
+                  </button>
+                </div>
 
                 {!isLiveBackend && (
                   <div className="flex w-full items-center gap-3 px-2">

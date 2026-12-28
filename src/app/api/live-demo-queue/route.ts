@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { emitQueueEvent } from "@/lib/events";
 import { getDemoLiveQueue, setDemoLiveQueue } from "@/lib/liveQueueServer";
+import { requireStaffRole } from "@/lib/requireAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const authResult = await requireStaffRole(req, ["admin", "doctor", "receptionist"]);
+  if (authResult.response) return authResult.response;
   try {
     const body = await req.json();
     if (

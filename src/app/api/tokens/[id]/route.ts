@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getTokenByNumber, performTokenAction, QueueError, type TokenAction } from "@/lib/db";
+import { requireStaffRole } from "@/lib/requireAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,8 @@ export async function PATCH(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const authResult = await requireStaffRole(req, ["admin", "doctor", "receptionist"]);
+  if (authResult.response) return authResult.response;
   try {
     const { id } = await context.params;
     const tokenId = Number(id);
@@ -48,7 +51,8 @@ export async function PATCH(
       return NextResponse.json({ error: "Unsupported token action" }, { status: 400 });
     }
 
-    const token = await performTokenAction(tokenId, action, body.doctorId);
+    const note = typeof body.note === "string" ? body.note : undefined;
+    const token = await performTokenAction(tokenId, action, body.doctorId, note);
     return NextResponse.json(
       { token },
       { headers: { "Cache-Control": "no-store" } }

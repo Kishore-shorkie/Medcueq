@@ -32,14 +32,18 @@ import {
   X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
+import { getLocalDateIso } from "@/lib/dateUtils";
+import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
 import type { DoctorStatus, Token } from "@/lib/types";
 import {
   DEFAULT_PORTAL_DOCTORS,
+  downloadPdfReport,
   getDoctorSessionId,
   loadPortalDoctors,
   setDoctorSessionId,
+  type PatientReportRow,
   type PortalDoctorAccount,
 } from "@/lib/portalAuth";
 
@@ -193,7 +197,7 @@ function mapTokenToDoctorItem(token: Token): DoctorQueueItem {
         hour: "numeric",
         minute: "2-digit",
       })
-    : "11:18 AM";
+    : "—";
   return {
     id: token.id,
     tokenNumber: token.tokenNumber,
@@ -237,46 +241,92 @@ export default function DoctorPortalPage() {
   const [completedList, setCompletedList] = useState<DoctorQueueItem[]>(INITIAL_COMPLETED);
   const [clinicalNote, setClinicalNote] = useState("");
   const [isPaused, setIsPaused] = useState(false);
-  const [fromDate, setFromDate] = useState("2026-12-27");
-  const [toDate, setToDate] = useState("2026-12-27");
+  const [fromDate, setFromDate] = useState(() => getLocalDateIso());
+  const [toDate, setToDate] = useState(() => getLocalDateIso());
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [lastCompleted, setLastCompleted] = useState<{ id: number; tokenNumber: string } | null>(null);
   const [callError, setCallError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const { data: session, isPending: sessionPending } = useSession();
 
   useEffect(() => {
     const storedDoctors = loadPortalDoctors();
     setPortalDoctors(storedDoctors);
-    const savedId = getDoctorSessionId();
-    if (savedId && storedDoctors.some((d) => d.id === savedId)) {
-      setLoggedInDoctorId(savedId);
-      setSelectedDoctorId(savedId);
-    }
+    fetch("/api/clinic-status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.status?.clinicName) {
+          setSelectedClinic({
+            name: data.status.clinicName,
+            location: data.status.clinicLocation || "Chennai",
+          });
+        }
+      })
+      .catch(() => {});
     setHydrated(true);
   }, []);
 
-  const handleDoctorLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const latestDoctors = loadPortalDoctors();
-    setPortalDoctors(latestDoctors);
-    const match = latestDoctors.find(
-      (d) =>
-        d.username.toLowerCase() === loginUsername.trim().toLowerCase() &&
-        d.password === loginPassword
-    );
-    if (!match) {
-      setLoginError("Invalid doctor username or password.");
-      return;
+  useEffect(() => {
+    const user = session?.user as { role?: string; doctorId?: string | null; id?: string; name?: string } | undefined;
+    if (user && (user.role === "doctor" || user.role === "admin")) {
+      let targetId = user.doctorId || "";
+      if (!targetId && snapshot?.doctors?.length && user.name) {
+        const matched = snapshot.doctors.find(
+          (d) => d.name.trim().toLowerCase() === user.name!.trim().toLowerCase()
+        );
+        if (matched) targetId = matched.id;
+      }
+      if (!targetId && snapshot?.doctors?.length && user.role === "doctor") {
+        const lastToken = (user.name || "").split(/\s+/).pop()?.toLowerCase() || "";
+        const partial = lastToken
+          ? snapshot.doctors.find((d) => d.name.toLowerCase().includes(lastToken))
+          : undefined;
+        if (partial) targetId = partial.id;
+      }
+      if (!targetId) {
+        targetId = user.doctorId || user.id || "";
+      }
+      setLoggedInDoctorId(targetId || "session");
+      if (targetId) setSelectedDoctorId(targetId);
+    } else if (!sessionPending) {
+      setLoggedInDoctorId(null);
     }
-    setDoctorSessionId(match.id);
-    setLoggedInDoctorId(match.id);
-    setSelectedDoctorId(match.id);
+  }, [session, sessionPending, snapshot?.doctors]);
+
+  const handleDoctorLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
     setLoginError(null);
-    setLoginPassword("");
+    try {
+      const result = await signIn.email({
+        email: loginUsername.trim().toLowerCase(),
+        password: loginPassword,
+      });
+      if (result.error) {
+        setLoginError(result.error.message || "Invalid doctor email or password.");
+        return;
+      }
+      const nextSession = await authClient.getSession();
+      const user = nextSession?.data?.user as { role?: string; doctorId?: string | null; id?: string } | undefined;
+      if (!user || (user.role !== "doctor" && user.role !== "admin")) {
+        await signOut();
+        setLoginError("This account does not have doctor portal access.");
+        return;
+      }
+      const targetId = user.doctorId || user.id || "doc-kumar";
+      setDoctorSessionId(targetId);
+      setLoggedInDoctorId(targetId);
+      setSelectedDoctorId(targetId);
+      setLoginPassword("");
+    } catch {
+      setLoginError("Unable to sign in right now. Please try again.");
+    }
   };
 
-  const handleDoctorLogout = () => {
+  const handleDoctorLogout = async () => {
+    await signOut().catch(() => {});
     setDoctorSessionId(null);
     setLoggedInDoctorId(null);
     setLoginUsername("");
@@ -385,6 +435,9 @@ export default function DoctorPortalPage() {
     if (busy) return;
     setBusy(true);
     setCallError(null);
+    const prevCurrent = liveCurrent
+      ? { id: liveCurrent.id, tokenNumber: liveCurrent.tokenNumber }
+      : null;
     try {
       if (isLiveBackend) {
         const res = await fetch(`/api/doctors/${encodeURIComponent(activeDoctor.id)}/call-next`, {
@@ -396,6 +449,7 @@ export default function DoctorPortalPage() {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.error || "Could not call the next patient. Please try again.");
         }
+        if (prevCurrent) setLastCompleted(prevCurrent);
         await refresh();
       } else {
         if (currentPatient) {
@@ -506,20 +560,131 @@ export default function DoctorPortalPage() {
     );
   };
 
-  const handleExportCsv = (mode: "daily" | "monthly") => {
-    const filtered = completedList.filter((r) => {
+  const handleRecallCurrent = async () => {
+    if (!liveCurrent || busy) return;
+    setBusy(true);
+    setCallError(null);
+    try {
+      if (isLiveBackend) {
+        const res = await fetch(`/api/tokens/${liveCurrent.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "recall", doctorId: activeDoctor.id }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Could not recall patient.");
+        }
+        await refresh();
+      }
+      showToast(`Recalled ${liveCurrent.tokenNumber} to ${activeDoctor.cabin}.`);
+    } catch (err) {
+      setCallError(err instanceof Error ? err.message : "Recall failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUndoLastComplete = async () => {
+    if (!lastCompleted || busy) return;
+    setBusy(true);
+    setCallError(null);
+    try {
+      if (isLiveBackend) {
+        const res = await fetch(`/api/tokens/${lastCompleted.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "call", doctorId: activeDoctor.id }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Could not undo last completion.");
+        }
+        await refresh();
+      }
+      showToast(`Restored ${lastCompleted.tokenNumber} back into ${activeDoctor.cabin}.`);
+      setLastCompleted(null);
+    } catch (err) {
+      setCallError(err instanceof Error ? err.message : "Undo failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportCsv = (mode: "daily" | "monthly", format: "csv" | "pdf" = "csv") => {
+    const sourceRows =
+      isLiveBackend && snapshot
+        ? snapshot.tokens
+            .filter((t) => t.doctorId === activeDoctor.id && t.status === "completed")
+            .map((t) => ({
+              tokenNumber: t.tokenNumber,
+              patientName: t.patientName,
+              ageLabel: t.patientAge ? `${t.patientAge} years` : "—",
+              genderLabel: t.patientGender || "—",
+              reason: t.reason || "General consultation",
+              dateIso: (t.completedAt || t.createdAt).slice(0, 10),
+              startedAt:
+                t.servingAt || t.calledAt
+                  ? new Date(t.servingAt || t.calledAt!).toLocaleTimeString("en-US", {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })
+                  : "—",
+              completedAt: t.completedAt
+                ? new Date(t.completedAt).toLocaleTimeString("en-US", {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })
+                : "—",
+              note: t.note || "",
+              waitMin: t.completedAt
+                ? Math.max(
+                    1,
+                    Math.round(
+                      (new Date(t.completedAt).getTime() - new Date(t.createdAt).getTime()) /
+                        60_000
+                    )
+                  )
+                : 0,
+            }))
+        : completedList.map((r) => ({ ...r, dateIso: r.dateIso || "2026-12-27", waitMin: 12 }));
+
+    const filtered = sourceRows.filter((r) => {
       if (mode === "monthly") return true;
-      const d = r.dateIso || "2026-12-27";
-      return d >= fromDate && d <= toDate;
+      return r.dateIso >= fromDate && r.dateIso <= toDate;
     });
+
+    if (format === "pdf") {
+      const pdfRows: PatientReportRow[] = filtered.map((r) => ({
+        token: r.tokenNumber,
+        patientName: r.patientName,
+        doctorName: activeDoctor.name,
+        cabin: activeDoctor.cabin,
+        reason: r.reason,
+        note: r.note || "",
+        dateIso: r.dateIso,
+        completedAt: r.completedAt || "—",
+        status: "Completed",
+        waitMin: r.waitMin,
+      }));
+      downloadPdfReport(
+        `medcueq-${activeDoctor.prefix.toLowerCase()}-${mode}-${fromDate}`,
+        `${activeDoctor.name} — ${mode === "daily" ? "Daily" : "Monthly"} Report`,
+        `Period: ${fromDate} to ${toDate} | Records: ${pdfRows.length}`,
+        pdfRows
+      );
+      showToast(`PDF report downloaded (${pdfRows.length} records).`);
+      return;
+    }
+
     const rows = [
-      ["Token", "Patient", "Age/Gender", "Reason", "Date", "Started", "Completed", "Clinical Note"],
+      ["Token", "Patient", "Age/Gender", "Reason", "Date", "Started", "Completed", "Quick Doctor Note"],
       ...filtered.map((r) => [
         r.tokenNumber,
         r.patientName,
         `${r.ageLabel} · ${r.genderLabel}`,
         r.reason,
-        r.dateIso || "2026-12-27",
+        r.dateIso,
         r.startedAt,
         r.completedAt || "-",
         (r.note || "").replaceAll('"', '""'),
@@ -688,10 +853,10 @@ export default function DoctorPortalPage() {
             </div>
             <div className="min-w-0">
               <p className="text-[12px] font-bold text-[var(--text-primary)] truncate leading-tight">
-                ABC Dental Clinic
+                {selectedClinic.name}
               </p>
               <p className="text-[10.5px] text-[#5B7493] truncate">
-                Suchindrum, TN
+                {selectedClinic.location}
               </p>
             </div>
           </div>
@@ -833,7 +998,28 @@ export default function DoctorPortalPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0 relative">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 relative">
+            {liveCurrent && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleRecallCurrent}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#C4DFFD] bg-[#EEF6FF] px-3.5 text-[12px] font-bold text-[var(--text-brand)] hover:bg-[#DCEEFF] cursor-pointer whitespace-nowrap"
+              >
+                <Bell aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Recall</span>
+              </button>
+            )}
+            {lastCompleted && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleUndoLastComplete}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#F5DFA1] bg-[#FEF7E2] px-3.5 text-[12px] font-bold text-[#9A6500] hover:bg-[#FCEEC5] cursor-pointer whitespace-nowrap"
+              >
+                <span>Undo {lastCompleted.tokenNumber}</span>
+              </button>
+            )}
             <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3 py-1.5 shadow-sm text-[12.5px] font-semibold text-[var(--text-primary)]">
               <ConnectionStatusPill connected={connected || !isLiveBackend} />
               <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
@@ -1471,7 +1657,7 @@ export default function DoctorPortalPage() {
 
             <button
               type="button"
-              onClick={() => handleExportCsv("monthly")}
+              onClick={() => handleExportCsv("monthly", "pdf")}
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F8B7E] to-[#12A394] text-[var(--text-on-primary)] px-3 py-2 text-[12px] font-semibold shadow-sm hover:brightness-105 transition-all shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
