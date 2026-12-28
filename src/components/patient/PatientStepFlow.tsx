@@ -625,7 +625,7 @@ export function PatientStepFlow() {
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
-              className="relative flex min-h-full flex-1 flex-col justify-between overflow-hidden pb-[18px] pt-[16px]"
+              className="relative flex min-h-full flex-1 flex-col justify-between overflow-hidden pb-[12px] pt-[12px]"
             >
               <div className="flex flex-col">
                 {/* Top Brand & Progress Header */}
@@ -699,7 +699,7 @@ export function PatientStepFlow() {
                       </div>
                     ) : (
                       <>
-                        <div className="flex flex-col gap-[8px]">
+                        <div className="flex max-h-[192px] flex-col gap-[8px] overflow-y-auto pe-0.5">
                           {landingDoctors.map((doc) => {
                             const isSelected = activeLandingDoctor?.id === doc.id;
                             return (
@@ -811,10 +811,8 @@ export function PatientStepFlow() {
                 </div>
               </div>
 
-              {/* Bottom: Already have a token? + Get Your Token + Clinic Details + Emergency */}
-              <div className="mt-[14px] flex flex-col items-center px-[18px]">
-                <TokenStarBadge />
-
+              {/* Bottom: Get Your Token + Track Live Queue (clear secondary button) + Clinic Details */}
+              <div className="mt-[10px] flex flex-col items-center gap-[8px] px-[18px]">
                 {savedToken ? (
                   <button
                     type="button"
@@ -822,31 +820,29 @@ export function PatientStepFlow() {
                       setIssuedTokenNumber(savedToken);
                       goToStep("live");
                     }}
-                    className="mt-[2px] flex flex-col items-center text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-lg px-2 py-1"
+                    className="flex min-h-[44px] w-full items-center justify-between rounded-[12px] border border-[var(--border-info)] bg-[var(--bg-selected-card)] px-[14px] text-[13px] font-bold text-[var(--text-brand)] transition-colors hover:bg-[#dceeff] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
                   >
-                    <span className="text-[16px] font-bold text-[var(--text-primary)]">
-                      Resume token {savedToken}?
+                    <span className="inline-flex items-center gap-2 truncate">
+                      <Search aria-hidden="true" className="h-[15px] w-[15px] shrink-0" />
+                      <span className="truncate">Resume token {savedToken} · Track Live</span>
                     </span>
-                    <span className="text-[12.5px] font-medium text-[var(--text-brand)] hover:underline">
-                      Track live queue status
-                    </span>
+                    <ChevronRight aria-hidden="true" className="h-[16px] w-[16px] shrink-0" />
                   </button>
                 ) : (
                   <Link
                     href="/track"
-                    className="mt-[2px] flex flex-col items-center text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-lg px-2 py-1"
+                    className="flex min-h-[44px] w-full items-center justify-between rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-[14px] text-[13px] font-bold text-[var(--text-brand)] shadow-xs transition-colors hover:border-[var(--bg-primary)] hover:bg-[var(--bg-selected-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
                   >
-                    <span className="text-[16px] font-bold text-[var(--text-primary)]">
-                      Already have a token?
+                    <span className="inline-flex items-center gap-2 truncate">
+                      <Search aria-hidden="true" className="h-[15px] w-[15px] shrink-0" />
+                      <span className="truncate">Already have a token? Track Live</span>
                     </span>
-                    <span className="text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-brand)]">
-                      Track live queue status
-                    </span>
+                    <ChevronRight aria-hidden="true" className="h-[16px] w-[16px] shrink-0" />
                   </Link>
                 )}
 
                 {!bookingStatus.isOpen && (
-                  <div className="mb-[12px] w-full rounded-[14px] border border-[#fecdd3] bg-[#fff1f2] px-[14px] py-[10px] text-center">
+                  <div className="w-full rounded-[14px] border border-[#fecdd3] bg-[#fff1f2] px-[14px] py-[8px] text-center">
                     <p className="text-[12.5px] font-bold text-[#be123c]">
                       {bookingStatus.reason} — Token Booking Closed
                     </p>
@@ -868,7 +864,7 @@ export function PatientStepFlow() {
                   onClick={() => {
                     if (bookingStatus.isOpen) goToStep("doctor");
                   }}
-                  className="medicueq-cta-primary mt-[12px] flex min-h-[50px] w-full items-center justify-center gap-[10px] px-[16px] text-[15px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="medicueq-cta-primary flex min-h-[48px] w-full items-center justify-center gap-[10px] px-[16px] text-[15px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ScanLine aria-hidden="true" className="h-[18px] w-[18px]" />
                   {bookingStatus.isOpen ? "Get Your Token" : "Booking Closed"}
@@ -877,7 +873,7 @@ export function PatientStepFlow() {
                 <button
                   type="button"
                   onClick={() => setShowClinicSheet(true)}
-                  className="mt-[10px] inline-flex min-h-[44px] items-center gap-[6px] rounded-lg px-3 text-[13.5px] font-bold text-[var(--text-primary)] transition-colors hover:bg-white/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                  className="inline-flex min-h-[40px] items-center gap-[6px] rounded-lg px-3 text-[13px] font-bold text-[var(--text-primary)] transition-colors hover:bg-white/60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
                 >
                   <Info aria-hidden="true" className="h-[15px] w-[15px] text-[var(--text-brand)]" />
                   Clinic Details
