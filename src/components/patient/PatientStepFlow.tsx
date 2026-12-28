@@ -699,7 +699,7 @@ export function PatientStepFlow() {
                       </div>
                     ) : (
                       <>
-                        <div className="flex max-h-[192px] flex-col gap-[8px] overflow-y-auto pe-0.5">
+                        <div className="no-scrollbar flex max-h-[192px] flex-col gap-[8px] overflow-y-auto pe-0.5">
                           {landingDoctors.map((doc) => {
                             const isSelected = activeLandingDoctor?.id === doc.id;
                             return (
@@ -913,18 +913,6 @@ export function PatientStepFlow() {
                   onBack={() => goToStep("landing")}
                 />
 
-                {/* Upfront Continue Action (accessible without scrolling down) */}
-                <motion.button
-                  type="button"
-                  whileTap={tapSpring}
-                  disabled={filteredDoctors.length === 0}
-                  onClick={() => goToStep("register")}
-                  className="medicueq-cta-primary flex min-h-[48px] w-full items-center justify-center gap-1.5 px-[16px] text-[14.5px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap disabled:opacity-50"
-                >
-                  Continue with {selectedDoctor.name}
-                  <ChevronRight aria-hidden="true" className="h-[17px] w-[17px]" />
-                </motion.button>
-
                 {/* Search bar */}
                 <div className="relative">
                   <Search
@@ -960,7 +948,7 @@ export function PatientStepFlow() {
                 </div>
 
                 {/* Filter chips with Deep Navy active pill */}
-                <div className="scroller-fade-x flex items-center gap-[8px] overflow-x-auto pb-0.5 pe-4">
+                <div className="scroller-fade-x no-scrollbar flex items-center gap-[8px] overflow-x-auto pb-0.5 pe-4">
                   {filterChips.map((chip) => {
                     const active = selectedChip === chip;
                     return (
@@ -1008,8 +996,8 @@ export function PatientStepFlow() {
                   </button>
                 </div>
 
-                {/* Doctor cards (internally scrollable so Continue stays upfront) */}
-                <div className="flex max-h-[380px] flex-col gap-[10px] overflow-y-auto pe-1 pb-1">
+                {/* Doctor cards (internally scrollable, scrollbar hidden) */}
+                <div className="no-scrollbar flex max-h-[380px] flex-col gap-[10px] overflow-y-auto pb-1">
                   {loading && !snapshot ? (
                     [1, 2, 3].map((i) => (
                       <div
@@ -1115,12 +1103,22 @@ export function PatientStepFlow() {
                 </div>
               </div>
 
-              {/* Bottom Help Pill */}
+              {/* Bottom Continue Button & Help Pill */}
               <div className="mt-3 flex flex-col items-center gap-[8px]">
+                <motion.button
+                  type="button"
+                  whileTap={tapSpring}
+                  disabled={filteredDoctors.length === 0}
+                  onClick={() => goToStep("register")}
+                  className="medicueq-cta-primary flex min-h-[48px] w-full items-center justify-center gap-1.5 px-[16px] text-[14.5px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap disabled:opacity-50"
+                >
+                  Continue with {selectedDoctor.name}
+                  <ChevronRight aria-hidden="true" className="h-[17px] w-[17px]" />
+                </motion.button>
                 <button
                   type="button"
                   onClick={() => setShowClinicSheet(true)}
-                  className="inline-flex min-h-[44px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-[var(--bg-surface)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                  className="inline-flex min-h-[40px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-[var(--bg-surface)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
                 >
                   <Info aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
                   Need help? Contact reception desk.
