@@ -858,8 +858,8 @@ export function PatientStepFlow() {
 
               {/* Bottom: Token Badge (left) + Heading & Mint Teal Track pill (right) + Get Your Token + Clinic Details */}
               <div className="shrink-0 flex flex-col items-center px-[18px] pt-[12px]">
-                <div className="flex w-full items-center justify-center gap-3.5">
-                  <div className="shrink-0">
+                <div className="flex w-full items-center justify-center gap-2.5">
+                  <div className="shrink-0 scale-90">
                     <TokenStarBadge />
                   </div>
 
@@ -870,27 +870,27 @@ export function PatientStepFlow() {
                         setIssuedTokenNumber(savedToken);
                         goToStep("live");
                       }}
-                      className="flex flex-col items-center gap-[5px] text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl py-0.5"
+                      className="flex min-h-[44px] flex-col items-center justify-center gap-[4px] text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl px-1"
                     >
-                      <span className="text-[15px] font-bold text-[var(--text-primary)] leading-tight">
+                      <span className="text-[14px] font-bold text-[var(--text-primary)] leading-tight">
                         Resume token?
                       </span>
-                      <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#79cfb9] bg-[#e5f5f0] px-3.5 text-[12px] font-bold text-[#0f5d48] shadow-xs transition-colors hover:bg-[#d5f0e8] whitespace-nowrap">
+                      <span className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-[#79cfb9] bg-[#e5f5f0] px-3 text-[11.5px] font-bold text-[#0f5d48] shadow-xs transition-colors hover:bg-[#d5f0e8] whitespace-nowrap">
                         <span>Track live queue status</span>
-                        <ChevronRight aria-hidden="true" className="h-[14px] w-[14px]" />
+                        <ChevronRight aria-hidden="true" className="h-[13px] w-[13px]" />
                       </span>
                     </button>
                   ) : (
                     <Link
                       href="/track"
-                      className="flex flex-col items-center gap-[5px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl py-0.5"
+                      className="flex min-h-[44px] flex-col items-center justify-center gap-[4px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl px-1"
                     >
-                      <span className="text-[15px] font-bold text-[var(--text-primary)] leading-tight">
+                      <span className="text-[14px] font-bold text-[var(--text-primary)] leading-tight">
                         Already have a token?
                       </span>
-                      <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#79cfb9] bg-[#e5f5f0] px-3.5 text-[12px] font-bold text-[#0f5d48] shadow-xs transition-colors hover:bg-[#d5f0e8] whitespace-nowrap">
+                      <span className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-[#79cfb9] bg-[#e5f5f0] px-3 text-[11.5px] font-bold text-[#0f5d48] shadow-xs transition-colors hover:bg-[#d5f0e8] whitespace-nowrap">
                         <span>Track live queue status</span>
-                        <ChevronRight aria-hidden="true" className="h-[14px] w-[14px]" />
+                        <ChevronRight aria-hidden="true" className="h-[13px] w-[13px]" />
                       </span>
                     </Link>
                   )}
