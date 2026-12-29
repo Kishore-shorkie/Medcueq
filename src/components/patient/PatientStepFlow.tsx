@@ -1690,9 +1690,9 @@ export function PatientStepFlow() {
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}
-              className="flex min-h-full flex-1 flex-col justify-between px-[20px] pb-[24px] pt-[16px]"
+              className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-[20px] pb-[14px] pt-[14px]"
             >
-              <div className="flex flex-col items-center gap-[14px]">
+              <div className="no-scrollbar flex min-h-0 flex-1 flex-col items-center gap-[14px] overflow-y-auto pb-1">
                 <StepProgressHeader
                   step={4}
                   total={5}
@@ -1700,16 +1700,16 @@ export function PatientStepFlow() {
                   onBack={() => goBack("landing")}
                 />
 
-                {/* Celebratory Mint Checkmark Ring with SVG Stroke-Draw */}
+                {/* Clean Apple Pay–style Checkmark Ring with Soft Halo */}
                 <motion.div
-                  initial={prefersReduced ? false : { scale: 0.8, opacity: 0 }}
+                  initial={prefersReduced ? false : { scale: 0.82, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ type: "spring", bounce: 0, duration: 0.32 }}
-                  className="relative mt-2 flex h-[74px] w-[74px] items-center justify-center rounded-full border-[3px] border-[#d3f2e7] bg-gradient-to-b from-[#e8faf3] to-[#ccf2e4] text-[#0f9d58] shadow-xs"
+                  className="relative mt-2 flex h-[70px] w-[70px] shrink-0 items-center justify-center rounded-full border-[2px] border-[#b7ebd8] bg-gradient-to-b from-[#e8faf3] to-[#ccf2e4] text-[#0f9d58] ring-[8px] ring-[#d3f2e7]/45 shadow-xs"
                 >
                   <svg
-                    width="34"
-                    height="34"
+                    width="32"
+                    height="32"
                     viewBox="0 0 24 24"
                     fill="none"
                     aria-hidden="true"
@@ -1725,33 +1725,15 @@ export function PatientStepFlow() {
                       transition={{ duration: 0.34, delay: 0.08, ease: "easeOut" }}
                     />
                   </svg>
-                  <motion.svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    aria-hidden="true"
-                    initial={prefersReduced ? false : { scale: 0.5, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: "spring", bounce: 0, duration: 0.28, delay: 0.24 }}
-                    className="pointer-events-none absolute -right-4 -top-1 text-[#0f9d58]"
-                  >
-                    <path
-                      d="M4 12L10 6M7 16L15 15"
-                      stroke="currentColor"
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                    />
-                  </motion.svg>
                 </motion.div>
 
                 <motion.h2
                   initial={prefersReduced ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.26, delay: 0.08, ease: "easeOut" }}
-                  className="text-balance text-center text-[22px] font-extrabold text-[var(--text-primary)]"
+                  className="text-balance text-center text-[22px] font-extrabold tracking-tight text-[var(--text-primary)]"
                 >
-                  Your Token is Confirmed!
+                  Your Token Is Confirmed
                 </motion.h2>
 
                 {/* Token Number Card with Freshly-Issued Sheen & Copy Morph */}
@@ -1823,15 +1805,15 @@ export function PatientStepFlow() {
                     className="h-[22px] w-[22px] shrink-0 text-[var(--text-brand)] animate-live-dot"
                   />
                   <p className="text-[12.5px] font-medium leading-snug text-[var(--text-primary)]">
-                    Please arrive near{" "}
+                    Arrive near{" "}
                     <span className="font-bold text-[var(--text-brand)]">
                       {selectedDoctor.cabin}
                     </span>{" "}
                     about{" "}
                     <span className="font-bold text-[var(--text-brand)]">
-                      10 minutes
+                      10 mins
                     </span>{" "}
-                    before your estimated call.
+                    before your call.
                   </p>
                 </motion.div>
 
