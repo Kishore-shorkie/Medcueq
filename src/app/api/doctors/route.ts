@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { addDoctor, updateDoctorStatus } from "@/lib/db";
+import { addDoctor, deleteDoctor, updateDoctorDetails, updateDoctorStatus } from "@/lib/db";
 import { requireStaffRole } from "@/lib/requireAuth";
 import type { DoctorStatus } from "@/lib/types";
 
@@ -42,16 +42,50 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const authResult = await requireStaffRole(req, ["admin", "doctor"]);
   if (authResult.response) return authResult.response;
+  const userRole = authResult.staff.role;
+  const userDoctorId = authResult.staff.doctorId;
+
   try {
     const body = await req.json();
-    const status = body.status as DoctorStatus;
-    if (!body?.doctorId || !["active", "break", "offline"].includes(status)) {
+    if (!body?.doctorId || typeof body.doctorId !== "string") {
       return NextResponse.json(
-        { error: "Valid doctorId and status are required.", code: "VALIDATION_ERROR" },
+        { error: "Valid doctorId is required.", code: "VALIDATION_ERROR" },
         { status: 400, headers: { "Cache-Control": "no-store" } }
       );
     }
-    await updateDoctorStatus(body.doctorId, status);
+
+    // Doctors can only toggle their own availability status.
+    if (userRole !== "admin") {
+      if (userDoctorId && userDoctorId !== body.doctorId) {
+        return NextResponse.json(
+          { error: "Forbidden", code: "FORBIDDEN" },
+          { status: 403, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      const status = body.status as DoctorStatus;
+      if (!["active", "break", "offline"].includes(status)) {
+        return NextResponse.json(
+          { error: "Valid status is required.", code: "VALIDATION_ERROR" },
+          { status: 400, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      await updateDoctorStatus(body.doctorId, status);
+      return NextResponse.json(
+        { ok: true },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    await updateDoctorDetails(body.doctorId, {
+      status: body.status as DoctorStatus | undefined,
+      cabin: typeof body.cabin === "string" ? body.cabin : undefined,
+      name: typeof body.name === "string" ? body.name : undefined,
+      specialty: typeof body.specialty === "string" ? body.specialty : undefined,
+      departmentId: typeof body.departmentId === "string" ? body.departmentId : undefined,
+      prefix: body.prefix !== undefined ? body.prefix : undefined,
+      avgConsultMin:
+        body.avgConsultMin !== undefined ? Number(body.avgConsultMin) : undefined,
+    });
     return NextResponse.json(
       { ok: true },
       { headers: { "Cache-Control": "no-store" } }
@@ -60,6 +94,38 @@ export async function PATCH(req: Request) {
     return NextResponse.json(
       {
         error: err instanceof Error ? err.message : "Could not update doctor",
+        code: "VALIDATION_ERROR",
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+}
+
+export async function DELETE(req: Request) {
+  const authResult = await requireStaffRole(req, ["admin"]);
+  if (authResult.response) return authResult.response;
+  try {
+    const { searchParams } = new URL(req.url);
+    let doctorId = searchParams.get("doctorId")?.trim() || "";
+    if (!doctorId) {
+      const body = await req.json().catch(() => ({}));
+      doctorId = typeof body?.doctorId === "string" ? body.doctorId.trim() : "";
+    }
+    if (!doctorId) {
+      return NextResponse.json(
+        { error: "doctorId is required.", code: "VALIDATION_ERROR" },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    await deleteDoctor(doctorId);
+    return NextResponse.json(
+      { ok: true },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: err instanceof Error ? err.message : "Could not remove doctor",
         code: "VALIDATION_ERROR",
       },
       { status: 400, headers: { "Cache-Control": "no-store" } }

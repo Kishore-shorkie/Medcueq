@@ -103,9 +103,9 @@ export async function PATCH(req: Request) {
       where: { id: "default" },
       update: {
         ...(patch.clinicName ? { clinicName: patch.clinicName } : {}),
-        ...(patch.clinicLocation ? { clinicLocation: patch.clinicLocation } : {}),
-        ...(patch.clinicTagline ? { clinicTagline: patch.clinicTagline } : {}),
-        ...(patch.supportPhone ? { supportPhone: patch.supportPhone } : {}),
+        ...(patch.clinicLocation !== undefined ? { clinicLocation: patch.clinicLocation } : {}),
+        ...(patch.clinicTagline !== undefined ? { clinicTagline: patch.clinicTagline } : {}),
+        ...(patch.supportPhone !== undefined ? { supportPhone: patch.supportPhone } : {}),
         ...(patch.isOpen !== undefined ? { isOpen: patch.isOpen } : {}),
         ...(patch.reason !== undefined ? { reason: patch.reason } : {}),
         ...(patch.message !== undefined ? { message: patch.message } : {}),
