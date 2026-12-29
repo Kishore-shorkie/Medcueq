@@ -827,23 +827,6 @@ export default function DoctorPortalPage() {
               <span>Sign In to Doctor Portal</span>
             </button>
           </form>
-
-          <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3.5 py-2.5 text-[12px] text-[#476485] flex items-center justify-between gap-2">
-            <div>
-              <p className="font-bold text-[var(--text-primary)]">Demo Doctor Credentials</p>
-              <p>dr.kumar@abcare.com · Doctor@123</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setLoginUsername("dr.kumar@abcare.com");
-                setLoginPassword("Doctor@123");
-              }}
-              className="rounded-lg bg-[var(--bg-surface)] border border-[#C5DCF3] px-2.5 py-1 text-[11.5px] font-bold text-[var(--text-brand)] hover:bg-[#EAF4FF]"
-            >
-              Fill
-            </button>
-          </div>
         </div>
       </div>
     );
@@ -1721,7 +1704,7 @@ export default function DoctorPortalPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F8B7E] to-[#12A394] text-[var(--text-on-primary)] px-3 py-2 text-[12px] font-semibold shadow-sm hover:brightness-105 transition-all shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Monthly Report (CSV)</span>
+              <span>Monthly Report (PDF)</span>
             </button>
           </div>
         </div>
