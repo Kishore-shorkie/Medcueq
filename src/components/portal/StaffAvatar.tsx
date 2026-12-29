@@ -15,6 +15,7 @@ const SIZE_MAP = {
   24: { box: "h-[24px] w-[24px] text-[10px]", dot: "h-[6px] w-[6px]" },
   32: { box: "h-[32px] w-[32px] text-[13px]", dot: "h-[8px] w-[8px]" },
   40: { box: "h-[40px] w-[40px] text-[16px]", dot: "h-[10px] w-[10px]" },
+  48: { box: "h-[48px] w-[48px] text-[18px]", dot: "h-[12px] w-[12px]" },
   64: { box: "h-[64px] w-[64px] text-[24px]", dot: "h-[16px] w-[16px]" },
   140: { box: "h-[140px] w-[140px] text-[42px]", dot: "h-[20px] w-[20px]" },
 } as const;
@@ -49,7 +50,7 @@ export function StaffAvatar({
   id?: string;
   name: string;
   avatarUrl?: string | null;
-  size?: 24 | 32 | 40 | 64 | 140;
+  size?: 24 | 32 | 40 | 48 | 64 | 140;
   status?: DoctorStatus;
   ringColor?: string;
 }) {
