@@ -1875,7 +1875,11 @@ export function PatientStepFlow() {
                 }
                 nowServing={
                   isLiveBackend
-                    ? liveNowServing
+                    ? snapshot?.activeCalls.find(
+                        (c) =>
+                          (liveTokenMatch?.doctorId && c.doctorId === liveTokenMatch.doctorId) ||
+                          c.doctorId === selectedDoctor.id
+                      )?.tokenNumber || "—"
                     : derivedLiveStage === "next"
                     ? "D-024"
                     : "D-018"
@@ -1949,9 +1953,10 @@ export function PatientStepFlow() {
       <ClinicDetailsSheet
         open={showClinicSheet}
         onClose={() => setShowClinicSheet(false)}
+        clinicStatus={bookingStatus}
         onGetToken={() => {
           setShowClinicSheet(false);
-          goToStep("doctor");
+          if (bookingStatus.isOpen) goToStep("doctor");
         }}
       />
     </div>

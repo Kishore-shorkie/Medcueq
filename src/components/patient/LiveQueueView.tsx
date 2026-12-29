@@ -72,7 +72,6 @@ export function LiveQueueView({
   showPreviewSwitcher = false,
 }: LiveQueueViewProps) {
   const prefersReduced = useReducedMotion();
-  const [steppedOutSeconds, setSteppedOutSeconds] = useState<number | null>(null);
   const [nearCabin, setNearCabin] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [secondsAgo, setSecondsAgo] = useState(0);
@@ -88,19 +87,6 @@ export function LiveQueueView({
     }, 1000);
     return () => clearInterval(interval);
   }, [nowServing, patientsAhead, stage]);
-
-  useEffect(() => {
-    if (steppedOutSeconds === null) return;
-    if (steppedOutSeconds <= 0) {
-      setSteppedOutSeconds(null);
-      showToast("Your 5-minute break ended. Please return near the cabin.");
-      return;
-    }
-    const timer = setTimeout(() => {
-      setSteppedOutSeconds((prev) => (prev === null ? null : prev - 1));
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, [steppedOutSeconds]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -121,18 +107,6 @@ export function LiveQueueView({
       );
     } catch {
       // Preview mode or offline — keep optimistic UI active
-    }
-  };
-
-  const handleSteppingOut = () => {
-    if (steppedOutSeconds !== null) {
-      setSteppedOutSeconds(null);
-      showToast("Welcome back — your spot in the queue is active.");
-      void sendPatientEvent("return");
-    } else {
-      setSteppedOutSeconds(300);
-      showToast("Away timer started for 5:00.");
-      void sendPatientEvent("step_out");
     }
   };
 

@@ -74,9 +74,9 @@ export default function TrackLookupPage() {
   ];
 
   return (
-    <div className="medicueq-backdrop min-h-dvh">
-      <div className="medicueq-shell flex flex-col justify-between px-[24px] pb-[24px] pt-[20px]">
-        <div className="flex flex-col gap-[16px]">
+    <div className="medicueq-backdrop min-h-dvh overflow-x-hidden">
+      <div className="medicueq-shell flex flex-col overflow-hidden px-[20px] pb-[14px] pt-[14px]">
+        <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[14px] overflow-y-auto pb-1">
           <StepProgressHeader
             step={5}
             total={5}
