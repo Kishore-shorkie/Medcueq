@@ -52,6 +52,7 @@ import {
   downloadPdfReport,
   generateBrandedPdfBlob,
   getDoctorSessionId,
+  loadDoctorAvatars,
   loadPortalDoctors,
   saveDoctorAvatar,
   setDoctorSessionId,
@@ -504,6 +505,29 @@ export default function DoctorPortalPage() {
     isLiveBackend && userRole === "doctor" && loggedInDoctorId && !matchedDoctor
   );
 
+  // Backfill any previously saved localStorage photo to Neon automatically when missing in DB
+  const autoSyncedAvatarRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!isLiveBackend || userRole !== "doctor" || !matchedDoctor) return;
+    if (matchedDoctor.avatarUrl || autoSyncedAvatarRef.current.has(matchedDoctor.id)) return;
+    const cached = loadDoctorAvatars();
+    const localPhoto =
+      cached[matchedDoctor.id] ||
+      cached[`name:${matchedDoctor.name.trim().toLowerCase()}`];
+    if (!localPhoto) return;
+    autoSyncedAvatarRef.current.add(matchedDoctor.id);
+    fetch("/api/doctors", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        doctorId: matchedDoctor.id,
+        avatarUrl: localPhoto,
+      }),
+    })
+      .then((res) => (res.ok ? refresh() : null))
+      .catch(() => {});
+  }, [isLiveBackend, userRole, matchedDoctor, refresh]);
+
   const liveCurrent = useMemo(() => {
     if (snapshot?.activeCalls && snapshot.activeCalls.length > 0) {
       const match = snapshot.activeCalls.find((t) => t.doctorId === activeDoctor.id);
@@ -886,7 +910,7 @@ export default function DoctorPortalPage() {
       saveDoctorAvatar(activeDoctor.id, activeDoctor.name, croppedUrl);
       if (isLiveBackend) {
         try {
-          await fetch("/api/doctors", {
+          const res = await fetch("/api/doctors", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -894,9 +918,19 @@ export default function DoctorPortalPage() {
               avatarUrl: croppedUrl,
             }),
           });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            setCallError(errData.error || "Saved locally, but could not sync photo to database.");
+            setPendingAvatarPreview(null);
+            setProfilePhotoModalOpen(false);
+            return;
+          }
           await refresh();
         } catch {
-          // Local storage cache still applied
+          setCallError("Saved locally, but network error prevented database sync.");
+          setPendingAvatarPreview(null);
+          setProfilePhotoModalOpen(false);
+          return;
         }
       }
       setPendingAvatarPreview(null);
