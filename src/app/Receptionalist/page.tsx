@@ -32,6 +32,7 @@ import {
   Users,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
+import { deriveDoctorPrefix } from "@/lib/utils";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
@@ -373,7 +374,7 @@ export default function ConsolePage() {
       cabin: d.cabin,
       departmentId: d.departmentId,
       departmentName: d.departmentName || "General OPD",
-      prefix: (d.departmentCode || "D").charAt(0).toUpperCase(),
+      prefix: deriveDoctorPrefix(d.name, d.prefix),
       status: d.status,
     }));
   }, [isLiveBackend, snapshot]);

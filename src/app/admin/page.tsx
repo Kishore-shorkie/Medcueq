@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
 import { getLocalDateIso, getLocalMonthPrefix } from "@/lib/dateUtils";
+import { deriveDoctorPrefix } from "@/lib/utils";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
@@ -94,7 +95,7 @@ export default function AdminDashboardPage() {
           cabin: d.cabin,
           username: meta?.username || `${d.id}@medcueq.com`,
           password: meta?.password || "",
-          prefix: `${(d.prefix || d.departmentCode || "D").replace(/-$/, "")}-`,
+          prefix: `${deriveDoctorPrefix(d.name, d.prefix)}-`,
           status: d.status,
           attendedCount: d.completedToday ?? 0,
         };

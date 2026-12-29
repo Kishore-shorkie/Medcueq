@@ -109,6 +109,28 @@ export const DOCTOR_STATUS_META: Record<
   },
 };
 
+/**
+ * Derive a short uppercase token prefix for a doctor.
+ * Prefers an explicit `Doctor.prefix` (e.g. "A", "K", "DR"), otherwise
+ * strips leading "Dr." / "Dr" from the name and takes the first A–Z letter.
+ */
+export function deriveDoctorPrefix(
+  name: string,
+  prefix?: string | null,
+  fallback = "D"
+): string {
+  const cleanPrefix = prefix
+    ?.trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 6);
+  if (cleanPrefix) return cleanPrefix;
+
+  const cleanedName = name.replace(/^\s*dr\.?\s+/i, "").trim().toUpperCase();
+  const match = cleanedName.match(/[A-Z]/);
+  return match ? match[0] : fallback;
+}
+
 export function playCallChime(urgent = false) {
   if (typeof window === "undefined") return;
   try {

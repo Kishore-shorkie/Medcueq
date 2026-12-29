@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
 import { getLocalDateIso } from "@/lib/dateUtils";
+import { deriveDoctorPrefix } from "@/lib/utils";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
@@ -364,7 +365,7 @@ export default function DoctorPortalPage() {
         id: d.id,
         name: d.name,
         cabin: d.cabin,
-        prefix: (d.prefix || d.departmentCode || "D").replace(/-$/, ""),
+        prefix: deriveDoctorPrefix(d.name, d.prefix),
         departmentName: d.departmentName || "OPD",
         status: d.status,
       }));
