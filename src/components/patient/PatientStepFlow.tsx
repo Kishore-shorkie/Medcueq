@@ -712,7 +712,7 @@ export function PatientStepFlow() {
                           aria-hidden="true"
                           className="h-[18px] w-[18px] text-[var(--text-brand)]"
                         />
-                        Live Queue
+                        Live Queue{landingDoctors.length > 0 ? ` (${landingDoctors.length})` : ""}
                       </h2>
                       <span className="inline-flex items-center gap-[5px] rounded-full bg-[#d7f3ea] px-[10px] py-[4px] text-[11px] font-semibold text-[#177a69] whitespace-nowrap">
                         <span
@@ -732,7 +732,11 @@ export function PatientStepFlow() {
                       </div>
                     ) : (
                       <>
-                        <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto pe-0.5">
+                        <div
+                          className={`no-scrollbar flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto pe-0.5 ${
+                            landingDoctors.length > 3 ? "scroller-fade-y pb-3" : ""
+                          }`}
+                        >
                           {landingDoctors.map((doc) => {
                             const isSelected = activeLandingDoctor?.id === doc.id;
                             return (
@@ -1037,7 +1041,11 @@ export function PatientStepFlow() {
                 </div>
 
                 {/* Doctor cards (flexes to fill remaining height, scrollbar hidden) */}
-                <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[10px] overflow-y-auto pb-1">
+                <div
+                  className={`no-scrollbar flex min-h-0 flex-1 flex-col gap-[10px] overflow-y-auto ${
+                    filteredDoctors.length > 3 ? "scroller-fade-y pb-4" : "pb-1"
+                  }`}
+                >
                   {loading && !snapshot ? (
                     [1, 2, 3].map((i) => (
                       <div
