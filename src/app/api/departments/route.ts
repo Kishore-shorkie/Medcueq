@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { addDepartment } from "@/lib/db";
+import { addDepartment, deleteDepartment, QueueError } from "@/lib/db";
 import { requireStaffRole } from "@/lib/requireAuth";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +31,40 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         error: err instanceof Error ? err.message : "Could not add department",
+        code: "VALIDATION_ERROR",
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+}
+
+export async function DELETE(req: Request) {
+  const authResult = await requireStaffRole(req, ["admin"]);
+  if (authResult.response) return authResult.response;
+  try {
+    const { searchParams } = new URL(req.url);
+    const departmentId = searchParams.get("departmentId")?.trim() || "";
+    if (!departmentId) {
+      return NextResponse.json(
+        { error: "departmentId is required.", code: "VALIDATION_ERROR" },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    await deleteDepartment(departmentId);
+    return NextResponse.json(
+      { ok: true },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    if (err instanceof QueueError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code },
+        { status: err.status, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    return NextResponse.json(
+      {
+        error: err instanceof Error ? err.message : "Could not delete department",
         code: "VALIDATION_ERROR",
       },
       { status: 400, headers: { "Cache-Control": "no-store" } }

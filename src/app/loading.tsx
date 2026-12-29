@@ -7,7 +7,7 @@ export default function Loading() {
       className="min-h-dvh w-full flex items-center justify-center p-5"
       style={{
         backgroundImage:
-          "linear-gradient(135deg, rgba(244,251,252,0.94) 0%, rgba(232,248,246,0.92) 100%), url('/images/mint-healthcare-bg.webp')",
+          "linear-gradient(135deg, rgba(244,251,252,0.94) 0%, rgba(232,248,246,0.92) 100%), url('/images/mint-healthcare-bg-desktop.webp')",
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}

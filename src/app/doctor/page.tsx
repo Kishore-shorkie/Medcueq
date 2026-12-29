@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   BarChart3,
@@ -28,6 +28,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Search,
   ShieldCheck,
   Stethoscope,
   User,
@@ -320,10 +321,43 @@ export default function DoctorPortalPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [recallConfirmOpen, setRecallConfirmOpen] = useState(false);
   const [downloadReportModalOpen, setDownloadReportModalOpen] = useState(false);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
   const [reportPeriodMode, setReportPeriodMode] = useState<"daily" | "monthly" | "custom">("daily");
   const [profilePhotoModalOpen, setProfilePhotoModalOpen] = useState(false);
+
+  // Escape-to-close for open popovers and modals
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (notificationsOpen) setNotificationsOpen(false);
+      else if (doctorMenuOpen) setDoctorMenuOpen(false);
+      else if (clinicMenuOpen) setClinicMenuOpen(false);
+      else if (datePickerOpen) setDatePickerOpen(false);
+      else if (pdfPreviewUrl) setPdfPreviewUrl(null);
+      else if (profilePhotoModalOpen) setProfilePhotoModalOpen(false);
+      else if (downloadReportModalOpen) setDownloadReportModalOpen(false);
+      else if (signOutConfirmOpen) setSignOutConfirmOpen(false);
+      else if (recallConfirmOpen) setRecallConfirmOpen(false);
+      else if (helpOpen) setHelpOpen(false);
+      else if (reportsOpen) setReportsOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    notificationsOpen,
+    doctorMenuOpen,
+    clinicMenuOpen,
+    datePickerOpen,
+    pdfPreviewUrl,
+    profilePhotoModalOpen,
+    downloadReportModalOpen,
+    signOutConfirmOpen,
+    recallConfirmOpen,
+    helpOpen,
+    reportsOpen,
+  ]);
   const [pendingAvatarPreview, setPendingAvatarPreview] = useState<string | null>(null);
   const [avatarZoom, setAvatarZoom] = useState(1.2);
   const [avatarOffsetX, setAvatarOffsetX] = useState(0);
@@ -546,17 +580,27 @@ export default function DoctorPortalPage() {
     }
   }, [isLiveBackend, snapshot?.waitingTokens, activeDoctor.id]);
 
+  const [optimisticStatus, setOptimisticStatus] = useState<DoctorStatus | null>(null);
+  useEffect(() => {
+    if (optimisticStatus && activeDoctor.status === optimisticStatus) {
+      setOptimisticStatus(null);
+    }
+  }, [activeDoctor.status, optimisticStatus]);
+
+  const effectiveStatus = optimisticStatus ?? activeDoctor.status;
   const pausedState = snapshot?.doctors
-    ? activeDoctor.status === "break"
+    ? effectiveStatus === "break"
     : isPaused;
 
-  const offDutyState = activeDoctor.status === "offline";
+  const offDutyState = effectiveStatus === "offline";
 
   const handleToggleDuty = async () => {
     if (busy) return;
     setBusy(true);
     setCallError(null);
     const nextStatus: DoctorStatus = offDutyState ? "active" : "offline";
+    // Flip UI in 0ms so the spring toggle glides instantly
+    setOptimisticStatus(nextStatus);
     try {
       if (snapshot?.doctors && snapshot.doctors.length > 0) {
         const res = await fetch("/api/doctors", {
@@ -568,11 +612,13 @@ export default function DoctorPortalPage() {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.error || "Could not update duty status.");
         }
-        await refresh();
+        // Let SSE push the update (coalesced fallback refresh won't block UI/busy)
+        void refresh();
       } else {
         setPortalDoctors((prev) =>
           prev.map((d) => (d.id === activeDoctor.id ? { ...d, status: nextStatus } : d))
         );
+        setOptimisticStatus(null);
       }
       showToast(
         nextStatus === "offline"
@@ -580,6 +626,7 @@ export default function DoctorPortalPage() {
           : `${activeDoctor.name} is now On Duty — accepting patient tokens.`
       );
     } catch (err) {
+      setOptimisticStatus(null);
       setCallError(err instanceof Error ? err.message : "Could not update duty status.");
     } finally {
       setBusy(false);
@@ -613,11 +660,6 @@ export default function DoctorPortalPage() {
         status: paused ? ("paused" as const) : idx === 0 ? ("next" as const) : ("waiting" as const),
       })),
     };
-    fetch("/api/live-demo-queue", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }).catch(() => {});
     try {
       const ch = new BroadcastChannel("medcueq-queue");
       ch.postMessage(payload);
@@ -629,6 +671,14 @@ export default function DoctorPortalPage() {
 
   const handleCompleteAndCallNext = async () => {
     if (busy) return;
+    if (offDutyState) {
+      setCallError("You are currently Off Duty. Switch to On Duty before calling patients.");
+      return;
+    }
+    if (pausedState) {
+      setCallError("Queue is paused. Resume the queue before calling the next patient.");
+      return;
+    }
     setBusy(true);
     setCallError(null);
     const prevCurrent = liveCurrent
@@ -688,6 +738,14 @@ export default function DoctorPortalPage() {
 
   const handleCallSpecific = async (item: DoctorQueueItem) => {
     if (busy) return;
+    if (offDutyState) {
+      setCallError("You are currently Off Duty. Switch to On Duty before calling patients.");
+      return;
+    }
+    if (pausedState) {
+      setCallError("Queue is paused. Resume the queue before calling patients.");
+      return;
+    }
     setBusy(true);
     setCallError(null);
     try {
@@ -850,6 +908,14 @@ export default function DoctorPortalPage() {
 
   const handleRecallPastPatient = async (item: DoctorQueueItem) => {
     if (busy) return;
+    if (offDutyState) {
+      setCallError("You are currently Off Duty. Switch to On Duty before recalling a patient.");
+      return;
+    }
+    if (pausedState) {
+      setCallError("Queue is paused. Resume the queue before recalling a patient.");
+      return;
+    }
     setBusy(true);
     setCallError(null);
     try {
@@ -889,37 +955,55 @@ export default function DoctorPortalPage() {
     setBusy(true);
     setCallError(null);
     const nextStatus: DoctorStatus = pausedState ? "active" : "break";
+    // Flip UI in 0ms for instant pause/resume feel
+    setOptimisticStatus(nextStatus);
     try {
       if (snapshot?.doctors && snapshot.doctors.length > 0) {
-        // When pausing while attending a patient: complete/finish current patient first
-        if (nextStatus === "break" && liveCurrent) {
-          await fetch(`/api/tokens/${liveCurrent.id}`, {
+        if (nextStatus === "break") {
+          // Run completing current patient and setting break status in parallel
+          const requests: Promise<Response>[] = [
+            fetch("/api/doctors", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ doctorId: activeDoctor.id, status: nextStatus }),
+            }),
+          ];
+          if (liveCurrent) {
+            requests.push(
+              fetch(`/api/tokens/${liveCurrent.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "complete",
+                  doctorId: activeDoctor.id,
+                  note: clinicalNote.trim() || undefined,
+                }),
+              })
+            );
+            setClinicalNote("");
+          }
+          await Promise.all(requests);
+        } else {
+          const res = await fetch("/api/doctors", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "complete",
-              doctorId: activeDoctor.id,
-              note: clinicalNote.trim() || undefined,
-            }),
+            body: JSON.stringify({ doctorId: activeDoctor.id, status: nextStatus }),
           });
-          setClinicalNote("");
-        }
-
-        await fetch("/api/doctors", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ doctorId: activeDoctor.id, status: nextStatus }),
-        });
-
-        // When resuming: automatically call the next waiting patient
-        if (nextStatus === "active") {
-          await fetch(`/api/doctors/${encodeURIComponent(activeDoctor.id)}/call-next`, {
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data.error || "Could not resume queue.");
+          }
+          // Fire call-next immediately without blocking the status unlock
+          void fetch(`/api/doctors/${encodeURIComponent(activeDoctor.id)}/call-next`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ completeCurrent: false }),
-          }).catch(() => {});
+          })
+            .then(() => refresh())
+            .catch(() => {});
         }
-        await refresh();
+        // Non-blocking fallback refresh (coalesced with SSE in useQueueStream)
+        void refresh();
       } else {
         if (nextStatus === "break") {
           if (currentPatient) {
@@ -953,6 +1037,7 @@ export default function DoctorPortalPage() {
           setIsPaused(false);
           syncDemoQueueToDisplay(nextCurrent, rest, false);
         }
+        setOptimisticStatus(null);
       }
       showToast(
         nextStatus === "break"
@@ -960,6 +1045,7 @@ export default function DoctorPortalPage() {
           : `Queue resumed — next patient called for ${activeDoctor.name}.`
       );
     } catch (err) {
+      setOptimisticStatus(null);
       setCallError(err instanceof Error ? err.message : "Could not update queue status.");
     } finally {
       setBusy(false);
@@ -968,6 +1054,14 @@ export default function DoctorPortalPage() {
 
   const handleRecallCurrent = async () => {
     if (!liveCurrent || busy) return;
+    if (offDutyState) {
+      setCallError("You are currently Off Duty. Switch to On Duty before recalling a patient.");
+      return;
+    }
+    if (pausedState) {
+      setCallError("Queue is paused. Resume the queue before recalling a patient.");
+      return;
+    }
     setBusy(true);
     setCallError(null);
     try {
@@ -1146,7 +1240,7 @@ export default function DoctorPortalPage() {
       <div
         className="min-h-dvh w-full text-[var(--text-primary)] flex items-center justify-center p-4"
         style={{
-          backgroundImage: "url('/images/mint-healthcare-bg.webp')",
+          backgroundImage: "url('/images/mint-healthcare-bg-desktop.webp')",
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
@@ -1156,7 +1250,7 @@ export default function DoctorPortalPage() {
             <img
               src="/images/medcueq-logo.png"
               alt="MedcueQ"
-              className="h-[44px] w-auto object-contain"
+              className="h-[52px] w-auto object-contain"
             />
             <div className="inline-flex items-center gap-1.5 rounded-full bg-[#D8F4EE] text-[#0E5B52] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider mt-1">
               <ShieldCheck className="w-3.5 h-3.5" />
@@ -1235,7 +1329,7 @@ export default function DoctorPortalPage() {
       <div
         className="min-h-dvh w-full text-[var(--text-primary)] flex items-center justify-center p-4"
         style={{
-          backgroundImage: "url('/images/mint-healthcare-bg.webp')",
+          backgroundImage: "url('/images/mint-healthcare-bg-desktop.webp')",
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
@@ -1263,7 +1357,7 @@ export default function DoctorPortalPage() {
     <div
       className="min-h-dvh w-full text-[var(--text-primary)] flex overflow-x-hidden"
       style={{
-        backgroundImage: "url('/images/mint-healthcare-bg.webp')",
+        backgroundImage: "url('/images/mint-healthcare-bg-desktop.webp')",
         backgroundSize: "cover",
         backgroundPosition: "top right",
       }}
@@ -1276,7 +1370,7 @@ export default function DoctorPortalPage() {
             <img
               src="/images/medcueq-logo.png"
               alt="MedcueQ"
-              className="h-[38px] w-auto object-contain"
+              className="h-[48px] w-auto object-contain"
             />
             <p className="text-[11px] font-semibold text-[#4B6B8F] mt-0.5 ps-1">
               Doctor Portal
@@ -1299,78 +1393,51 @@ export default function DoctorPortalPage() {
           </div>
 
           {/* Navigation */}
-          <nav className="space-y-1.5">
-            <button
-              type="button"
-              onClick={() => setActiveTab("queue")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[13px] transition-colors ${
-                activeTab === "queue"
-                  ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)] shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
-                  : "text-[#2E4D70] hover:bg-[#F0F7FF]"
-              }`}
-            >
-              <LayoutGrid
-                className={`w-4 h-4 shrink-0 ${
-                  activeTab === "queue" ? "text-[var(--text-on-primary)]" : "text-[#4B6B8F]"
-                }`}
-              />
-              <span>Queue Console</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("doctor")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[13px] transition-colors ${
-                activeTab === "doctor"
-                  ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)] shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
-                  : "text-[#2E4D70] hover:bg-[#F0F7FF]"
-              }`}
-            >
-              <Stethoscope
-                className={`w-4 h-4 shrink-0 ${
-                  activeTab === "doctor" ? "text-[var(--text-on-primary)]" : "text-[#4B6B8F]"
-                }`}
-              />
-              <span>Doctor View</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("reports")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[13px] transition-colors cursor-pointer ${
-                activeTab === "reports"
-                  ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)] shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
-                  : "text-[#2E4D70] hover:bg-[#F0F7FF]"
-              }`}
-            >
-              <FileText
-                className={`w-4 h-4 shrink-0 ${
-                  activeTab === "reports" ? "text-[var(--text-on-primary)]" : "text-[#4B6B8F]"
-                }`}
-              />
-              <span>Download Report</span>
-            </button>
+          <nav className="relative space-y-1.5">
+            {(
+              [
+                { key: "queue", label: "Queue Console", Icon: LayoutGrid },
+                { key: "doctor", label: "Doctor View", Icon: Stethoscope },
+                { key: "reports", label: "Download Report", Icon: FileText },
+              ] as const
+            ).map(({ key, label, Icon }) => {
+              const active = activeTab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setActiveTab(key)}
+                  className={`relative w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-semibold text-[13px] text-start transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]/40 ${
+                    active
+                      ? "text-[var(--text-on-primary)]"
+                      : "text-[#2E4D70] hover:bg-[#F0F7FF]/80"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="doctor-sidebar-active-pill"
+                      transition={
+                        prefersReduced
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 420, damping: 36, mass: 0.8 }
+                      }
+                      className="absolute inset-0 rounded-xl bg-[var(--bg-primary)] shadow-[0_6px_16px_rgba(14,116,232,0.24)]"
+                    />
+                  )}
+                  <Icon
+                    className={`relative z-10 w-4 h-4 shrink-0 transition-colors duration-150 ${
+                      active ? "text-[var(--text-on-primary)]" : "text-[#4B6B8F]"
+                    }`}
+                  />
+                  <span className="relative z-10">{label}</span>
+                </button>
+              );
+            })}
           </nav>
         </div>
 
         {/* Sidebar Footer */}
         <div className="space-y-2 pt-3 border-t border-[#E6F0FA]">
-          <div className="rounded-xl bg-[#D8F7EE] border border-[#B8ECDD] px-3 py-1.5 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#13A47B] animate-pulse" />
-            <span className="text-[12px] font-semibold text-[#0F5D48]">
-              Clinic Open · {connected ? "Live" : "Live"}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setHelpOpen(true)}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[12.5px] font-medium text-[#476485] hover:bg-[#F2F8FF] transition-colors"
-          >
-            <HelpCircle className="w-4 h-4 text-[#5B7493]" />
-            <span>Help &amp; Support</span>
-          </button>
-
           <button
             type="button"
             onClick={() => {
@@ -1422,6 +1489,7 @@ export default function DoctorPortalPage() {
             [
               { key: "queue", label: "Queue Console" },
               { key: "doctor", label: "Doctor View" },
+              { key: "reports", label: "Download Report" },
             ] as const
           ).map((item) => {
             const active = activeTab === item.key;
@@ -1430,28 +1498,30 @@ export default function DoctorPortalPage() {
                 key={`mob-${item.key}`}
                 type="button"
                 onClick={() => setActiveTab(item.key)}
-                className={`inline-flex min-h-[44px] shrink-0 items-center rounded-full px-4 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
                   active
-                    ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)]"
+                    ? "text-[var(--text-on-primary)]"
                     : "border border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                 }`}
               >
-                {item.label}
+                {active && (
+                  <motion.span
+                    layoutId="doctor-mobile-active-pill"
+                    transition={
+                      prefersReduced
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 420, damping: 36, mass: 0.8 }
+                    }
+                    className="absolute inset-0 rounded-full bg-[var(--bg-primary)]"
+                  />
+                )}
+                {item.key === "reports" && (
+                  <FileText className="relative z-10 w-3.5 h-3.5" />
+                )}
+                <span className="relative z-10">{item.label}</span>
               </button>
             );
           })}
-          <button
-            type="button"
-            onClick={() => setActiveTab("reports")}
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
-              activeTab === "reports"
-                ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)]"
-                : "border border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Download Report</span>
-          </button>
         </nav>
 
         {/* Top Header */}
@@ -1482,82 +1552,89 @@ export default function DoctorPortalPage() {
 
           <div className="flex flex-wrap items-center gap-3 shrink-0 relative">
             {/* Unified Duty & Queue Control Dock */}
-            <div className="inline-flex items-center gap-1 rounded-2xl border border-[#DCEAF7] bg-white/95 p-1 shadow-[0_2px_10px_rgba(23,54,93,0.06)]">
-              {/* On Duty / Off Duty Switch */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={!offDutyState}
-                disabled={busy}
-                onClick={handleToggleDuty}
-                title={offDutyState ? "Switch to On Duty to accept tokens" : "Switch to Off Duty to stop new bookings"}
-                className={`inline-flex h-[34px] items-center gap-2 rounded-xl px-3 text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
-                  offDutyState
-                    ? "text-[#BE123C] hover:bg-[#FFF1F2]"
-                    : "text-[#0D5B4E] hover:bg-[#E7F8F3]"
-                }`}
-              >
-                <span>{offDutyState ? "Off Duty" : "On Duty"}</span>
-                <span
-                  aria-hidden="true"
-                  className={`relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors ${
-                    offDutyState ? "bg-[#BE123C]" : "bg-[#13A47B]"
+            {activeTab === "doctor" && (
+              <div className="inline-flex items-center gap-1 rounded-2xl border border-[#DCEAF7] bg-white/95 p-1 shadow-[0_2px_10px_rgba(23,54,93,0.06)]">
+                {/* On Duty / Off Duty Switch */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={!offDutyState}
+                  disabled={busy}
+                  onClick={handleToggleDuty}
+                  title={offDutyState ? "Switch to On Duty to accept tokens" : "Switch to Off Duty to stop new bookings"}
+                  className={`inline-flex h-[34px] items-center gap-2 rounded-xl px-3 text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+                    offDutyState
+                      ? "text-[#BE123C] hover:bg-[#FFF1F2]"
+                      : "text-[#0D5B4E] hover:bg-[#E7F8F3]"
                   }`}
                 >
-                  <motion.span
-                    layout={!prefersReduced}
-                    transition={{ type: "spring", stiffness: 500, damping: 32 }}
-                    className={`h-[14px] w-[14px] rounded-full bg-white shadow-xs ${
-                      offDutyState ? "ms-[2px]" : "ms-[16px]"
+                  <span>{offDutyState ? "Off Duty" : "On Duty"}</span>
+                  <span
+                    aria-hidden="true"
+                    className={`relative inline-flex h-[20px] w-9 shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ${
+                      offDutyState ? "bg-[#BE123C]" : "bg-[#13A47B]"
                     }`}
-                  />
-                </span>
-              </button>
+                  >
+                    <motion.span
+                      initial={false}
+                      animate={{ x: offDutyState ? 0 : 16 }}
+                      transition={
+                        prefersReduced
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 520, damping: 32, mass: 0.65 }
+                      }
+                      className="h-[16px] w-[16px] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.22)]"
+                    />
+                  </span>
+                </button>
 
-              <span aria-hidden="true" className="h-5 w-px bg-[#E2EEF9]" />
+                <span aria-hidden="true" className="h-5 w-px bg-[#E2EEF9]" />
 
-              {/* Pause / Resume Queue Action */}
+                {/* Pause / Resume Queue Action */}
+                <motion.button
+                  type="button"
+                  disabled={busy || offDutyState}
+                  onClick={handleTogglePause}
+                  whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+                  className={`inline-flex h-[34px] items-center gap-1.5 rounded-xl px-3 text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
+                    pausedState
+                      ? "bg-[#D8F7EE] text-[#0D5B4E] hover:bg-[#C3F0E3]"
+                      : "text-[#9A6500] hover:bg-[#FEF7E2]"
+                  }`}
+                >
+                  {pausedState ? (
+                    <>
+                      <motion.span
+                        animate={prefersReduced ? undefined : { scale: [1, 1.18, 1] }}
+                        transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
+                        className="inline-flex items-center"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                      </motion.span>
+                      <span>Resume Queue</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="w-3.5 h-3.5" />
+                      <span>Pause Queue</span>
+                    </>
+                  )}
+                </motion.button>
+              </div>
+            )}
+
+            {activeTab === "doctor" && (
               <motion.button
                 type="button"
-                disabled={busy || offDutyState}
-                onClick={handleTogglePause}
-                whileTap={prefersReduced ? undefined : { scale: 0.96 }}
-                className={`inline-flex h-[34px] items-center gap-1.5 rounded-xl px-3 text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
-                  pausedState
-                    ? "bg-[#D8F7EE] text-[#0D5B4E] hover:bg-[#C3F0E3]"
-                    : "text-[#9A6500] hover:bg-[#FEF7E2]"
-                }`}
-              >
-                {pausedState ? (
-                  <>
-                    <motion.span
-                      animate={prefersReduced ? undefined : { scale: [1, 1.18, 1] }}
-                      transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
-                      className="inline-flex items-center"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                    </motion.span>
-                    <span>Resume Queue</span>
-                  </>
-                ) : (
-                  <>
-                    <Pause className="w-3.5 h-3.5" />
-                    <span>Pause Queue</span>
-                  </>
-                )}
-              </motion.button>
-            </div>
-
-            {liveCurrent && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleRecallCurrent}
-                className="inline-flex h-[42px] items-center gap-1.5 rounded-xl border border-[#DCEAF7] bg-white/95 px-3.5 text-[12px] font-bold text-[var(--text-brand)] shadow-[0_2px_8px_rgba(23,54,93,0.04)] hover:bg-[#EEF6FF] hover:border-[#C4DFFD] transition-colors cursor-pointer whitespace-nowrap"
+                disabled={busy || offDutyState || pausedState || !liveCurrent}
+                whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+                onClick={() => setRecallConfirmOpen(true)}
+                title={!liveCurrent ? "No active patient to recall" : "Recall current patient"}
+                className="inline-flex h-[42px] items-center gap-1.5 rounded-xl border border-[#DCEAF7] bg-white/95 px-3.5 text-[12px] font-bold text-[var(--text-brand)] shadow-[0_2px_8px_rgba(23,54,93,0.04)] hover:bg-[#EEF6FF] hover:border-[#C4DFFD] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <Bell aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>Recall</span>
-              </button>
+              </motion.button>
             )}
             {lastCompleted && (
               <button
@@ -1622,90 +1699,113 @@ export default function DoctorPortalPage() {
               })()}
             </button>
 
-            {notificationsOpen && (
-              <div className="absolute right-0 top-full mt-2 w-80 rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-xl p-3.5 z-40">
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-[13px] font-bold text-[var(--text-primary)]">
-                    Priority &amp; Queue Alerts
-                  </span>
-                  <button
-                    type="button"
+            <AnimatePresence>
+              {notificationsOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
                     onClick={() => setNotificationsOpen(false)}
-                    className="text-[11px] font-semibold text-[var(--text-brand)] cursor-pointer"
+                    aria-hidden="true"
+                  />
+                  <motion.div
+                    initial={prefersReduced ? false : { opacity: 0, y: -6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.97 }}
+                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute right-0 top-full mt-2 w-80 rounded-2xl bg-[var(--bg-surface)]/95 backdrop-blur-xl border border-[#DCEAF7] shadow-[0_18px_40px_rgba(13,35,64,0.14)] p-3.5 z-40 origin-top-right"
                   >
-                    Close
-                  </button>
-                </div>
-                <div className="space-y-2 text-[12px] max-h-72 overflow-y-auto pe-0.5">
-                  {priorityAlerts.map((alert) => (
-                    <div
-                      key={alert.id}
-                      className={`rounded-xl border px-3 py-2 ${
-                        alert.priority === "emergency"
-                          ? "bg-[#FFF1F2] border-[#FECDD3] text-[#9F1239]"
-                          : "bg-[#FEF7E2] border-[#F5DFA1] text-[#92400E]"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold">
-                          {alert.tokenNumber} ·{" "}
-                          {alert.priority === "emergency"
-                            ? "Critical · Severe Condition"
-                            : "Clinical / Geriatric Priority"}
-                        </span>
-                        <span className="text-[10.5px] opacity-80 tabular-nums">
-                          {alert.timeLabel}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 font-medium">
-                        {alert.patientName} updated by Reception.
-                      </p>
-                    </div>
-                  ))}
-
-                  {priorityWaitingItems.length > 0 ? (
-                    priorityWaitingItems.map((item) => (
-                      <div
-                        key={`pq-${item.id}`}
-                        className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 ${
-                          item.priority === "emergency"
-                            ? "bg-[#FFF1F2] border-[#FECDD3] text-[#9F1239]"
-                            : "bg-[#E6F8F4] border-[#BDECE2] text-[#0D5B4E]"
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <p className="font-bold truncate">
-                            {item.tokenNumber} ({item.patientName})
-                          </p>
-                          <p className="text-[11px] opacity-90">
-                            {item.tagLabel} · Waiting in queue
-                          </p>
-                        </div>
+                    <div className="flex items-center justify-between mb-2.5">
+                      <span className="text-[13px] font-extrabold text-[var(--text-primary)]">
+                        Priority Alerts
+                      </span>
+                      <div className="flex items-center gap-2.5">
+                        {priorityAlerts.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setPriorityAlerts([])}
+                            className="text-[11px] font-semibold text-[var(--text-brand)] hover:underline cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        )}
                         <button
                           type="button"
-                          disabled={busy}
-                          onClick={() => {
-                            setNotificationsOpen(false);
-                            handleCallSpecific(item);
-                          }}
-                          className="shrink-0 rounded-lg bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                          onClick={() => setNotificationsOpen(false)}
+                          aria-label="Close alerts"
+                          className="w-6 h-6 rounded-full bg-[#F3F8FE] hover:bg-[#E5F0FB] text-[#355273] flex items-center justify-center cursor-pointer"
                         >
-                          Call
+                          <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                    ))
-                  ) : priorityAlerts.length === 0 ? (
-                    <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3 py-2 text-[#5B7493]">
-                      No priority patients waiting right now.
                     </div>
-                  ) : null}
+                    <div className="space-y-2 text-[12px] max-h-72 overflow-y-auto pe-0.5 no-scrollbar">
+                      {priorityAlerts.map((alert) => (
+                        <div
+                          key={alert.id}
+                          className={`rounded-xl border px-3 py-2 ${
+                            alert.priority === "emergency"
+                              ? "bg-[#FFF1F2] border-[#FECDD3] text-[#9F1239]"
+                              : "bg-[#FEF7E2] border-[#F5DFA1] text-[#92400E]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-extrabold">
+                              {alert.tokenNumber} ·{" "}
+                              {alert.priority === "emergency"
+                                ? "Critical · Severe Condition"
+                                : "Clinical / Geriatric Priority"}
+                            </span>
+                            <span className="text-[10.5px] opacity-80 tabular-nums">
+                              {alert.timeLabel}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 font-medium">
+                            {alert.patientName} updated by Reception.
+                          </p>
+                        </div>
+                      ))}
 
-                  <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3 py-2 text-[#355273]">
-                    Lobby TV display is synced for {activeDoctor.cabin}.
-                  </div>
-                </div>
-              </div>
-            )}
+                      {priorityWaitingItems.length > 0 ? (
+                        priorityWaitingItems.map((item) => (
+                          <div
+                            key={`pq-${item.id}`}
+                            className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 ${
+                              item.priority === "emergency"
+                                ? "bg-[#FFF1F2] border-[#FECDD3] text-[#9F1239]"
+                                : "bg-[#E6F8F4] border-[#BDECE2] text-[#0D5B4E]"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="font-bold truncate">
+                                {item.tokenNumber} ({item.patientName})
+                              </p>
+                              <p className="text-[11px] opacity-90">
+                                {item.tagLabel} · Waiting in queue
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={busy || offDutyState || pausedState}
+                              onClick={() => {
+                                setNotificationsOpen(false);
+                                handleCallSpecific(item);
+                              }}
+                              className="shrink-0 rounded-lg bg-[var(--bg-primary)] hover:bg-[#0A63C9] disabled:opacity-45 text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                            >
+                              Call
+                            </button>
+                          </div>
+                        ))
+                      ) : priorityAlerts.length === 0 ? (
+                        <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3 py-2.5 text-[#5B7493]">
+                          No priority patients waiting right now.
+                        </div>
+                      ) : null}
+                    </div>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
           </div>
         </header>
 
@@ -1727,6 +1827,13 @@ export default function DoctorPortalPage() {
         )}
 
         {/* Center Workspace: Doctor View vs Queue Console vs Reports */}
+        <motion.div
+          key={activeTab}
+          initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="flex-1 flex flex-col gap-4 min-h-0"
+        >
         {activeTab === "reports" ? (
           <section className="flex-1 flex flex-col gap-4">
             {/* Header Actions + Filter Bar */}
@@ -1795,37 +1902,51 @@ export default function DoctorPortalPage() {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 bg-[#F6FAFE] border-t border-[#DCEAF7]">
-                <div className="inline-flex rounded-xl bg-white border border-[#DCEAF7] p-1 gap-1 shadow-2xs">
+                <div className="relative inline-flex rounded-xl bg-white border border-[#DCEAF7] p-1 gap-1 shadow-2xs">
                   {(
                     [
                       { key: "daily", label: "Daily" },
                       { key: "monthly", label: "Monthly" },
                       { key: "custom", label: "Custom Date Range" },
                     ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() => {
-                        setReportPeriodMode(opt.key);
-                        const today = getLocalDateIso();
-                        if (opt.key === "daily") {
-                          setFromDate(today);
-                          setToDate(today);
-                        } else if (opt.key === "monthly") {
-                          setFromDate(`${today.slice(0, 7)}-01`);
-                          setToDate(today);
-                        }
-                      }}
-                      className={`rounded-lg px-3.5 py-1.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
-                        reportPeriodMode === opt.key
-                          ? "bg-[#E7F8F3] text-[#0D5B4E] border border-[#BDECE2]"
-                          : "text-[#476485] hover:text-[var(--text-primary)]"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                  ).map((opt) => {
+                    const active = reportPeriodMode === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => {
+                          setReportPeriodMode(opt.key);
+                          const today = getLocalDateIso();
+                          if (opt.key === "daily") {
+                            setFromDate(today);
+                            setToDate(today);
+                          } else if (opt.key === "monthly") {
+                            setFromDate(`${today.slice(0, 7)}-01`);
+                            setToDate(today);
+                          }
+                        }}
+                        className={`relative rounded-lg px-3.5 py-1.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
+                          active
+                            ? "text-[#0D5B4E]"
+                            : "text-[#476485] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="doctor-report-period-pill"
+                            transition={
+                              prefersReduced
+                                ? { duration: 0 }
+                                : { type: "spring", stiffness: 440, damping: 36, mass: 0.75 }
+                            }
+                            className="absolute inset-0 rounded-lg bg-[#E7F8F3] border border-[#BDECE2]"
+                          />
+                        )}
+                        <span className="relative z-10">{opt.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -1904,6 +2025,7 @@ export default function DoctorPortalPage() {
                         const iso = `${activeMonthPrefix}-${String(dayNum).padStart(2, "0")}`;
                         const hasVisits = attendedDates.has(iso);
                         const isSelected = iso >= fromDate && iso <= toDate;
+                        const isToday = iso === getLocalDateIso();
                         return (
                           <button
                             key={iso}
@@ -1913,26 +2035,18 @@ export default function DoctorPortalPage() {
                               setFromDate(iso);
                               setToDate(iso);
                             }}
-                            className={`relative h-8 rounded-lg text-[12px] font-bold tabular-nums transition-colors cursor-pointer ${
+                            className={`relative w-8 h-8 mx-auto rounded-full flex items-center justify-center text-[12px] font-bold tabular-nums transition-all cursor-pointer ${
                               isSelected
-                                ? "bg-[#E7F8F3] text-[#0D5B4E] border border-[#BDECE2]"
-                                : "text-[var(--text-primary)] hover:bg-[#F4F9FF]"
-                            }`}
+                                ? "bg-[var(--bg-primary)] text-white shadow-[0_3px_10px_rgba(14,116,232,0.28)]"
+                                : hasVisits
+                                  ? "bg-[#E7F8F3] text-[#0D5B4E] hover:bg-[#D5F2E9]"
+                                  : "text-[var(--text-primary)] hover:bg-[#F0F7FF]"
+                            } ${!isSelected && isToday ? "ring-1 ring-[#0E74E8]/45" : ""}`}
                           >
                             {dayNum}
-                            {hasVisits && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#13A47B] absolute bottom-0.5 left-1/2 -translate-x-1/2" />
-                            )}
                           </button>
                         );
                       })}
-                    </div>
-
-                    <div className="flex items-center gap-3 pt-2 border-t border-[#E8F1FA] text-[11px] font-semibold text-[#5B7493]">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-[#13A47B]" />
-                        Consultations logged
-                      </span>
                     </div>
                   </div>
 
@@ -1983,46 +2097,52 @@ export default function DoctorPortalPage() {
                         <div className="absolute inset-0 overflow-y-auto overflow-x-auto scroll-smooth pe-1">
                         <table className="w-full text-left border-collapse">
                           <thead className="sticky top-0 bg-[#F4F9FF] z-10">
-                            <tr className="border-b border-[#DCEAF7] text-[11.5px] font-bold uppercase tracking-wider text-[#476485]">
-                              <th className="py-2.5 pl-3 pr-3 rounded-tl-lg">Token</th>
-                              <th className="py-2.5 px-3">Patient</th>
-                              <th className="py-2.5 px-3">Reason</th>
-                              <th className="py-2.5 px-3">Date</th>
-                              <th className="py-2.5 px-3">Completed</th>
-                              <th className="py-2.5 pl-3 pr-3 rounded-tr-lg">Clinical Note</th>
+                            <tr className="border-b border-[#DCEAF7] text-[11px] font-bold uppercase tracking-[0.06em] text-[#5B7493]">
+                              <th className="py-3 pl-4 pr-3 text-left rounded-tl-xl">Token</th>
+                              <th className="py-3 px-3 text-left">Patient</th>
+                              <th className="py-3 px-3 text-left">Reason</th>
+                              <th className="py-3 px-3 text-left">Date</th>
+                              <th className="py-3 px-3 text-left">Completed</th>
+                              <th className="py-3 pl-3 pr-4 text-left rounded-tr-xl">Clinical Note</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#F0F6FC] text-[13px]">
+                          <tbody className="text-[13px]">
                             {filteredReportItems.length === 0 ? (
                               <tr>
-                                <td colSpan={6} className="py-8 text-center text-[#5B7493]">
+                                <td colSpan={6} className="py-10 text-center text-[#5B7493]">
                                   No attended patients found for this period.
                                 </td>
                               </tr>
                             ) : (
                               filteredReportItems.map((row, idx) => (
                                 <motion.tr
-                                  key={`${row.id}-${row.tokenNumber}`}
+                                  key={`${row.id}-${row.tokenNumber}-${idx}`}
                                   initial={prefersReduced ? false : { opacity: 0, y: 6 }}
                                   whileInView={{ opacity: 1, y: 0 }}
                                   viewport={{ once: true, amount: 0.1 }}
                                   transition={{ duration: 0.18, delay: Math.min(idx * 0.02, 0.2) }}
-                                  className="hover:bg-[#F8FBFE] transition-colors"
+                                  className={`hover:bg-[#F7FAFE] transition-colors ${
+                                    idx === filteredReportItems.length - 1
+                                      ? ""
+                                      : "border-b border-[#E8F1FA]"
+                                  }`}
                                 >
-                                  <td className="py-3 pl-3 pr-3 font-extrabold text-[var(--text-brand)] tabular-nums">
-                                    {row.tokenNumber}
+                                  <td className="py-3.5 pl-4 pr-3 align-middle whitespace-nowrap">
+                                    <span className="inline-flex items-center justify-center rounded-lg bg-[#EAF4FF] border border-[#D4E7FC] px-2.5 py-0.5 text-[12px] font-extrabold text-[var(--text-brand)] tabular-nums min-w-[60px]">
+                                      {row.tokenNumber}
+                                    </span>
                                   </td>
-                                  <td className="py-3 px-3 font-bold text-[var(--text-primary)]">
+                                  <td className="py-3.5 px-3 align-middle font-bold text-[var(--text-primary)]">
                                     {row.patientName}
                                   </td>
-                                  <td className="py-3 px-3 text-[#3C5878]">{row.reason}</td>
-                                  <td className="py-3 px-3 tabular-nums text-[#355273] font-semibold whitespace-nowrap">
+                                  <td className="py-3.5 px-3 align-middle text-[#3C5878]">{row.reason}</td>
+                                  <td className="py-3.5 px-3 align-middle tabular-nums text-[#355273] font-semibold whitespace-nowrap">
                                     {row.dateIso || getLocalDateIso()}
                                   </td>
-                                  <td className="py-3 px-3 tabular-nums text-[#5B7493] whitespace-nowrap">
+                                  <td className="py-3.5 px-3 align-middle tabular-nums text-[#5B7493] whitespace-nowrap">
                                     {row.completedAt || "Today"}
                                   </td>
-                                  <td className="py-3 pl-3 pr-3 text-[#5B7493]">
+                                  <td className="py-3.5 pl-3 pr-4 align-middle text-[#5B7493]">
                                     {row.note || "—"}
                                   </td>
                                 </motion.tr>
@@ -2041,39 +2161,24 @@ export default function DoctorPortalPage() {
         ) : activeTab === "queue" ? (
           <section className="flex-1 flex flex-col gap-4">
             {/* Queue KPIs */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className="rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] px-4 py-3.5 shadow-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] px-5 py-4 shadow-sm">
                 <p className="text-[12px] font-semibold text-[#5B7493]">In Consultation</p>
                 <p className="text-[24px] font-extrabold text-[var(--text-brand)] tabular-nums mt-0.5">
                   {liveCurrent ? liveCurrent.tokenNumber : "None"}
                 </p>
               </div>
-              <div className="rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] px-4 py-3.5 shadow-sm">
+              <div className="rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] px-5 py-4 shadow-sm">
                 <p className="text-[12px] font-semibold text-[#5B7493]">Waiting in Queue</p>
                 <p className="text-[24px] font-extrabold text-[var(--text-primary)] tabular-nums mt-0.5">
                   {liveUpNext.length}
                 </p>
               </div>
-              <div className="rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] px-4 py-3.5 shadow-sm">
+              <div className="rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] px-5 py-4 shadow-sm">
                 <p className="text-[12px] font-semibold text-[#5B7493]">Completed Today</p>
                 <p className="text-[24px] font-extrabold text-[#13A47B] tabular-nums mt-0.5">
                   {completedList.length}
                 </p>
-              </div>
-              <div className="rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] px-4 py-3.5 shadow-sm flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[12px] font-semibold text-[#5B7493]">Queue Status</p>
-                  <p className="text-[16px] font-extrabold text-[#135D4E] mt-1">
-                    {pausedState ? "Paused" : "Running"}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleTogglePause}
-                  className="h-[36px] px-3 rounded-xl bg-[#E7F8F3] border border-[#BDECE2] text-[#0D5B4E] text-[12.5px] font-bold"
-                >
-                  {pausedState ? "Resume" : "Pause"}
-                </button>
               </div>
             </div>
 
@@ -2085,32 +2190,28 @@ export default function DoctorPortalPage() {
                     {activeDoctor.name} — Live Patient Queue
                   </h2>
                   <p className="text-[12.5px] text-[#5B7493]">
-                    Call any waiting patient directly or switch back to Doctor View.
+                    Search or call any waiting patient directly from the queue.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <input
-                    type="text"
-                    value={queueSearch}
-                    onChange={(e) => setQueueSearch(e.target.value)}
-                    placeholder="Search token or patient..."
-                    className="rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[#7E94B0] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
-                  />
+                <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                  <div className="relative flex-1 sm:flex-none sm:w-64">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#7A93AF]" />
+                    <input
+                      type="search"
+                      value={queueSearch}
+                      onChange={(e) => setQueueSearch(e.target.value)}
+                      placeholder="Search token or patient…"
+                      className="w-full min-h-[38px] rounded-full border border-[#DCEAF7] bg-[#F8FBFE] pl-8.5 pr-3 text-[12.5px] font-medium text-[var(--text-primary)] placeholder:text-[#8CA3BD] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 focus:bg-white transition-colors"
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={() => setReportsOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#C4DFFD] bg-[#EEF6FF] hover:bg-[#DCEEFF] text-[var(--text-brand)] text-[13px] font-bold px-3.5 py-2 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#C4DFFD] bg-[#EEF6FF] hover:bg-[#DCEEFF] text-[var(--text-brand)] text-[13px] font-bold px-3.5 py-2 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <History className="w-4 h-4" />
                     <span className="tabular-nums">Past Patients ({todayAttendedRows.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("doctor")}
-                    className="rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] text-[13px] font-bold px-4 py-2 transition-colors cursor-pointer"
-                  >
-                    Open Doctor View
                   </button>
                 </div>
               </div>
@@ -2180,12 +2281,20 @@ export default function DoctorPortalPage() {
                       </p>
                       <button
                         type="button"
-                        disabled={busy}
                         onClick={() => {
+                          if (offDutyState) {
+                            setCallError("You are currently Off Duty. Switch to On Duty before calling patients.");
+                            return;
+                          }
+                          if (pausedState) {
+                            setCallError("Queue is paused. Resume the queue before calling patients.");
+                            return;
+                          }
                           handleCallSpecific(item);
                           setActiveTab("doctor");
                         }}
-                        className="mt-1 min-h-[44px] w-full rounded-xl bg-[var(--bg-primary)] hover:bg-[var(--bg-primary-hover)] text-[var(--text-on-primary)] px-4 py-2 text-[13px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                        disabled={busy || offDutyState || pausedState}
+                        className="mt-1 min-h-[44px] w-full rounded-xl bg-[var(--bg-primary)] hover:bg-[var(--bg-primary-hover)] disabled:opacity-45 disabled:cursor-not-allowed text-[var(--text-on-primary)] px-4 py-2 text-[13px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
                       >
                         Call {item.tokenNumber}
                       </button>
@@ -2193,49 +2302,50 @@ export default function DoctorPortalPage() {
                   ))}
               </div>
 
-              <div className="hidden sm:block overflow-x-auto">
-                <table className="w-full text-start border-collapse">
+              <div className="hidden sm:block rounded-2xl border border-[#DCEAF7] overflow-hidden bg-white">
+                <div className="overflow-x-auto no-scrollbar">
+                <table className="w-full min-w-[680px] text-start border-collapse">
                   <thead>
-                    <tr className="border-b border-[#E8F1FA] text-[11.5px] font-bold uppercase tracking-wider text-[#5B7493]">
-                      <th className="py-2.5 pe-3">Token</th>
-                      <th className="py-2.5 px-3">Patient</th>
-                      <th className="py-2.5 px-3">Reason</th>
-                      <th className="py-2.5 px-3">Priority</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 ps-3 text-end">Action</th>
+                    <tr className="bg-[#F4F9FF] border-b border-[#DCEAF7] text-[11px] font-bold uppercase tracking-[0.06em] text-[#5B7493]">
+                      <th className="py-3 pl-5 pr-3">Token</th>
+                      <th className="py-3 px-3">Patient</th>
+                      <th className="py-3 px-3">Reason</th>
+                      <th className="py-3 px-3">Priority</th>
+                      <th className="py-3 px-3">Status</th>
+                      <th className="py-3 pl-3 pr-5 text-end">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F0F6FC] text-[13.5px]">
+                  <tbody className="text-[13.5px] [&_tr:not(:last-child)]:border-b [&_tr:not(:last-child)]:border-[#E8F1FA]">
                     {liveCurrent &&
                       (!queueSearch.trim() ||
                         liveCurrent.tokenNumber.toLowerCase().includes(queueSearch.toLowerCase()) ||
                         liveCurrent.patientName.toLowerCase().includes(queueSearch.toLowerCase())) && (
                         <tr className="bg-[#EEF6FF]/60">
-                          <td className="py-3 pe-3 font-extrabold text-[var(--text-brand)] tabular-nums">
+                          <td className="py-3.5 pl-5 pr-3 font-extrabold text-[var(--text-brand)] tabular-nums whitespace-nowrap">
                             {liveCurrent.tokenNumber}
                           </td>
-                          <td className="py-3 px-3 font-bold text-[var(--text-primary)]">
+                          <td className="py-3.5 px-3 font-bold text-[var(--text-primary)]">
                             {liveCurrent.patientName}
                             <span className="block text-[11.5px] font-normal text-[#5B7493]">
                               {liveCurrent.ageLabel} · {liveCurrent.genderLabel}
                             </span>
                           </td>
-                          <td className="py-3 px-3 text-[#3C5878]">{liveCurrent.reason}</td>
-                          <td className="py-3 px-3">
+                          <td className="py-3.5 px-3 text-[#3C5878]">{liveCurrent.reason}</td>
+                          <td className="py-3.5 px-3 whitespace-nowrap">
                             <span className="rounded-full bg-[#EBF4FE] text-[#17559E] px-2.5 py-0.5 text-[11px] font-bold">
                               {liveCurrent.tagLabel}
                             </span>
                           </td>
-                          <td className="py-3 px-3">
+                          <td className="py-3.5 px-3 whitespace-nowrap">
                             <span className="rounded-full bg-[#9EF2DA] text-[#0A5344] px-2.5 py-0.5 text-[11px] font-bold">
                               In Consultation
                             </span>
                           </td>
-                          <td className="py-3 ps-3 text-end">
+                          <td className="py-3.5 pl-3 pr-5 text-end whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => setActiveTab("doctor")}
-                              className="min-h-[44px] rounded-xl bg-[var(--text-primary)] text-[var(--text-on-primary)] px-4 py-2 text-[12px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                              className="min-h-[38px] rounded-xl bg-[var(--text-primary)] text-[var(--text-on-primary)] px-4 py-1.5 text-[12px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
                             >
                               Consult
                             </button>
@@ -2251,18 +2361,18 @@ export default function DoctorPortalPage() {
                           item.patientName.toLowerCase().includes(queueSearch.toLowerCase())
                       )
                       .map((item) => (
-                        <tr key={item.id} className="hover:bg-[#F8FBFE]">
-                          <td className="py-3 pe-3 font-extrabold text-[var(--text-primary)] tabular-nums">
+                        <tr key={item.id} className="hover:bg-[#F8FBFE] transition-colors">
+                          <td className="py-3.5 pl-5 pr-3 font-extrabold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                             {item.tokenNumber}
                           </td>
-                          <td className="py-3 px-3 font-bold text-[var(--text-primary)]">
+                          <td className="py-3.5 px-3 font-bold text-[var(--text-primary)]">
                             {item.patientName}
                             <span className="block text-[11.5px] font-normal text-[#5B7493]">
                               {item.ageLabel} · {item.genderLabel}
                             </span>
                           </td>
-                          <td className="py-3 px-3 text-[#3C5878]">{item.reason}</td>
-                          <td className="py-3 px-3">
+                          <td className="py-3.5 px-3 text-[#3C5878]">{item.reason}</td>
+                          <td className="py-3.5 px-3 whitespace-nowrap">
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                                 item.tagLabel === "Senior Priority"
@@ -2273,20 +2383,28 @@ export default function DoctorPortalPage() {
                               {item.tagLabel}
                             </span>
                           </td>
-                          <td className="py-3 px-3">
+                          <td className="py-3.5 px-3 whitespace-nowrap">
                             <span className="rounded-full bg-[#EEF4FA] text-[#476485] px-2.5 py-0.5 text-[11px] font-bold">
                               Waiting
                             </span>
                           </td>
-                          <td className="py-3 ps-3 text-end">
+                          <td className="py-3.5 pl-3 pr-5 text-end whitespace-nowrap">
                             <button
                               type="button"
-                              disabled={busy}
                               onClick={() => {
+                                if (offDutyState) {
+                                  setCallError("You are currently Off Duty. Switch to On Duty before calling patients.");
+                                  return;
+                                }
+                                if (pausedState) {
+                                  setCallError("Queue is paused. Resume the queue before calling patients.");
+                                  return;
+                                }
                                 handleCallSpecific(item);
                                 setActiveTab("doctor");
                               }}
-                              className="min-h-[44px] rounded-xl bg-[var(--bg-primary)] hover:bg-[var(--bg-primary-hover)] text-[var(--text-on-primary)] px-4 py-2 text-[12px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+                              disabled={busy || offDutyState || pausedState}
+                              className="min-h-[38px] rounded-xl bg-[var(--bg-primary)] hover:bg-[var(--bg-primary-hover)] disabled:opacity-45 disabled:cursor-not-allowed text-[var(--text-on-primary)] px-4 py-1.5 text-[12px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
                             >
                               Call
                             </button>
@@ -2295,6 +2413,7 @@ export default function DoctorPortalPage() {
                       ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             </div>
           </section>
@@ -2424,9 +2543,9 @@ export default function DoctorPortalPage() {
               <div className="space-y-2 pt-0.5">
                 <button
                   type="button"
-                  disabled={busy || (!liveCurrent && liveUpNext.length === 0)}
+                  disabled={busy || offDutyState || pausedState || (!liveCurrent && liveUpNext.length === 0)}
                   onClick={handleCompleteAndCallNext}
-                  className="w-full h-[48px] rounded-2xl text-[var(--text-on-primary)] font-bold text-[15px] shadow-[0_10px_24px_rgba(14,116,232,0.28)] hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-center gap-2.5 disabled:opacity-50"
+                  className="w-full h-[48px] rounded-2xl text-[var(--text-on-primary)] font-bold text-[15px] shadow-[0_10px_24px_rgba(14,116,232,0.28)] hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-center gap-2.5 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                   style={{
                     background:
                       "linear-gradient(95deg, #0A67DB 0%, #0E74E8 52%, #12B8A6 100%)",
@@ -2469,7 +2588,7 @@ export default function DoctorPortalPage() {
             </div>
 
             <div className="relative flex-1 min-h-[420px]">
-              <div className="absolute inset-0 space-y-2.5 overflow-y-auto pe-1 snap-y snap-mandatory">
+              <div className="scroller-fade-y absolute inset-0 space-y-2.5 overflow-y-auto pe-1 pb-6 snap-y snap-mandatory no-scrollbar">
               {liveUpNext.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-[#CFE2F5] bg-[#F7FBFF] p-5 text-center text-[13px] text-[#5B7493]">
                   No patients waiting in queue right now.
@@ -2536,9 +2655,9 @@ export default function DoctorPortalPage() {
 
                         <button
                           type="button"
-                          disabled={busy}
+                          disabled={busy || offDutyState || pausedState}
                           onClick={() => handleCallSpecific(item)}
-                          className="h-[34px] px-4 rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] font-semibold text-[12.5px] shadow-sm transition-colors shrink-0 disabled:opacity-50"
+                          className="h-[34px] px-4 rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] font-semibold text-[12.5px] shadow-sm transition-colors shrink-0 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                         >
                           Call
                         </button>
@@ -2552,12 +2671,26 @@ export default function DoctorPortalPage() {
           </motion.section>
         </div>
         )}
+      </motion.div>
       </main>
 
       {/* Reports / Past Patients Today Modal (with Recall) */}
+      <AnimatePresence>
       {reportsOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl overflow-hidden">
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 bg-[#0B1F3A]/45 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <motion.div
+            initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-2xl rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] overflow-hidden"
+          >
             <div className="px-6 py-4 border-b border-[#E8F1FA] flex items-center justify-between">
               <div>
                 <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">
@@ -2615,14 +2748,28 @@ export default function DoctorPortalPage() {
                 ))
               )}
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* PDF Report Preview Modal */}
+      <AnimatePresence>
       {pdfPreviewUrl && (
-        <div className="fixed inset-0 z-50 bg-[#0D2340]/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-4xl h-[86vh] rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl flex flex-col overflow-hidden">
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 bg-[#0B1F3A]/45 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <motion.div
+            initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-4xl h-[86vh] rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] flex flex-col overflow-hidden"
+          >
             <div className="px-5 py-3.5 border-b border-[#E8F1FA] flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-[17px] font-extrabold text-[var(--text-primary)]">
@@ -2663,14 +2810,28 @@ export default function DoctorPortalPage() {
               title="PDF Report Preview"
               className="flex-1 w-full bg-[#F1F5F9]"
             />
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Download Patient Report (PDF) Modal */}
+      <AnimatePresence>
       {downloadReportModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-5">
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 bg-[#0B1F3A]/40 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <motion.div
+            initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-md rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-5"
+          >
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">
@@ -2784,14 +2945,28 @@ export default function DoctorPortalPage() {
                 <span>Download PDF</span>
               </button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Profile Picture Preview & Confirm Modal */}
+      <AnimatePresence>
       {profilePhotoModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-5">
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 bg-[#0B1F3A]/40 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <motion.div
+            initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-sm rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-5"
+          >
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">
@@ -2944,76 +3119,168 @@ export default function DoctorPortalPage() {
                 Confirm &amp; Save
               </button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
+
+      {/* Recall Confirmation Modal */}
+      <AnimatePresence>
+        {recallConfirmOpen && liveCurrent && (
+          <motion.div
+            initial={prefersReduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setRecallConfirmOpen(false)}
+            className="fixed inset-0 z-50 bg-[#0B1F3A]/40 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-[18px] font-extrabold text-[var(--text-primary)] tracking-tight">
+                  Recall {liveCurrent.tokenNumber}?
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setRecallConfirmOpen(false)}
+                  className="w-8 h-8 rounded-full bg-[#F3F8FE] hover:bg-[#E5F0FB] text-[#355273] flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-[13.5px] text-[#5B7493] leading-snug">
+                This will chime and re-announce <strong>{liveCurrent.patientName}</strong> ({liveCurrent.tokenNumber}) on the lobby TV display for {activeDoctor.cabin}.
+              </p>
+              <div className="flex justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setRecallConfirmOpen(false)}
+                  className="min-h-[40px] rounded-xl border border-[#DCEAF7] px-4 text-[13px] font-semibold text-[#476485] hover:bg-[#F5FAFF] cursor-pointer transition-colors"
+                >
+                  Cancel
+                </button>
+                <motion.button
+                  type="button"
+                  whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+                  disabled={busy}
+                  onClick={() => {
+                    setRecallConfirmOpen(false);
+                    handleRecallCurrent();
+                  }}
+                  className="min-h-[40px] rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-white px-4 text-[13px] font-bold cursor-pointer transition-colors"
+                >
+                  Recall Now
+                </motion.button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Sign Out Confirmation Modal */}
-      {signOutConfirmOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">
-                Confirm Sign Out
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSignOutConfirmOpen(false)}
-                className="w-8 h-8 rounded-lg bg-[#F3F8FE] text-[#355273] flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-[13.5px] text-[#5B7493]">
-              Are you sure you want to sign out of <strong>{activeDoctor.name}</strong>&apos;s Doctor Portal?
-            </p>
-            <div className="flex justify-end gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setSignOutConfirmOpen(false)}
-                className="rounded-xl border border-[#DCEAF7] px-4 py-2 text-[13px] font-semibold text-[#476485] hover:bg-[#F5FAFF]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSignOutConfirmOpen(false);
-                  handleDoctorLogout();
-                }}
-                className="rounded-xl bg-[#BE123C] hover:bg-[#9F1239] text-white px-4 py-2 text-[13px] font-bold"
-              >
-                Yes, Sign Out
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {signOutConfirmOpen && (
+          <motion.div
+            initial={prefersReduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-50 bg-[#0B1F3A]/40 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-sm rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-[18px] font-extrabold text-[var(--text-primary)] tracking-tight">
+                  Confirm Sign Out
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setSignOutConfirmOpen(false)}
+                  className="w-8 h-8 rounded-full bg-[#F3F8FE] hover:bg-[#E5F0FB] text-[#355273] flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-[13.5px] text-[#5B7493]">
+                Are you sure you want to sign out of <strong>{activeDoctor.name}</strong>&apos;s Doctor Portal?
+              </p>
+              <div className="flex justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setSignOutConfirmOpen(false)}
+                  className="min-h-[40px] rounded-xl border border-[#DCEAF7] px-4 text-[13px] font-semibold text-[#476485] hover:bg-[#F5FAFF] cursor-pointer transition-colors"
+                >
+                  Cancel
+                </button>
+                <motion.button
+                  type="button"
+                  whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+                  onClick={() => {
+                    setSignOutConfirmOpen(false);
+                    handleDoctorLogout();
+                  }}
+                  className="min-h-[40px] rounded-xl bg-[#BE123C] hover:bg-[#9F1239] text-white px-4 text-[13px] font-bold cursor-pointer transition-colors"
+                >
+                  Yes, Sign Out
+                </motion.button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Help & Support Modal */}
-      {helpOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">Help &amp; Support</h3>
-              <button
-                type="button"
-                onClick={() => setHelpOpen(false)}
-                className="w-8 h-8 rounded-lg bg-[#F3F8FE] text-[#355273] flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-2 text-[13px] text-[#3C5878]">
-              <p><strong>Reception Front Desk:</strong> Extension 101</p>
-              <p><strong>IT / Queue Display Support:</strong> Extension 204</p>
-              <p className="text-[12px] text-[#5B7493]">
-                Use <strong>Complete &amp; Call Next</strong> to save notes and call the next patient automatically, or <strong>Pause</strong> when stepping away from {activeDoctor.cabin}.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {helpOpen && (
+          <motion.div
+            initial={prefersReduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setHelpOpen(false)}
+            className="fixed inset-0 z-50 bg-[#0B1F3A]/40 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-[18px] font-extrabold text-[var(--text-primary)] tracking-tight">Help &amp; Support</h3>
+                <button
+                  type="button"
+                  onClick={() => setHelpOpen(false)}
+                  className="w-8 h-8 rounded-full bg-[#F3F8FE] hover:bg-[#E5F0FB] text-[#355273] flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-2 text-[13px] text-[#3C5878]">
+                <p><strong>Reception Front Desk:</strong> Extension 101</p>
+                <p><strong>IT / Queue Display Support:</strong> Extension 204</p>
+                <p className="text-[12px] text-[#5B7493]">
+                  Use <strong>Complete &amp; Call Next</strong> to save notes and call the next patient automatically, or <strong>Pause</strong> when stepping away from {activeDoctor.cabin}.
+                </p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Toast */}
       <PortalToast message={toast} />

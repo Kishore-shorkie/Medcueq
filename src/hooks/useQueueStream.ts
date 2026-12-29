@@ -15,8 +15,15 @@ export function useQueueStream(options?: UseQueueStreamOptions) {
   const [error, setError] = useState<string | null>(null);
   const onEventRef = useRef(options?.onEvent);
   onEventRef.current = options?.onEvent;
+  const refreshInFlightRef = useRef(false);
+  const refreshQueuedRef = useRef(false);
 
   const refresh = useCallback(async () => {
+    if (refreshInFlightRef.current) {
+      refreshQueuedRef.current = true;
+      return;
+    }
+    refreshInFlightRef.current = true;
     try {
       const res = await fetch("/api/state", { cache: "no-store" });
       if (!res.ok) throw new Error("Failed to load queue state");
@@ -26,7 +33,12 @@ export function useQueueStream(options?: UseQueueStreamOptions) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Connection error");
     } finally {
+      refreshInFlightRef.current = false;
       setLoading(false);
+      if (refreshQueuedRef.current) {
+        refreshQueuedRef.current = false;
+        void refresh();
+      }
     }
   }, []);
 

@@ -50,10 +50,19 @@ export async function syncInternetTime(force = false): Promise<void> {
   inFlightSync = (async () => {
     try {
       const before = Date.now();
-      let internetMs =
-        (await fetchHttpDateMs("https://cloudflare.com")) ??
-        (await fetchHttpDateMs("https://www.google.com")) ??
-        (await fetchDatabaseNowMs());
+      let internetMs: number | null = null;
+      try {
+        internetMs = await Promise.any([
+          fetchHttpDateMs("https://cloudflare.com").then((ms) =>
+            ms !== null ? ms : Promise.reject(new Error("no-date"))
+          ),
+          fetchHttpDateMs("https://www.google.com").then((ms) =>
+            ms !== null ? ms : Promise.reject(new Error("no-date"))
+          ),
+        ]);
+      } catch {
+        internetMs = await fetchDatabaseNowMs();
+      }
 
       if (internetMs !== null) {
         const after = Date.now();
@@ -71,11 +80,15 @@ export async function syncInternetTime(force = false): Promise<void> {
 
 /**
  * Returns the current UTC Date anchored to real internet time (HTTP Date / Neon NTP)
- * rather than the host OS system clock.
+ * rather than the host OS system clock. Never blocks the API request path on external
+ * HTTP HEAD calls — refreshes the offset in the background when stale.
  */
 export async function getInternetNow(): Promise<Date> {
-  await syncInternetTime();
-  return new Date(Date.now() + cachedOffsetMs);
+  const nowLocal = Date.now();
+  if (lastSyncedAt === 0 || nowLocal - lastSyncedAt >= SYNC_TTL_MS) {
+    void syncInternetTime();
+  }
+  return new Date(nowLocal + cachedOffsetMs);
 }
 
 /**

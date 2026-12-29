@@ -140,22 +140,6 @@ export default function DisplayBoardPage() {
       })
       .catch(() => {});
 
-    const fetchDemoQueue = () => {
-      fetch("/api/live-demo-queue", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d?.queue?.nowServing) {
-            setDemoLiveQueue({
-              nowServing: d.queue.nowServing,
-              upNext: d.queue.upNext || DEMO_UP_NEXT,
-            });
-          }
-        })
-        .catch(() => {});
-    };
-
-    fetchDemoQueue();
-    const timer = window.setInterval(fetchDemoQueue, 1500);
     let ch: BroadcastChannel | null = null;
     try {
       ch = new BroadcastChannel("medcueq-queue");
@@ -172,7 +156,6 @@ export default function DisplayBoardPage() {
     }
 
     return () => {
-      window.clearInterval(timer);
       ch?.close();
     };
   }, []);
@@ -244,7 +227,7 @@ export default function DisplayBoardPage() {
       className="min-h-dvh w-full text-[var(--text-primary)] flex flex-col justify-between px-6 py-4 gap-4 overflow-x-hidden"
       style={{
         backgroundImage:
-          "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(232,248,246,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
+          "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(232,248,246,0.90) 100%), url('/images/mint-healthcare-bg-desktop.webp')",
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}

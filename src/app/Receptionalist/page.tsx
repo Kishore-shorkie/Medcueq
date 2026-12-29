@@ -714,7 +714,7 @@ export default function ConsolePage() {
     return (
       <div
         style={{
-          backgroundImage: "url('/images/mint-healthcare-bg.webp')",
+          backgroundImage: "url('/images/mint-healthcare-bg-desktop.webp')",
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
@@ -725,7 +725,7 @@ export default function ConsolePage() {
             <img
               src="/images/medcueq-logo.png"
               alt="MedcueQ"
-              className="h-[44px] w-auto object-contain"
+              className="h-[52px] w-auto object-contain"
             />
             <h1 className="text-[22px] font-extrabold text-[var(--text-primary)]">
               Reception Sign In
@@ -785,7 +785,7 @@ export default function ConsolePage() {
   return (
     <div
       style={{
-        backgroundImage: "url('/images/mint-healthcare-bg.webp')",
+        backgroundImage: "url('/images/mint-healthcare-bg-desktop.webp')",
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}
@@ -799,7 +799,7 @@ export default function ConsolePage() {
             <img
               src="/images/medcueq-logo.png"
               alt="MedcueQ"
-              className="h-[46px] w-auto object-contain"
+              className="h-[50px] w-auto object-contain"
             />
           </Link>
 
@@ -886,8 +886,8 @@ export default function ConsolePage() {
       </aside>
 
       {/* Main Dashboard Workspace */}
-      <main className="flex-1 px-[16px] py-[20px] sm:px-[28px] sm:py-[22px]">
-        <div className="mx-auto flex max-w-[1220px] flex-col gap-[18px]">
+      <main className="flex-1 min-w-0 px-4 sm:px-5 xl:px-7 py-6">
+        <div className="mx-auto flex max-w-[1220px] flex-col gap-6">
           {/* Tablet & Mobile Navigation Pill Bar (< lg) */}
           <nav
             aria-label="Receptionist mobile navigation"
@@ -933,7 +933,7 @@ export default function ConsolePage() {
           </nav>
 
           {/* Header Row */}
-          <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <header className="flex flex-col gap-4 py-1.5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-[24px] font-extrabold tracking-tight text-[#17365d] sm:text-[26px]">
                 Reception Dashboard
