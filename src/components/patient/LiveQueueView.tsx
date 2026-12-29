@@ -119,7 +119,6 @@ export function LiveQueueView({
   const handleShare = async () => {
     if (onShare) {
       onShare();
-      showToast("Share link ready for family.");
       return;
     }
     if (typeof window !== "undefined") {
