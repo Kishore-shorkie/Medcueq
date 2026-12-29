@@ -1590,7 +1590,7 @@ export function PatientStepFlow() {
                         <span>Reason for Visit *</span>
                       </label>
 
-                      <div className="no-scrollbar flex flex-nowrap gap-[6px] overflow-x-auto pb-0.5">
+                      <div className="scroller-fade-x no-scrollbar flex flex-nowrap gap-[6px] overflow-x-auto pb-0.5 pe-4">
                         {REASON_PRESETS.map((preset) => {
                           const PresetIcon = preset.icon;
                           const active =
@@ -1667,9 +1667,9 @@ export function PatientStepFlow() {
                   <button
                     type="button"
                     onClick={() => setShowClinicSheet(true)}
-                    className="inline-flex min-h-[44px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-[var(--bg-surface)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                    className="inline-flex min-h-[36px] items-center gap-[5px] rounded-lg px-2 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-brand)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
                   >
-                    <Info aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
+                    <Info aria-hidden="true" className="h-[13.5px] w-[13.5px] text-[var(--text-brand)]" />
                     Need help? Contact reception desk.
                   </button>
                 </div>
