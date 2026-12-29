@@ -921,9 +921,9 @@ export function PatientStepFlow() {
                   <ChevronRight aria-hidden="true" className="h-[14px] w-[14px]" />
                 </button>
 
-                <p className="mt-[4px] inline-flex items-center justify-center gap-[5px] text-center text-[10.5px] font-medium text-[var(--text-secondary)]">
-                  <Headset aria-hidden="true" className="h-[13px] w-[13px] shrink-0 text-[var(--text-secondary)]" />
-                  In case of medical emergency? Please go directly to the reception desk.
+                <p className="mt-[4px] inline-flex max-w-[320px] items-start justify-center gap-[5px] text-start text-[10.5px] font-medium leading-[1.35] text-[var(--text-secondary)]">
+                  <Headset aria-hidden="true" className="mt-[1px] h-[13px] w-[13px] shrink-0 text-[var(--text-secondary)]" />
+                  <span>In case of medical emergency? Please go directly to the reception desk.</span>
                 </p>
               </div>
             </motion.div>
