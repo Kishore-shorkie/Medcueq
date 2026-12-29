@@ -270,6 +270,7 @@ export default function DoctorPortalPage() {
     return () => window.clearInterval(interval);
   }, [lastCompleted]);
   const [toast, setToast] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   const { data: session, isPending: sessionPending } = useSession();
 
@@ -291,8 +292,9 @@ export default function DoctorPortalPage() {
   }, []);
 
   useEffect(() => {
+    if (signingOut) return;
     const user = session?.user as { role?: string; doctorId?: string | null; id?: string; name?: string } | undefined;
-    if (user && (user.role === "doctor" || user.role === "admin")) {
+    if (user && user.role === "doctor") {
       let targetId = user.doctorId || "";
       if (!targetId && snapshot?.doctors?.length && user.name) {
         const matched = snapshot.doctors.find(
@@ -300,7 +302,7 @@ export default function DoctorPortalPage() {
         );
         if (matched) targetId = matched.id;
       }
-      if (!targetId && snapshot?.doctors?.length && user.role === "doctor") {
+      if (!targetId && snapshot?.doctors?.length) {
         const lastToken = (user.name || "").split(/\s+/).pop()?.toLowerCase() || "";
         const partial = lastToken
           ? snapshot.doctors.find((d) => d.name.toLowerCase().includes(lastToken))
@@ -315,7 +317,7 @@ export default function DoctorPortalPage() {
     } else if (!sessionPending) {
       setLoggedInDoctorId(null);
     }
-  }, [session, sessionPending, snapshot?.doctors]);
+  }, [session, sessionPending, snapshot?.doctors, signingOut]);
 
   const handleDoctorLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -331,12 +333,12 @@ export default function DoctorPortalPage() {
       }
       const nextSession = await authClient.getSession();
       const user = nextSession?.data?.user as { role?: string; doctorId?: string | null; id?: string } | undefined;
-      if (!user || (user.role !== "doctor" && user.role !== "admin")) {
+      if (!user || user.role !== "doctor") {
         await signOut();
-        setLoginError("This account does not have doctor portal access.");
+        setLoginError("Please sign in with a Doctor account.");
         return;
       }
-      const targetId = user.doctorId || user.id || "doc-kumar";
+      const targetId = user.doctorId || user.id || "";
       setDoctorSessionId(targetId);
       setLoggedInDoctorId(targetId);
       setSelectedDoctorId(targetId);
@@ -347,11 +349,13 @@ export default function DoctorPortalPage() {
   };
 
   const handleDoctorLogout = async () => {
-    await signOut().catch(() => {});
+    setSigningOut(true);
     setDoctorSessionId(null);
     setLoggedInDoctorId(null);
     setLoginUsername("");
     setLoginPassword("");
+    await signOut().catch(() => {});
+    window.location.replace("/doctor");
   };
 
   const showToast = (msg: string) => {
@@ -827,23 +831,6 @@ export default function DoctorPortalPage() {
               <span>Sign In to Doctor Portal</span>
             </button>
           </form>
-
-          <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3.5 py-2.5 text-[12px] text-[#476485] flex items-center justify-between gap-2">
-            <div>
-              <p className="font-bold text-[var(--text-primary)]">Demo Doctor Credentials</p>
-              <p>dr.kumar@abcare.com · Doctor@123</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setLoginUsername("dr.kumar@abcare.com");
-                setLoginPassword("Doctor@123");
-              }}
-              className="rounded-lg bg-[var(--bg-surface)] border border-[#C5DCF3] px-2.5 py-1 text-[11.5px] font-bold text-[var(--text-brand)] hover:bg-[#EAF4FF]"
-            >
-              Fill
-            </button>
-          </div>
         </div>
       </div>
     );
