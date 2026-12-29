@@ -1122,10 +1122,33 @@ export function PatientStepFlow() {
                                 <p className="text-[12px] font-medium text-[var(--text-secondary)]">
                                   {doc.specialty}
                                 </p>
-                                <p className="mt-[4px] inline-flex items-center gap-[5px] text-[11.5px] font-medium text-[var(--text-secondary)]">
-                                  <Briefcase aria-hidden="true" className="h-[12px] w-[12px] text-[var(--text-muted)]" />
-                                  {doc.experience} · {doc.cabin}
-                                </p>
+                                <div className="mt-[5px] flex flex-wrap items-center gap-[6px]">
+                                  <span
+                                    className={`inline-flex items-center gap-[4px] rounded-full px-2 py-0.5 text-[10.5px] font-bold whitespace-nowrap ${
+                                      doc.experience === "Available now"
+                                        ? "bg-[#d7f3ea] text-[#0f5d48]"
+                                        : doc.experience === "On break"
+                                          ? "bg-[#fef2cf] text-[#b45309]"
+                                          : "bg-[var(--status-error-bg)] text-[var(--status-error)]"
+                                    }`}
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className={`h-[5px] w-[5px] rounded-full ${
+                                        doc.experience === "Available now"
+                                          ? "bg-[#159978]"
+                                          : doc.experience === "On break"
+                                            ? "bg-[#d97706]"
+                                            : "bg-[var(--status-error)]"
+                                      }`}
+                                    />
+                                    {doc.experience}
+                                  </span>
+                                  <span className="inline-flex items-center gap-[3px] text-[11px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
+                                    <MapPin aria-hidden="true" className="h-[11.5px] w-[11.5px] text-[var(--text-brand)]" />
+                                    {doc.cabin}
+                                  </span>
+                                </div>
                               </div>
                             </div>
 
