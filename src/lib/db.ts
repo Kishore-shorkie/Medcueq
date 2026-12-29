@@ -339,17 +339,22 @@ export async function issueToken(input: IssueTokenInput): Promise<Token> {
 
   const priority: TokenPriority = input.priority ?? "normal";
   // Duplicate active booking guard: prevent the same phone from holding 2 active tokens for the same doctor today
+  // Normalize digits in JS so formatted numbers like "+91 98765 43210" match cleanly
   const phoneDigits = (input.patientPhone || "").replace(/\D/g, "");
   if (phoneDigits.length >= 10) {
     const last10 = phoneDigits.slice(-10);
-    const duplicate = await prisma.token.findFirst({
+    const candidates = await prisma.token.findMany({
       where: {
         dayKey,
         status: { in: ["waiting", "calling", "serving"] },
-        patientPhone: { contains: last10 },
+        patientPhone: { not: null },
         ...(assignedDoctorId ? { doctorId: assignedDoctorId } : { departmentId: dept.id }),
       },
-      select: { tokenNumber: true },
+      select: { tokenNumber: true, patientPhone: true },
+    });
+    const duplicate = candidates.find((c) => {
+      const d = (c.patientPhone || "").replace(/\D/g, "");
+      return d.length >= 10 && d.slice(-10) === last10;
     });
     if (duplicate) {
       throw new QueueError(

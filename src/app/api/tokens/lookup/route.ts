@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 /**
  * Privacy-safe token lookup by phone number (returns today's token number,
  * doctor name, cabin, and status without leaking full patient names/PII).
+ * Strips spaces, dashes, and country codes before comparing so any format matches.
  */
 export async function GET(req: Request) {
   const rl = checkRateLimit(req, "token-phone-lookup", 20, 60_000);
@@ -36,17 +37,26 @@ export async function GET(req: Request) {
   const last10 = rawPhone.slice(-10);
   const dayKey = getDayKey();
 
-  const matches = await prisma.token.findMany({
+  const todaysTokens = await prisma.token.findMany({
     where: {
       dayKey,
-      patientPhone: { contains: last10 },
+      patientPhone: { not: null },
     },
-    include: {
+    select: {
+      tokenNumber: true,
+      status: true,
+      patientPhone: true,
       doctor: { select: { name: true, cabin: true } },
     },
     orderBy: { createdAt: "desc" },
-    take: 5,
   });
+
+  const matches = todaysTokens
+    .filter((t) => {
+      const storedDigits = (t.patientPhone || "").replace(/\D/g, "");
+      return storedDigits.length >= 10 && storedDigits.slice(-10) === last10;
+    })
+    .slice(0, 5);
 
   const results = matches.map((t) => ({
     tokenNumber: t.tokenNumber,

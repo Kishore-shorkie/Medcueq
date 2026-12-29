@@ -351,68 +351,48 @@ export function PatientStepFlow() {
     : "25 - 35 min";
 
   const landingDoctors = useMemo(() => {
-    if (!isLiveBackend || !snapshot) {
-      return [
-        {
-          id: "doc-kumar",
-          name: "Dr. Kumar",
-          series: "D-Series",
-          statusLabel: "Now Serving",
-          token: "D-018",
-          etaMin: 12,
-          waitRange: "25 - 35 min",
-          inQueue: 12,
-          isServing: true,
-        },
-        {
-          id: "doc-priya",
-          name: "Dr. Sharma",
-          series: "D-Series",
-          statusLabel: "Next",
-          token: "D-019",
-          etaMin: 18,
-          waitRange: "15 - 22 min",
-          inQueue: 6,
-          isServing: false,
-        },
-        {
-          id: "doc-arjun",
-          name: "Dr. Patel",
-          series: "D-Series",
-          statusLabel: "Next",
-          token: "D-020",
-          etaMin: 22,
-          waitRange: "20 - 28 min",
-          inQueue: 9,
-          isServing: false,
-        },
-      ];
-    }
-    return snapshot.doctors.slice(0, 3).map((d, idx) => {
+    if (!isLiveBackend || !snapshot) return [];
+    return snapshot.doctors.map((d) => {
       const activeCall = snapshot.activeCalls.find((c) => c.doctorId === d.id);
       const nextWaiting = snapshot.waitingTokens.find((t) => t.doctorId === d.id);
-      const rawPrefix =
-        activeCall?.tokenNumber?.split("-")[0] ??
-        nextWaiting?.tokenNumber?.split("-")[0] ??
-        tagFromDepartment(d.departmentName || d.specialty).charAt(0).toUpperCase();
-      const prefix = rawPrefix || "D";
+      const nameInitial = d.name
+        .replace(/^\s*dr\.?\s+/i, "")
+        .trim()
+        .toUpperCase()
+        .match(/[A-Z]/)?.[0];
+      const prefix = (
+        d.prefix?.trim().toUpperCase() ||
+        activeCall?.tokenNumber?.split("-")[0] ||
+        nextWaiting?.tokenNumber?.split("-")[0] ||
+        nameInitial ||
+        d.departmentCode ||
+        "D"
+      ).replace(/-$/, "");
       const token =
-        activeCall?.tokenNumber ??
-        nextWaiting?.tokenNumber ??
-        `${prefix}-0${18 + idx}`;
+        activeCall?.tokenNumber ?? nextWaiting?.tokenNumber ?? "—";
       const waiting = d.waitingCount ?? 0;
-      const etaMin = Math.max(8, (waiting + 1) * d.avgConsultMin);
-      const waitRange = `${Math.max(5, etaMin - 4)} - ${etaMin + 6} min`;
+      // Match Page 02's exact wait-time formula so both pages always show the same numbers
+      const etaMin = Math.max(5, (waiting + 1) * d.avgConsultMin);
+      const waitRange = `${Math.max(5, etaMin - 3)}–${etaMin + 5} min`;
+      const statusLabel = activeCall
+        ? "Now Serving"
+        : nextWaiting
+          ? "Next"
+          : d.status === "break"
+            ? "On break"
+            : d.status === "offline"
+              ? "Offline"
+              : "Ready";
       return {
         id: d.id,
         name: d.name,
         series: `${prefix}-Series`,
-        statusLabel: idx === 0 || activeCall ? "Now Serving" : "Next",
+        statusLabel,
         token,
         etaMin,
         waitRange,
         inQueue: waiting,
-        isServing: idx === 0 || Boolean(activeCall),
+        isServing: Boolean(activeCall),
       };
     });
   }, [isLiveBackend, snapshot]);
