@@ -11,6 +11,7 @@ export function StepProgressHeader({
   showBrand = false,
   showLogoWithBack = false,
   hideProgress = false,
+  rightSlot,
   onBack,
   dark = false,
 }: {
@@ -21,6 +22,7 @@ export function StepProgressHeader({
   showBrand?: boolean;
   showLogoWithBack?: boolean;
   hideProgress?: boolean;
+  rightSlot?: React.ReactNode;
   stepLabel?: string;
   onBack?: () => void;
   dark?: boolean;
@@ -72,6 +74,7 @@ export function StepProgressHeader({
         ) : (
           <span className="h-[18px] w-[18px]" />
         )}
+        {rightSlot && <div className="shrink-0">{rightSlot}</div>}
       </div>
 
       {(!onBack && title) && (
