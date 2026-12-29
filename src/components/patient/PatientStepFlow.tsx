@@ -1700,32 +1700,43 @@ export function PatientStepFlow() {
                   onBack={() => goBack("landing")}
                 />
 
-                {/* Clean Apple Pay–style Checkmark Ring with Soft Halo */}
-                <motion.div
-                  initial={prefersReduced ? false : { scale: 0.82, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: "spring", bounce: 0, duration: 0.32 }}
-                  className="relative mt-2 flex h-[70px] w-[70px] shrink-0 items-center justify-center rounded-full border-[2px] border-[#b7ebd8] bg-gradient-to-b from-[#e8faf3] to-[#ccf2e4] text-[#0f9d58] ring-[8px] ring-[#d3f2e7]/45 shadow-xs"
-                >
-                  <svg
-                    width="32"
-                    height="32"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <motion.path
-                      d="M5 12.5L9.5 17L19 7.5"
-                      stroke="currentColor"
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      initial={prefersReduced ? false : { pathLength: 0, opacity: 0 }}
-                      animate={{ pathLength: 1, opacity: 1 }}
-                      transition={{ duration: 0.34, delay: 0.08, ease: "easeOut" }}
+                {/* Apple Pay–style Checkmark Ring with Single Soft Ripple Pulse */}
+                <div className="relative mt-2 flex h-[76px] w-[76px] shrink-0 items-center justify-center">
+                  {!prefersReduced && (
+                    <motion.span
+                      aria-hidden="true"
+                      initial={{ scale: 0.85, opacity: 0.65 }}
+                      animate={{ scale: 1.55, opacity: 0 }}
+                      transition={{ duration: 0.9, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+                      className="pointer-events-none absolute inset-0 rounded-full border-[2px] border-[#159978]/50 bg-[#d3f2e7]/40"
                     />
-                  </svg>
-                </motion.div>
+                  )}
+                  <motion.div
+                    initial={prefersReduced ? false : { scale: 0.72, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: "spring", bounce: 0, duration: 0.34 }}
+                    className="relative flex h-[72px] w-[72px] items-center justify-center rounded-full border-[2.5px] border-[#a8e8d1] bg-gradient-to-b from-[#ebfbf5] to-[#c4f0e0] text-[#0f9d58] shadow-[0_6px_18px_rgba(15,157,88,0.18)]"
+                  >
+                    <svg
+                      width="34"
+                      height="34"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <motion.path
+                        d="M5 12.5L9.5 17L19 7.5"
+                        stroke="currentColor"
+                        strokeWidth="3.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        initial={prefersReduced ? false : { pathLength: 0, opacity: 0 }}
+                        animate={{ pathLength: 1, opacity: 1 }}
+                        transition={{ duration: 0.36, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+                      />
+                    </svg>
+                  </motion.div>
+                </div>
 
                 <motion.h2
                   initial={prefersReduced ? false : { opacity: 0, y: 8 }}
