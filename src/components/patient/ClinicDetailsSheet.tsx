@@ -8,16 +8,13 @@ import type { ClinicBookingStatus } from "@/lib/portalAuth";
 export function ClinicDetailsSheet({
   open,
   onClose,
-  onGetToken,
   clinicStatus,
 }: {
   open: boolean;
   onClose: () => void;
-  onGetToken: () => void;
   clinicStatus?: ClinicBookingStatus;
 }) {
   const prefersReduced = useReducedMotion();
-  const tapSpring = prefersReduced ? undefined : { scale: 0.97 };
 
   const clinicName = clinicStatus?.clinicName || "Apollo City OPD";
   const clinicLocation = clinicStatus?.clinicLocation || "Chennai";
@@ -60,7 +57,7 @@ export function ClinicDetailsSheet({
             exit={
               prefersReduced
                 ? { opacity: 0 }
-                : { y: "100%", transition: { duration: 0.18, ease: "easeIn" } }
+                : { y: "100%", transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }
             }
             transition={{ type: "spring", bounce: 0, duration: 0.28 }}
             drag={prefersReduced ? false : "y"}
@@ -126,16 +123,6 @@ export function ClinicDetailsSheet({
                 </div>
               )}
             </div>
-
-            <motion.button
-              type="button"
-              whileTap={tapSpring}
-              disabled={!isOpen}
-              onClick={onGetToken}
-              className="medicueq-cta-primary mt-5 flex min-h-[48px] w-full items-center justify-center text-[15px] font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isOpen ? "Get Your Token" : "Booking Closed"}
-            </motion.button>
           </motion.div>
         </div>
       )}

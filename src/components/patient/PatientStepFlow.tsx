@@ -1964,10 +1964,6 @@ export function PatientStepFlow() {
         open={showClinicSheet}
         onClose={() => setShowClinicSheet(false)}
         clinicStatus={bookingStatus}
-        onGetToken={() => {
-          setShowClinicSheet(false);
-          if (bookingStatus.isOpen) goToStep("doctor");
-        }}
       />
     </div>
   );
