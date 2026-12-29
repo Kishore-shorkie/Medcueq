@@ -316,11 +316,19 @@ export function PatientStepFlow() {
         doc.departmentName.toLowerCase().includes(q);
       return matchesChip && matchesQuery;
     });
-    if (sortByShortest) {
-      return [...list].sort((a, b) => a.etaMin - b.etaMin);
+    const sorted = sortByShortest
+      ? [...list].sort((a, b) => a.etaMin - b.etaMin)
+      : [...list];
+    // Pin the currently selected doctor to the top so a selection made on Page 01 is immediately visible
+    if (selectedDoctorId) {
+      const idx = sorted.findIndex((d) => d.id === selectedDoctorId);
+      if (idx > 0) {
+        const [picked] = sorted.splice(idx, 1);
+        sorted.unshift(picked);
+      }
     }
-    return list;
-  }, [doctorOptions, searchQuery, selectedChip, sortByShortest]);
+    return sorted;
+  }, [doctorOptions, searchQuery, selectedChip, sortByShortest, selectedDoctorId]);
 
   const fastestDoctorId = useMemo(() => {
     const available = doctorOptions.filter((d) => d.isAvailable);
@@ -1084,6 +1092,8 @@ export function PatientStepFlow() {
                           whileTap={tapSpring}
                           onClick={() => setSelectedDoctorId(doc.id)}
                           className={`w-full rounded-[20px] border p-[14px] text-start transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                            !doc.isAvailable ? "opacity-65" : ""
+                          } ${
                             selected
                               ? "border-[1.5px] border-[var(--bg-primary)] bg-[var(--bg-info-soft)] shadow-[var(--shadow-card)]"
                               : isFastest
@@ -1178,9 +1188,9 @@ export function PatientStepFlow() {
                 <button
                   type="button"
                   onClick={() => setShowClinicSheet(true)}
-                  className="inline-flex min-h-[40px] items-center gap-[6px] rounded-full bg-white/75 px-4 py-1 text-[12px] font-semibold text-[var(--text-primary)] shadow-xs transition-colors hover:bg-[var(--bg-surface)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
+                  className="inline-flex min-h-[36px] items-center gap-[5px] rounded-lg px-2 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-brand)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] whitespace-nowrap"
                 >
-                  <Info aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
+                  <Info aria-hidden="true" className="h-[13.5px] w-[13.5px] text-[var(--text-brand)]" />
                   Need help? Contact reception desk.
                 </button>
               </div>
