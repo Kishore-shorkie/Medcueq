@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
 import { issueToken, QueueError } from "@/lib/db";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_CLINIC_SETTINGS } from "@/lib/clinicStatusServer";
 import { checkRateLimit } from "@/lib/rateLimit";
-import type { TokenPriority } from "@/lib/types";
+import type { PriorityRequestStatus, TokenPriority } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,8 @@ export async function POST(req: Request) {
       opNumber,
       reason,
       priority,
+      requestedPriority,
+      urgencyNote,
     } = body;
 
     let resolvedName = typeof patientName === "string" ? patientName.trim() : "";
@@ -128,24 +131,87 @@ export async function POST(req: Request) {
       }
     }
 
-    const safePriority: TokenPriority =
+    let isStaffCaller = false;
+    try {
+      const session = await auth.api.getSession({ headers: req.headers });
+      const role = (session?.user as { role?: string } | undefined)?.role;
+      isStaffCaller = Boolean(
+        session?.user && (role === "admin" || role === "receptionist" || role === "doctor")
+      );
+    } catch {
+      isStaffCaller = false;
+    }
+
+    const parsedPriority: TokenPriority =
       priority === "emergency" || priority === "priority" ? priority : "normal";
+    const parsedRequestedPriority: TokenPriority | null =
+      requestedPriority === "emergency" || requestedPriority === "priority"
+        ? requestedPriority
+        : parsedPriority !== "normal"
+          ? parsedPriority
+          : null;
+    const cleanUrgencyNote =
+      typeof urgencyNote === "string" ? urgencyNote.trim().slice(0, 160) : "";
+
+    // Public patients cannot self-promote priority directly; Receptionist must verify & approve first.
+    const safePriority: TokenPriority = isStaffCaller ? parsedPriority : "normal";
+    const safeRequestedPriority: TokenPriority | null = isStaffCaller
+      ? parsedPriority !== "normal"
+        ? parsedPriority
+        : parsedRequestedPriority
+      : parsedRequestedPriority || (cleanUrgencyNote ? "priority" : null);
+    const priorityStatus: PriorityRequestStatus =
+      isStaffCaller && safePriority !== "normal"
+        ? "approved"
+        : safeRequestedPriority
+          ? "pending"
+          : "none";
 
     const idempotencyKey = req.headers.get("Idempotency-Key") || undefined;
 
-    const token = await issueToken({
+    const resolvedUrgencyNote =
+      cleanUrgencyNote ||
+      (safeRequestedPriority === "emergency"
+        ? "Accident / Emergency"
+        : safeRequestedPriority === "priority"
+          ? "Aged / Priority Case"
+          : "");
+
+    const issuePayload = {
       departmentId,
       doctorId: doctorId || null,
       patientName: resolvedName,
       patientPhone,
-      patientType: patientType === "existing" ? "existing" : "new",
+      patientType: (patientType === "existing" ? "existing" : "new") as "new" | "existing",
       patientAge: resolvedAge,
       patientGender: resolvedGender,
       opNumber,
       reason,
       priority: safePriority,
+      requestedPriority: safeRequestedPriority,
+      urgencyNote: resolvedUrgencyNote || undefined,
+      priorityStatus,
       idempotencyKey,
-    });
+    };
+
+    const isTransientDbErr = (err: unknown) => {
+      const msg = err instanceof Error ? err.message : "";
+      const code = (err as { code?: string })?.code;
+      return (
+        code === "P1001" ||
+        code === "P1017" ||
+        /can't reach database server|connection|econnreset|etimedout/i.test(msg)
+      );
+    };
+
+    let token;
+    try {
+      token = await issueToken(issuePayload);
+    } catch (firstErr) {
+      if (!isTransientDbErr(firstErr)) throw firstErr;
+      await new Promise((r) => setTimeout(r, 650));
+      token = await issueToken(issuePayload);
+    }
 
     return NextResponse.json(
       { token },
@@ -158,9 +224,25 @@ export async function POST(req: Request) {
         { status: err.status }
       );
     }
+    const msg = err instanceof Error ? err.message : "";
+    const code = (err as { code?: string })?.code;
+    if (
+      code === "P1001" ||
+      code === "P1017" ||
+      /prisma\.|can't reach database server|neon\.tech/i.test(msg)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Unable to reach the clinic queue database right now. Please tap Continue again in a moment.",
+          code: "DB_UNAVAILABLE",
+        },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
+    }
     return NextResponse.json(
       {
-        error: err instanceof Error ? err.message : "Could not issue token",
+        error: msg || "Could not issue token",
         code: "VALIDATION_ERROR",
       },
       { status: 400 }

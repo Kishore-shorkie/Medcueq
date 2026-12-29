@@ -58,6 +58,7 @@ model Doctor {
   departmentId  String       @map("department_id")
   cabin         String
   prefix        String?
+  avatarUrl     String?      @map("avatar_url")
   status        DoctorStatus @default(active)
   avgConsultMin Int          @default(10) @map("avg_consult_min")
   createdAt     DateTime     @default(now()) @map("created_at")
@@ -81,10 +82,13 @@ model Token {
   patientAge   Int?          @map("patient_age")
   patientGender String?      @map("patient_gender")
   opNumber     String?       @map("op_number")
-  reason       String?
-  note         String?
-  priority     TokenPriority @default(normal)
-  status       TokenStatus   @default(waiting)
+  reason            String?
+  note              String?
+  priority          TokenPriority  @default(normal)
+  requestedPriority TokenPriority? @map("requested_priority")
+  urgencyNote       String?        @map("urgency_note")
+  priorityStatus    String         @default("none") @map("priority_status")
+  status            TokenStatus    @default(waiting)
   recallCount      Int           @default(0) @map("recall_count")
   steppingOutUntil DateTime?     @map("stepping_out_until")
   nearCabinAt      DateTime?     @map("near_cabin_at")

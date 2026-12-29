@@ -1,17 +1,19 @@
 import { prisma } from "./prisma";
 import { emitQueueEvent } from "./events";
-import { getDayKey, seedHospitalData } from "../../prisma/seed";
+import { getInternetDayKey, getInternetNow } from "./internetTime";
+import { seedHospitalData } from "../../prisma/seed";
 import type {
   Department,
   Doctor,
   DoctorStatus,
+  PriorityRequestStatus,
   QueueSnapshot,
   Token,
   TokenPriority,
   TokenStatus,
 } from "./types";
 
-export { getDayKey };
+export { getInternetDayKey as getDayKey };
 
 function priorityRank(priority: string): number {
   if (priority === "emergency") return 0;
@@ -34,6 +36,9 @@ type PrismaTokenWithRelations = {
   reason: string | null;
   note: string | null;
   priority: TokenPriority;
+  requestedPriority: TokenPriority | null;
+  urgencyNote: string | null;
+  priorityStatus: string;
   status: TokenStatus;
   recallCount: number;
   steppingOutUntil: Date | null;
@@ -78,6 +83,14 @@ function mapToken(r: PrismaTokenWithRelations): Token {
     reason: r.reason,
     note: r.note,
     priority: r.priority,
+    requestedPriority: r.requestedPriority ?? null,
+    urgencyNote: r.urgencyNote ?? null,
+    priorityStatus:
+      r.priorityStatus === "pending" ||
+      r.priorityStatus === "approved" ||
+      r.priorityStatus === "declined"
+        ? r.priorityStatus
+        : "none",
     status: r.status,
     recallCount: r.recallCount,
     steppingOutUntil: r.steppingOutUntil ? r.steppingOutUntil.toISOString() : null,
@@ -91,7 +104,8 @@ function mapToken(r: PrismaTokenWithRelations): Token {
 }
 
 export async function getSnapshot(): Promise<QueueSnapshot> {
-  const dayKey = getDayKey();
+  const internetNow = await getInternetNow();
+  const dayKey = getInternetDayKey(internetNow);
 
   const [deptRows, docRows, tokenRows] = await Promise.all([
     prisma.department.findMany({ orderBy: { name: "asc" } }),
@@ -214,6 +228,7 @@ export async function getSnapshot(): Promise<QueueSnapshot> {
       departmentName: doc.department.name,
       cabin: doc.cabin,
       prefix: doc.prefix,
+      avatarUrl: doc.avatarUrl ?? null,
       status: doc.status,
       avgConsultMin: doc.avgConsultMin,
       currentToken,
@@ -224,7 +239,7 @@ export async function getSnapshot(): Promise<QueueSnapshot> {
 
   return {
     dayKey,
-    updatedAt: new Date().toISOString(),
+    updatedAt: internetNow.toISOString(),
     stats: {
       totalToday: tokens.length,
       waiting: waitingTokens.length,
@@ -269,6 +284,9 @@ export interface IssueTokenInput {
   opNumber?: string;
   reason?: string;
   priority?: TokenPriority;
+  requestedPriority?: TokenPriority | null;
+  urgencyNote?: string;
+  priorityStatus?: PriorityRequestStatus;
   idempotencyKey?: string;
 }
 
@@ -292,7 +310,8 @@ export class QueueError extends Error {
 }
 
 export async function issueToken(input: IssueTokenInput): Promise<Token> {
-  const dayKey = getDayKey();
+  const now = await getInternetNow();
+  const dayKey = getInternetDayKey(now);
 
   // Deduplicate retried/double-tapped requests using the client's Idempotency-Key
   const cleanKey = input.idempotencyKey?.trim() || null;
@@ -377,8 +396,15 @@ export async function issueToken(input: IssueTokenInput): Promise<Token> {
   if (assignedDoctorId) {
     const docForPrefix = await prisma.doctor.findUnique({
       where: { id: assignedDoctorId },
-      select: { name: true, prefix: true },
+      select: { name: true, prefix: true, status: true },
     });
+    if (docForPrefix?.status === "offline") {
+      throw new QueueError(
+        `${docForPrefix.name} is currently Off Duty and not accepting new tokens.`,
+        "CONFLICT",
+        409
+      );
+    }
     const cleanPrefix = docForPrefix?.prefix
       ?.trim()
       .toUpperCase()
@@ -431,8 +457,12 @@ export async function issueToken(input: IssueTokenInput): Promise<Token> {
             opNumber: input.opNumber?.trim() || null,
             reason: input.reason?.trim() || null,
             priority,
+            requestedPriority: input.requestedPriority ?? null,
+            urgencyNote: input.urgencyNote?.trim().slice(0, 160) || null,
+            priorityStatus: input.priorityStatus ?? "none",
             status: "waiting",
             recallCount: 0,
+            createdAt: now,
             dayKey,
           },
           select: { tokenNumber: true },
@@ -481,8 +511,8 @@ export async function callNextToken(
   completeCurrent = true,
   note?: string
 ): Promise<Token | null> {
-  const dayKey = getDayKey();
-  const now = new Date();
+  const now = await getInternetNow();
+  const dayKey = getInternetDayKey(now);
 
   const doctor = await prisma.doctor.findUnique({
     where: { id: doctorId },
@@ -571,7 +601,7 @@ export async function performTokenAction(
   doctorId?: string,
   note?: string
 ): Promise<Token> {
-  const now = new Date();
+  const now = await getInternetNow();
 
   const existing = await prisma.token.findUnique({
     where: { id: tokenId },
@@ -703,10 +733,66 @@ export async function performTokenAction(
   return (await getTokenByNumber(existing.tokenNumber))!;
 }
 
+export async function updateTokenPriority(
+  tokenId: number,
+  priority: TokenPriority,
+  priorityStatus?: PriorityRequestStatus
+): Promise<Token> {
+  const existing = await prisma.token.findUnique({
+    where: { id: tokenId },
+    select: { id: true, tokenNumber: true, status: true, priorityStatus: true },
+  });
+  if (!existing) {
+    throw new QueueError("Token not found", "NOT_FOUND", 404);
+  }
+  if (existing.status === "completed" || existing.status === "skipped") {
+    throw new QueueError(
+      "Cannot change priority for a completed or skipped token.",
+      "CONFLICT",
+      409
+    );
+  }
+
+  const nextStatus: PriorityRequestStatus =
+    priorityStatus ??
+    (priority === "normal"
+      ? existing.priorityStatus === "pending"
+        ? "declined"
+        : "none"
+      : "approved");
+
+  await prisma.token.update({
+    where: { id: tokenId },
+    data: {
+      priority,
+      priorityStatus: nextStatus,
+    },
+  });
+
+  const updated = (await getTokenByNumber(existing.tokenNumber))!;
+  emitQueueEvent({
+    type: "queue_updated",
+    tokenNumber: updated.tokenNumber,
+    cabin: updated.cabin,
+    doctorName: updated.doctorName,
+    departmentName: updated.departmentName,
+    priority: updated.priority,
+  });
+  return updated;
+}
+
 export async function updateDoctorStatus(doctorId: string, status: DoctorStatus) {
   await prisma.doctor.update({
     where: { id: doctorId },
     data: { status },
+  });
+  emitQueueEvent({ type: "doctor_updated" });
+}
+
+export async function updateDoctorAvatar(doctorId: string, avatarUrl: string | null) {
+  await prisma.doctor.update({
+    where: { id: doctorId },
+    data: { avatarUrl },
   });
   emitQueueEvent({ type: "doctor_updated" });
 }

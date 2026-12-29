@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
-import { getTokenByNumber, performTokenAction, QueueError, type TokenAction } from "@/lib/db";
+import {
+  getTokenByNumber,
+  performTokenAction,
+  QueueError,
+  updateTokenPriority,
+  type TokenAction,
+} from "@/lib/db";
 import { requireStaffRole } from "@/lib/requireAuth";
+import type { PriorityRequestStatus, TokenPriority } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +53,35 @@ export async function PATCH(
     }
 
     const body = await req.json();
+
+    if (body.action === "set_priority") {
+      const callerRole = authResult.staff.role;
+      if (callerRole !== "receptionist" && callerRole !== "admin") {
+        return NextResponse.json(
+          { error: "Only Receptionist or Admin can update patient priority.", code: "FORBIDDEN" },
+          { status: 403, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      const priority = body.priority as TokenPriority;
+      if (priority !== "normal" && priority !== "priority" && priority !== "emergency") {
+        return NextResponse.json(
+          { error: "Invalid priority value.", code: "VALIDATION_ERROR" },
+          { status: 400, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      const priorityStatus =
+        body.priorityStatus === "approved" ||
+        body.priorityStatus === "declined" ||
+        body.priorityStatus === "none"
+          ? (body.priorityStatus as PriorityRequestStatus)
+          : undefined;
+      const token = await updateTokenPriority(tokenId, priority, priorityStatus);
+      return NextResponse.json(
+        { token },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
     const action = body.action as TokenAction;
     if (!ALLOWED_ACTIONS.includes(action)) {
       return NextResponse.json({ error: "Unsupported token action" }, { status: 400 });

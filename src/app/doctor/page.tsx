@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import {
@@ -9,6 +9,7 @@ import {
   Bell,
   Building2,
   Calendar,
+  Camera,
   Check,
   ChevronDown,
   ChevronRight,
@@ -18,6 +19,7 @@ import {
   EyeOff,
   FileText,
   HelpCircle,
+  History,
   Info,
   LayoutGrid,
   Lock,
@@ -25,6 +27,7 @@ import {
   MonitorPlay,
   Pause,
   Play,
+  RotateCcw,
   ShieldCheck,
   Stethoscope,
   User,
@@ -32,17 +35,24 @@ import {
   X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
-import { getLocalDateIso } from "@/lib/dateUtils";
+import {
+  formatClinicTime,
+  getInternetClientNow,
+  getLocalDateIso,
+  syncClientClockFromServer,
+} from "@/lib/dateUtils";
 import { deriveDoctorPrefix } from "@/lib/utils";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
-import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
-import type { DoctorStatus, Token } from "@/lib/types";
+import { StaffAvatar } from "@/components/portal/StaffAvatar";
+import type { DoctorStatus, Token, TokenPriority } from "@/lib/types";
 import {
   DEFAULT_PORTAL_DOCTORS,
   downloadPdfReport,
+  generateBrandedPdfBlob,
   getDoctorSessionId,
   loadPortalDoctors,
+  saveDoctorAvatar,
   setDoctorSessionId,
   type PatientReportRow,
   type PortalDoctorAccount,
@@ -53,6 +63,7 @@ interface DoctorProfile {
   name: string;
   cabin: string;
   prefix: string;
+  avatarUrl?: string | null;
   departmentName: string;
   status: DoctorStatus;
 }
@@ -63,12 +74,29 @@ interface DoctorQueueItem {
   patientName: string;
   ageLabel: string;
   genderLabel: string;
-  tagLabel: "Senior Priority" | "Routine" | "Follow-up";
+  tagLabel:
+    | "Critical · Severe Condition"
+    | "Geriatric Priority (Aged)"
+    | "Clinical Priority · Urgent"
+    | "Senior Priority"
+    | "Routine"
+    | "Follow-up";
+  priority?: TokenPriority;
+  urgencyNote?: string | null;
   reason: string;
   startedAt: string;
   note?: string;
   completedAt?: string;
   dateIso?: string;
+}
+
+interface PriorityAlertItem {
+  id: string;
+  tokenNumber: string;
+  patientName: string;
+  priority: "priority" | "emergency";
+  timeLabel: string;
+  unread: boolean;
 }
 
 const DEMO_DOCTORS: DoctorProfile[] = [
@@ -188,16 +216,17 @@ function mapTokenToDoctorItem(token: Token): DoctorQueueItem {
   const ageLabel = token.patientAge ? `${token.patientAge} years` : "32 years";
   const genderLabel = token.patientGender || "Patient";
   const tagLabel: DoctorQueueItem["tagLabel"] =
-    token.priority === "priority" || token.priority === "emergency"
-      ? "Senior Priority"
-      : token.patientType === "existing"
-        ? "Follow-up"
-        : "Routine";
+    token.priority === "emergency"
+      ? "Critical · Severe Condition"
+      : token.priority === "priority"
+        ? typeof token.patientAge === "number" && token.patientAge >= 60
+          ? "Geriatric Priority (Aged)"
+          : "Clinical Priority · Urgent"
+        : token.patientType === "existing"
+          ? "Follow-up"
+          : "Routine";
   const startedAt = token.servingAt || token.calledAt
-    ? new Date(token.servingAt || token.calledAt || Date.now()).toLocaleTimeString("en-US", {
-        hour: "numeric",
-        minute: "2-digit",
-      })
+    ? formatClinicTime(token.servingAt || token.calledAt!)
     : "—";
   return {
     id: token.id,
@@ -206,6 +235,8 @@ function mapTokenToDoctorItem(token: Token): DoctorQueueItem {
     ageLabel,
     genderLabel,
     tagLabel,
+    priority: token.priority,
+    urgencyNote: token.urgencyNote ?? null,
     reason: token.reason || "General consultation",
     startedAt,
   };
@@ -214,6 +245,20 @@ function mapTokenToDoctorItem(token: Token): DoctorQueueItem {
 export default function DoctorPortalPage() {
   const prefersReduced = useReducedMotion();
   const { snapshot, connected, refresh } = useQueueStream();
+
+  const [liveClock, setLiveClock] = useState<Date>(() => getInternetClientNow());
+
+  useEffect(() => {
+    syncClientClockFromServer(snapshot?.updatedAt);
+    setLiveClock(getInternetClientNow());
+  }, [snapshot?.updatedAt]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setLiveClock(getInternetClientNow());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Doctor Auth Gate
   const [hydrated, setHydrated] = useState(false);
@@ -227,7 +272,7 @@ export default function DoctorPortalPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>("doc-kumar");
-  const [activeTab, setActiveTab] = useState<"doctor" | "queue">("doctor");
+  const [activeTab, setActiveTab] = useState<"doctor" | "queue" | "reports">("doctor");
   const [queueSearch, setQueueSearch] = useState("");
   const [doctorMenuOpen, setDoctorMenuOpen] = useState(false);
   const [selectedClinic, setSelectedClinic] = useState({
@@ -236,6 +281,9 @@ export default function DoctorPortalPage() {
   });
   const [clinicMenuOpen, setClinicMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [priorityAlerts, setPriorityAlerts] = useState<PriorityAlertItem[]>([]);
+  const seenPriorityRef = useRef<Map<number, TokenPriority>>(new Map());
+  const priorityInitRef = useRef(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [currentPatient, setCurrentPatient] = useState<DoctorQueueItem | null>(INITIAL_CURRENT);
   const [upNextList, setUpNextList] = useState<DoctorQueueItem[]>(INITIAL_UP_NEXT);
@@ -271,6 +319,24 @@ export default function DoctorPortalPage() {
   }, [lastCompleted]);
   const [toast, setToast] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [downloadReportModalOpen, setDownloadReportModalOpen] = useState(false);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [reportPeriodMode, setReportPeriodMode] = useState<"daily" | "monthly" | "custom">("daily");
+  const [profilePhotoModalOpen, setProfilePhotoModalOpen] = useState(false);
+  const [pendingAvatarPreview, setPendingAvatarPreview] = useState<string | null>(null);
+  const [avatarZoom, setAvatarZoom] = useState(1.2);
+  const [avatarOffsetX, setAvatarOffsetX] = useState(0);
+  const [avatarOffsetY, setAvatarOffsetY] = useState(0);
+  const [avatarDims, setAvatarDims] = useState<{ w: number; h: number } | null>(null);
+  const [isDraggingAvatar, setIsDraggingAvatar] = useState(false);
+  const avatarDragRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   const { data: session, isPending: sessionPending } = useSession();
 
@@ -328,7 +394,14 @@ export default function DoctorPortalPage() {
         password: loginPassword,
       });
       if (result.error) {
-        setLoginError(result.error.message || "Invalid doctor email or password.");
+        const isServerOrNetwork =
+          (result.error as { status?: number })?.status !== undefined &&
+          (result.error as { status?: number }).status! >= 500;
+        setLoginError(
+          isServerOrNetwork
+            ? "Cannot reach the database right now. Check your internet connection and try again."
+            : result.error.message || "Invalid doctor email or password."
+        );
         return;
       }
       const nextSession = await authClient.getSession();
@@ -370,6 +443,7 @@ export default function DoctorPortalPage() {
         name: d.name,
         cabin: d.cabin,
         prefix: deriveDoctorPrefix(d.name, d.prefix),
+        avatarUrl: d.avatarUrl ?? null,
         departmentName: d.departmentName || "OPD",
         status: d.status,
       }));
@@ -406,19 +480,111 @@ export default function DoctorPortalPage() {
   }, [snapshot, isLiveBackend, activeDoctor.id, currentPatient]);
 
   const liveUpNext = useMemo(() => {
+    const rank = (p?: TokenPriority) =>
+      p === "emergency" ? 0 : p === "priority" ? 1 : 2;
     if (snapshot?.waitingTokens && snapshot.waitingTokens.length > 0) {
       const filtered = snapshot.waitingTokens.filter(
         (t) => !t.doctorId || t.doctorId === activeDoctor.id
       );
-      return filtered.slice(0, 4).map(mapTokenToDoctorItem);
+      return filtered
+        .map(mapTokenToDoctorItem)
+        .sort((a, b) => rank(a.priority) - rank(b.priority));
     }
     if (isLiveBackend) return [];
-    return upNextList;
+    return [...upNextList].sort((a, b) => rank(a.priority) - rank(b.priority));
   }, [snapshot, isLiveBackend, activeDoctor.id, upNextList]);
+
+  const priorityWaitingItems = useMemo(
+    () =>
+      liveUpNext.filter(
+        (item) => item.priority === "emergency" || item.priority === "priority"
+      ),
+    [liveUpNext]
+  );
+
+  useEffect(() => {
+    if (!isLiveBackend || !snapshot?.waitingTokens) return;
+    const doctorWaiting = snapshot.waitingTokens.filter(
+      (t) => !t.doctorId || t.doctorId === activeDoctor.id
+    );
+    const prevMap = seenPriorityRef.current;
+    const nextMap = new Map<number, TokenPriority>();
+    const newlyPromoted: PriorityAlertItem[] = [];
+
+    for (const t of doctorWaiting) {
+      nextMap.set(t.id, t.priority);
+      const prevPriority = prevMap.get(t.id);
+      const isHigh = t.priority === "priority" || t.priority === "emergency";
+      if (priorityInitRef.current && isHigh && prevPriority !== t.priority) {
+        newlyPromoted.push({
+          id: `${t.id}-${t.priority}-${Date.now()}`,
+          tokenNumber: t.tokenNumber,
+          patientName: t.patientName,
+          priority: t.priority as "priority" | "emergency",
+          timeLabel: formatClinicTime(getInternetClientNow()),
+          unread: true,
+        });
+      }
+    }
+
+    seenPriorityRef.current = nextMap;
+    if (!priorityInitRef.current) {
+      priorityInitRef.current = true;
+      return;
+    }
+
+    if (newlyPromoted.length > 0) {
+      setPriorityAlerts((prev) => [...newlyPromoted, ...prev].slice(0, 10));
+      const first = newlyPromoted[0];
+      showToast(
+        `Reception marked ${first.tokenNumber} (${first.patientName}) as ${
+          first.priority === "emergency"
+            ? "Critical · Severe Condition"
+            : "Clinical / Geriatric Priority"
+        }.`
+      );
+    }
+  }, [isLiveBackend, snapshot?.waitingTokens, activeDoctor.id]);
 
   const pausedState = snapshot?.doctors
     ? activeDoctor.status === "break"
     : isPaused;
+
+  const offDutyState = activeDoctor.status === "offline";
+
+  const handleToggleDuty = async () => {
+    if (busy) return;
+    setBusy(true);
+    setCallError(null);
+    const nextStatus: DoctorStatus = offDutyState ? "active" : "offline";
+    try {
+      if (snapshot?.doctors && snapshot.doctors.length > 0) {
+        const res = await fetch("/api/doctors", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ doctorId: activeDoctor.id, status: nextStatus }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Could not update duty status.");
+        }
+        await refresh();
+      } else {
+        setPortalDoctors((prev) =>
+          prev.map((d) => (d.id === activeDoctor.id ? { ...d, status: nextStatus } : d))
+        );
+      }
+      showToast(
+        nextStatus === "offline"
+          ? `${activeDoctor.name} is now Off Duty — patient token booking closed.`
+          : `${activeDoctor.name} is now On Duty — accepting patient tokens.`
+      );
+    } catch (err) {
+      setCallError(err instanceof Error ? err.message : "Could not update duty status.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const syncDemoQueueToDisplay = (
     nextCurrent: DoctorQueueItem | null,
@@ -569,25 +735,235 @@ export default function DoctorPortalPage() {
     }
   };
 
-  const handleTogglePause = async () => {
-    const nextStatus: DoctorStatus = pausedState ? "active" : "break";
-    if (snapshot?.doctors && snapshot.doctors.length > 0) {
-      await fetch("/api/doctors", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ doctorId: activeDoctor.id, status: nextStatus }),
-      });
-      await refresh();
-    } else {
-      const nextPaused = !isPaused;
-      setIsPaused(nextPaused);
-      syncDemoQueueToDisplay(currentPatient, upNextList, nextPaused);
+  const todayAttendedRows: DoctorQueueItem[] = useMemo(() => {
+    if (isLiveBackend && snapshot) {
+      return snapshot.tokens
+        .filter((t) => t.doctorId === activeDoctor.id && t.status === "completed")
+        .map((t) => ({
+          id: t.id,
+          tokenNumber: t.tokenNumber,
+          patientName: t.patientName,
+          ageLabel: t.patientAge ? `${t.patientAge} years` : "—",
+          genderLabel: t.patientGender || "Patient",
+          tagLabel:
+            t.priority === "priority" || t.priority === "emergency"
+              ? "Senior Priority"
+              : t.patientType === "existing"
+                ? "Follow-up"
+                : "Routine",
+          reason: t.reason || "General consultation",
+          startedAt: t.servingAt || t.calledAt
+            ? formatClinicTime(t.servingAt || t.calledAt!)
+            : "—",
+          completedAt: t.completedAt
+            ? formatClinicTime(t.completedAt)
+            : "Today",
+          note: t.note ?? undefined,
+          dateIso: getLocalDateIso(t.completedAt || t.createdAt),
+        }));
     }
-    showToast(
-      nextStatus === "break"
-        ? `Queue paused for ${activeDoctor.name}. Lobby display updated.`
-        : `Queue resumed for ${activeDoctor.name}.`
-    );
+    return completedList;
+  }, [isLiveBackend, snapshot, activeDoctor.id, completedList]);
+
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        const src = reader.result;
+        const probe = new Image();
+        probe.onload = () => {
+          setAvatarDims({ w: probe.naturalWidth, h: probe.naturalHeight });
+          setPendingAvatarPreview(src);
+          setAvatarZoom(1.2);
+          setAvatarOffsetX(0);
+          setAvatarOffsetY(0);
+        };
+        probe.src = src;
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const getAvatarBounds = (circleSize: number, zoom: number) => {
+    if (!avatarDims) return { drawW: circleSize * zoom, drawH: circleSize * zoom, maxX: 0, maxY: 0 };
+    const baseScale = Math.max(circleSize / avatarDims.w, circleSize / avatarDims.h);
+    const drawW = avatarDims.w * baseScale * zoom;
+    const drawH = avatarDims.h * baseScale * zoom;
+    return {
+      drawW,
+      drawH,
+      maxX: Math.max(0, (drawW - circleSize) / 2),
+      maxY: Math.max(0, (drawH - circleSize) / 2),
+    };
+  };
+
+  const handleConfirmAvatarSave = () => {
+    if (!pendingAvatarPreview) return;
+    const img = new Image();
+    img.onload = async () => {
+      const size = 240;
+      const previewSize = 148;
+      const ratio = size / previewSize;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const scaleCover = Math.max(size / img.width, size / img.height);
+      const drawW = img.width * scaleCover * avatarZoom;
+      const drawH = img.height * scaleCover * avatarZoom;
+      const maxX = Math.max(0, (drawW - size) / 2);
+      const maxY = Math.max(0, (drawH - size) / 2);
+      const clampedOffsetX = Math.max(-maxX, Math.min(maxX, avatarOffsetX * ratio));
+      const clampedOffsetY = Math.max(-maxY, Math.min(maxY, avatarOffsetY * ratio));
+      const dx = (size - drawW) / 2 + clampedOffsetX;
+      const dy = (size - drawH) / 2 + clampedOffsetY;
+      ctx.fillStyle = "#EEF6FF";
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(img, dx, dy, drawW, drawH);
+      const croppedUrl = canvas.toDataURL("image/jpeg", 0.88);
+      saveDoctorAvatar(activeDoctor.id, activeDoctor.name, croppedUrl);
+      if (isLiveBackend) {
+        try {
+          await fetch("/api/doctors", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              doctorId: activeDoctor.id,
+              avatarUrl: croppedUrl,
+            }),
+          });
+          await refresh();
+        } catch {
+          // Local storage cache still applied
+        }
+      }
+      setPendingAvatarPreview(null);
+      setProfilePhotoModalOpen(false);
+      showToast("Profile picture saved (synced to Admin & Patient Booking).");
+    };
+    img.src = pendingAvatarPreview;
+  };
+
+  const handleRecallPastPatient = async (item: DoctorQueueItem) => {
+    if (busy) return;
+    setBusy(true);
+    setCallError(null);
+    try {
+      if (isLiveBackend) {
+        const res = await fetch(`/api/tokens/${item.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "call", doctorId: activeDoctor.id }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Could not recall this patient.");
+        }
+        await refresh();
+      } else {
+        setCurrentPatient({
+          ...item,
+          startedAt: new Date().toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: "2-digit",
+          }),
+        });
+        setCompletedList((prev) => prev.filter((x) => x.id !== item.id));
+      }
+      setReportsOpen(false);
+      setActiveTab("doctor");
+      showToast(`Recalled ${item.tokenNumber} (${item.patientName}) back to ${activeDoctor.cabin}.`);
+    } catch (err) {
+      setCallError(err instanceof Error ? err.message : "Recall failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleTogglePause = async () => {
+    if (busy) return;
+    setBusy(true);
+    setCallError(null);
+    const nextStatus: DoctorStatus = pausedState ? "active" : "break";
+    try {
+      if (snapshot?.doctors && snapshot.doctors.length > 0) {
+        // When pausing while attending a patient: complete/finish current patient first
+        if (nextStatus === "break" && liveCurrent) {
+          await fetch(`/api/tokens/${liveCurrent.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "complete",
+              doctorId: activeDoctor.id,
+              note: clinicalNote.trim() || undefined,
+            }),
+          });
+          setClinicalNote("");
+        }
+
+        await fetch("/api/doctors", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ doctorId: activeDoctor.id, status: nextStatus }),
+        });
+
+        // When resuming: automatically call the next waiting patient
+        if (nextStatus === "active") {
+          await fetch(`/api/doctors/${encodeURIComponent(activeDoctor.id)}/call-next`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ completeCurrent: false }),
+          }).catch(() => {});
+        }
+        await refresh();
+      } else {
+        if (nextStatus === "break") {
+          if (currentPatient) {
+            const finished: DoctorQueueItem = {
+              ...currentPatient,
+              note: clinicalNote.trim() || "Consultation completed.",
+              completedAt: new Date().toLocaleTimeString("en-US", {
+                hour: "numeric",
+                minute: "2-digit",
+              }),
+            };
+            setCompletedList((prev) => [finished, ...prev]);
+            setCurrentPatient(null);
+            setClinicalNote("");
+          }
+          setIsPaused(true);
+          syncDemoQueueToDisplay(null, upNextList, true);
+        } else {
+          const [next, ...rest] = upNextList;
+          const nextCurrent = next
+            ? {
+                ...next,
+                startedAt: new Date().toLocaleTimeString("en-US", {
+                  hour: "numeric",
+                  minute: "2-digit",
+                }),
+              }
+            : null;
+          setCurrentPatient(nextCurrent);
+          setUpNextList(rest);
+          setIsPaused(false);
+          syncDemoQueueToDisplay(nextCurrent, rest, false);
+        }
+      }
+      showToast(
+        nextStatus === "break"
+          ? `Current visit finished & queue paused for ${activeDoctor.name}.`
+          : `Queue resumed — next patient called for ${activeDoctor.name}.`
+      );
+    } catch (err) {
+      setCallError(err instanceof Error ? err.message : "Could not update queue status.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleRecallCurrent = async () => {
@@ -641,7 +1017,7 @@ export default function DoctorPortalPage() {
     }
   };
 
-  const handleExportCsv = (mode: "daily" | "monthly", format: "csv" | "pdf" = "csv") => {
+  const buildDoctorPdfPayload = (mode: "daily" | "monthly") => {
     const sourceRows =
       isLiveBackend && snapshot
         ? snapshot.tokens
@@ -652,19 +1028,13 @@ export default function DoctorPortalPage() {
               ageLabel: t.patientAge ? `${t.patientAge} years` : "—",
               genderLabel: t.patientGender || "—",
               reason: t.reason || "General consultation",
-              dateIso: (t.completedAt || t.createdAt).slice(0, 10),
+              dateIso: getLocalDateIso(t.completedAt || t.createdAt),
               startedAt:
                 t.servingAt || t.calledAt
-                  ? new Date(t.servingAt || t.calledAt!).toLocaleTimeString("en-US", {
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })
+                  ? formatClinicTime(t.servingAt || t.calledAt!)
                   : "—",
               completedAt: t.completedAt
-                ? new Date(t.completedAt).toLocaleTimeString("en-US", {
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })
+                ? formatClinicTime(t.completedAt)
                 : "—",
               note: t.note || "",
               waitMin: t.completedAt
@@ -677,32 +1047,57 @@ export default function DoctorPortalPage() {
                   )
                 : 0,
             }))
-        : completedList.map((r) => ({ ...r, dateIso: r.dateIso || "2026-12-27", waitMin: 12 }));
+        : completedList.map((r) => ({ ...r, dateIso: r.dateIso || getLocalDateIso(), waitMin: 12 }));
 
     const filtered = sourceRows.filter((r) => {
-      if (mode === "monthly") return true;
+      if (mode === "monthly") return r.dateIso.startsWith(fromDate.slice(0, 7));
       return r.dateIso >= fromDate && r.dateIso <= toDate;
     });
 
+    const pdfRows: PatientReportRow[] = filtered.map((r) => ({
+      token: r.tokenNumber,
+      patientName: r.patientName,
+      doctorName: activeDoctor.name,
+      cabin: activeDoctor.cabin,
+      reason: r.reason,
+      note: r.note || "",
+      dateIso: r.dateIso,
+      completedAt: r.completedAt || "—",
+      status: "Completed",
+      waitMin: r.waitMin,
+    }));
+
+    const periodTitle =
+      reportPeriodMode === "custom"
+        ? "Custom Range Report"
+        : mode === "daily"
+          ? "Daily Report"
+          : "Monthly Report";
+
+    return {
+      filtered,
+      pdfRows,
+      filename: `medcueq-${activeDoctor.prefix.toLowerCase()}-${reportPeriodMode}-${fromDate}`,
+      title: `${activeDoctor.name} - ${periodTitle}`,
+      subtitle: `Period: ${fromDate} to ${toDate} | Records: ${pdfRows.length}`,
+    };
+  };
+
+  const handlePreviewPdf = async (mode: "daily" | "monthly") => {
+    const { title, subtitle, pdfRows } = buildDoctorPdfPayload(mode);
+    const blob = await generateBrandedPdfBlob(title, subtitle, pdfRows);
+    const url = URL.createObjectURL(blob);
+    setPdfPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return url;
+    });
+  };
+
+  const handleExportCsv = async (mode: "daily" | "monthly", format: "csv" | "pdf" = "csv") => {
+    const { filtered, pdfRows, filename, title, subtitle } = buildDoctorPdfPayload(mode);
+
     if (format === "pdf") {
-      const pdfRows: PatientReportRow[] = filtered.map((r) => ({
-        token: r.tokenNumber,
-        patientName: r.patientName,
-        doctorName: activeDoctor.name,
-        cabin: activeDoctor.cabin,
-        reason: r.reason,
-        note: r.note || "",
-        dateIso: r.dateIso,
-        completedAt: r.completedAt || "—",
-        status: "Completed",
-        waitMin: r.waitMin,
-      }));
-      downloadPdfReport(
-        `medcueq-${activeDoctor.prefix.toLowerCase()}-${mode}-${fromDate}`,
-        `${activeDoctor.name} — ${mode === "daily" ? "Daily" : "Monthly"} Report`,
-        `Period: ${fromDate} to ${toDate} | Records: ${pdfRows.length}`,
-        pdfRows
-      );
+      await downloadPdfReport(filename, title, subtitle, pdfRows);
       showToast(`PDF report downloaded (${pdfRows.length} records).`);
       return;
     }
@@ -751,8 +1146,7 @@ export default function DoctorPortalPage() {
       <div
         className="min-h-dvh w-full text-[var(--text-primary)] flex items-center justify-center p-4"
         style={{
-          backgroundImage:
-            "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(235,248,247,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
+          backgroundImage: "url('/images/mint-healthcare-bg.webp')",
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
@@ -841,8 +1235,7 @@ export default function DoctorPortalPage() {
       <div
         className="min-h-dvh w-full text-[var(--text-primary)] flex items-center justify-center p-4"
         style={{
-          backgroundImage:
-            "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(235,248,247,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
+          backgroundImage: "url('/images/mint-healthcare-bg.webp')",
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
@@ -870,14 +1263,13 @@ export default function DoctorPortalPage() {
     <div
       className="min-h-dvh w-full text-[var(--text-primary)] flex overflow-x-hidden"
       style={{
-        backgroundImage:
-          "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(235,248,247,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
+        backgroundImage: "url('/images/mint-healthcare-bg.webp')",
         backgroundSize: "cover",
-        backgroundPosition: "center",
+        backgroundPosition: "top right",
       }}
     >
       {/* Left Sidebar */}
-      <aside className="hidden md:flex w-[196px] xl:w-[224px] shrink-0 bg-white/92 backdrop-blur-md border-r border-[#DCEAF7] flex-col justify-between px-3 xl:px-3.5 py-4 select-none">
+      <aside className="hidden md:flex w-[196px] xl:w-[224px] shrink-0 bg-white/95 backdrop-blur-xs border-r border-[#DCEAF7] flex-col justify-between px-3 xl:px-3.5 py-4 select-none">
         <div className="space-y-4">
           {/* Brand */}
           <div className="px-1">
@@ -942,13 +1334,22 @@ export default function DoctorPortalPage() {
               <span>Doctor View</span>
             </button>
 
-            <Link
-              href="/display"
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[#2E4D70] hover:bg-[#F0F7FF] font-semibold text-[13px] transition-colors"
+            <button
+              type="button"
+              onClick={() => setActiveTab("reports")}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-[13px] transition-colors cursor-pointer ${
+                activeTab === "reports"
+                  ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)] shadow-[0_6px_16px_rgba(14,116,232,0.25)]"
+                  : "text-[#2E4D70] hover:bg-[#F0F7FF]"
+              }`}
             >
-              <MonitorPlay className="w-4 h-4 shrink-0 text-[#4B6B8F]" />
-              <span>TV Display</span>
-            </Link>
+              <FileText
+                className={`w-4 h-4 shrink-0 ${
+                  activeTab === "reports" ? "text-[var(--text-on-primary)]" : "text-[#4B6B8F]"
+                }`}
+              />
+              <span>Download Report</span>
+            </button>
           </nav>
         </div>
 
@@ -972,24 +1373,46 @@ export default function DoctorPortalPage() {
 
           <button
             type="button"
-            onClick={handleDoctorLogout}
-            className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#F5FAFF] border border-[#DCEAF7] hover:bg-[#FFF1F2] hover:border-[#FECDD3] transition-colors text-start"
+            onClick={() => {
+              setPendingAvatarPreview(null);
+              setProfilePhotoModalOpen(true);
+            }}
+            className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#F5FAFF] border border-[#DCEAF7] hover:bg-[#EAF4FF] transition-colors text-start cursor-pointer"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-6 h-6 rounded-full bg-[#E1EEFF] text-[var(--text-brand)] flex items-center justify-center shrink-0">
-                <User className="w-3.5 h-3.5" />
-              </div>
+              <StaffAvatar
+                id={activeDoctor.id}
+                name={activeDoctor.name}
+                avatarUrl={activeDoctor.avatarUrl}
+                size={24}
+              />
               <span className="text-[12px] font-semibold text-[var(--text-primary)] truncate">
-                {activeDoctor.name} · Sign Out
+                Profile Picture
               </span>
             </div>
-            <LogOut className="w-3.5 h-3.5 text-[#5B7493] shrink-0" />
+            <Camera className="w-3.5 h-3.5 text-[var(--text-brand)] shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSignOutConfirmOpen(true)}
+            className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#FFF1F2] border border-[#FECDD3] text-[#BE123C] hover:bg-[#FFE4E6] hover:border-[#FDA4AF] transition-colors text-start cursor-pointer shadow-2xs"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-6 h-6 rounded-full bg-[#FFE4E6] text-[#BE123C] flex items-center justify-center shrink-0">
+                <LogOut className="w-3.5 h-3.5" />
+              </div>
+              <span className="text-[12.5px] font-bold text-[#BE123C]">
+                Sign Out
+              </span>
+            </div>
+            <ChevronRight className="w-3.5 h-3.5 text-[#E11D48] shrink-0" />
           </button>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 px-4 xl:px-6 py-4 flex flex-col justify-between gap-3.5">
+      <main className="flex-1 min-w-0 px-5 xl:px-7 py-6 flex flex-col gap-6">
         {/* Tablet Portrait & Mobile Navigation Pill Bar (< md) */}
         <nav
           aria-label="Doctor mobile navigation"
@@ -1017,39 +1440,120 @@ export default function DoctorPortalPage() {
               </button>
             );
           })}
-          <Link
-            href="/display"
-            className="inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-[var(--border-alpha)] bg-[var(--bg-surface)] px-4 text-[13px] font-semibold text-[var(--text-secondary)] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]"
+          <button
+            type="button"
+            onClick={() => setActiveTab("reports")}
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+              activeTab === "reports"
+                ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)]"
+                : "border border-[var(--border-alpha)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+            }`}
           >
-            TV Display
-          </Link>
+            <FileText className="w-3.5 h-3.5" />
+            <span>Download Report</span>
+          </button>
         </nav>
 
         {/* Top Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#D7ECFF] to-[#BFEFE4] border-2 border-white shadow-sm flex items-center justify-center shrink-0">
-              <Stethoscope className="w-5 h-5 text-[var(--text-brand)]" />
-            </div>
+        <header className="flex flex-wrap items-center justify-between gap-4 py-1.5">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <StaffAvatar
+              id={activeDoctor.id}
+              name={activeDoctor.name}
+              avatarUrl={activeDoctor.avatarUrl}
+              size={40}
+              status={offDutyState ? "offline" : pausedState ? "break" : "active"}
+            />
             <div className="min-w-0">
-              <h1 className="text-[23px] font-extrabold text-[var(--text-primary)] tracking-tight leading-tight">
-                {activeTab === "queue" ? "Doctor Queue Console" : "Doctor Consultation"}
-              </h1>
-              <p className="text-[13px] text-[#5B7493] font-medium">
+              <h1 className="text-[22px] xl:text-[24px] font-extrabold text-[var(--text-primary)] tracking-tight leading-tight truncate">
                 {activeTab === "queue"
-                  ? `Live queue overview for ${activeDoctor.name} · ${activeDoctor.cabin}.`
-                  : "A focused workspace for the patient in front of you."}
+                  ? `Queue Console — ${activeDoctor.name}`
+                  : `Hey, ${activeDoctor.name}`}
+              </h1>
+              <p className="text-[13px] text-[#5B7493] font-medium truncate">
+                {offDutyState
+                  ? `${activeDoctor.cabin} · Off Duty — patient token booking is closed.`
+                  : pausedState
+                    ? `${activeDoctor.cabin} · Queue is paused — click Resume Queue when ready.`
+                    : `${activeDoctor.cabin} · Ready for your patient consultation.`}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0 relative">
+          <div className="flex flex-wrap items-center gap-3 shrink-0 relative">
+            {/* Unified Duty & Queue Control Dock */}
+            <div className="inline-flex items-center gap-1 rounded-2xl border border-[#DCEAF7] bg-white/95 p-1 shadow-[0_2px_10px_rgba(23,54,93,0.06)]">
+              {/* On Duty / Off Duty Switch */}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!offDutyState}
+                disabled={busy}
+                onClick={handleToggleDuty}
+                title={offDutyState ? "Switch to On Duty to accept tokens" : "Switch to Off Duty to stop new bookings"}
+                className={`inline-flex h-[34px] items-center gap-2 rounded-xl px-3 text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+                  offDutyState
+                    ? "text-[#BE123C] hover:bg-[#FFF1F2]"
+                    : "text-[#0D5B4E] hover:bg-[#E7F8F3]"
+                }`}
+              >
+                <span>{offDutyState ? "Off Duty" : "On Duty"}</span>
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors ${
+                    offDutyState ? "bg-[#BE123C]" : "bg-[#13A47B]"
+                  }`}
+                >
+                  <motion.span
+                    layout={!prefersReduced}
+                    transition={{ type: "spring", stiffness: 500, damping: 32 }}
+                    className={`h-[14px] w-[14px] rounded-full bg-white shadow-xs ${
+                      offDutyState ? "ms-[2px]" : "ms-[16px]"
+                    }`}
+                  />
+                </span>
+              </button>
+
+              <span aria-hidden="true" className="h-5 w-px bg-[#E2EEF9]" />
+
+              {/* Pause / Resume Queue Action */}
+              <motion.button
+                type="button"
+                disabled={busy || offDutyState}
+                onClick={handleTogglePause}
+                whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+                className={`inline-flex h-[34px] items-center gap-1.5 rounded-xl px-3 text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
+                  pausedState
+                    ? "bg-[#D8F7EE] text-[#0D5B4E] hover:bg-[#C3F0E3]"
+                    : "text-[#9A6500] hover:bg-[#FEF7E2]"
+                }`}
+              >
+                {pausedState ? (
+                  <>
+                    <motion.span
+                      animate={prefersReduced ? undefined : { scale: [1, 1.18, 1] }}
+                      transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
+                      className="inline-flex items-center"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                    </motion.span>
+                    <span>Resume Queue</span>
+                  </>
+                ) : (
+                  <>
+                    <Pause className="w-3.5 h-3.5" />
+                    <span>Pause Queue</span>
+                  </>
+                )}
+              </motion.button>
+            </div>
+
             {liveCurrent && (
               <button
                 type="button"
                 disabled={busy}
                 onClick={handleRecallCurrent}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#C4DFFD] bg-[#EEF6FF] px-3.5 text-[12px] font-bold text-[var(--text-brand)] hover:bg-[#DCEEFF] cursor-pointer whitespace-nowrap"
+                className="inline-flex h-[42px] items-center gap-1.5 rounded-xl border border-[#DCEAF7] bg-white/95 px-3.5 text-[12px] font-bold text-[var(--text-brand)] shadow-[0_2px_8px_rgba(23,54,93,0.04)] hover:bg-[#EEF6FF] hover:border-[#C4DFFD] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Bell aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>Recall</span>
@@ -1060,47 +1564,142 @@ export default function DoctorPortalPage() {
                 type="button"
                 disabled={busy}
                 onClick={handleUndoLastComplete}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#F5DFA1] bg-[#FEF7E2] px-3.5 text-[12px] font-bold text-[#9A6500] hover:bg-[#FCEEC5] cursor-pointer whitespace-nowrap"
+                className="inline-flex h-[42px] items-center gap-1.5 rounded-xl border border-[#F5DFA1] bg-[#FEF7E2] px-3.5 text-[12px] font-bold text-[#9A6500] hover:bg-[#FCEEC5] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span className="tabular-nums">
                   Undo {lastCompleted.tokenNumber} · {undoSecondsLeft}s
                 </span>
               </button>
             )}
-            <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3 py-1.5 shadow-sm text-[12.5px] font-semibold text-[var(--text-primary)]">
-              <ConnectionStatusPill connected={connected || !isLiveBackend} />
+
+            <span aria-hidden="true" className="hidden sm:block h-6 w-px bg-[#D4E6F7]" />
+
+            <div className="flex h-[42px] items-center gap-2.5 rounded-xl bg-white/85 border border-[#E2EEF9] px-3.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-[0_2px_8px_rgba(23,54,93,0.04)]">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#0E74E8] tabular-nums whitespace-nowrap">
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {liveClock.toLocaleTimeString("en-US", {
+                    timeZone: "Asia/Kolkata",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: true,
+                  })}
+                </span>
+              </span>
               <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
-              <span className="tabular-nums text-[#355273]">
-                Today: {new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+              <span className="tabular-nums text-[#476485] whitespace-nowrap">
+                {liveClock.toLocaleDateString("en-GB", {
+                  timeZone: "Asia/Kolkata",
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                })}
               </span>
             </div>
 
             <button
               type="button"
-              onClick={() => setNotificationsOpen((o) => !o)}
+              onClick={() => {
+                setNotificationsOpen((o) => !o);
+                setPriorityAlerts((prev) =>
+                  prev.map((a) => (a.unread ? { ...a, unread: false } : a))
+                );
+              }}
               aria-label="Notifications"
-              className="w-9 h-9 rounded-full bg-white/95 border border-[#DCEAF7] shadow-sm flex items-center justify-center text-[#355273] hover:bg-[#F3F9FF] transition-colors relative"
+              className="w-[42px] h-[42px] rounded-xl bg-white/95 border border-[#DCEAF7] shadow-[0_2px_8px_rgba(23,54,93,0.04)] flex items-center justify-center text-[#355273] hover:bg-[#F3F9FF] transition-colors relative cursor-pointer"
             >
               <Bell className="w-4 h-4" />
-              <span className="w-2 h-2 rounded-full bg-[var(--bg-primary)] absolute top-1.5 right-1.5" />
+              {(() => {
+                const unreadCount = priorityAlerts.filter((a) => a.unread).length;
+                const badgeCount = unreadCount > 0 ? unreadCount : priorityWaitingItems.length;
+                if (badgeCount <= 0) return null;
+                return (
+                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#E11D48] text-white text-[10px] font-extrabold flex items-center justify-center absolute -top-1 -right-1 tabular-nums shadow-xs">
+                    {badgeCount}
+                  </span>
+                );
+              })()}
             </button>
 
             {notificationsOpen && (
-              <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-xl p-3.5 z-40">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[13px] font-bold text-[var(--text-primary)]">Queue Alerts</span>
+              <div className="absolute right-0 top-full mt-2 w-80 rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-xl p-3.5 z-40">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-[13px] font-bold text-[var(--text-primary)]">
+                    Priority &amp; Queue Alerts
+                  </span>
                   <button
                     type="button"
                     onClick={() => setNotificationsOpen(false)}
-                    className="text-[11px] font-semibold text-[var(--text-brand)]"
+                    className="text-[11px] font-semibold text-[var(--text-brand)] cursor-pointer"
                   >
                     Close
                   </button>
                 </div>
-                <div className="space-y-2 text-[12px]">
-                  <div className="rounded-xl bg-[#E6F8F4] border border-[#BDECE2] px-3 py-2 text-[#0D5B4E]">
-                    <strong>D-019 (Meena S.)</strong> is marked Senior Priority in your queue.
-                  </div>
+                <div className="space-y-2 text-[12px] max-h-72 overflow-y-auto pe-0.5">
+                  {priorityAlerts.map((alert) => (
+                    <div
+                      key={alert.id}
+                      className={`rounded-xl border px-3 py-2 ${
+                        alert.priority === "emergency"
+                          ? "bg-[#FFF1F2] border-[#FECDD3] text-[#9F1239]"
+                          : "bg-[#FEF7E2] border-[#F5DFA1] text-[#92400E]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold">
+                          {alert.tokenNumber} ·{" "}
+                          {alert.priority === "emergency"
+                            ? "Critical · Severe Condition"
+                            : "Clinical / Geriatric Priority"}
+                        </span>
+                        <span className="text-[10.5px] opacity-80 tabular-nums">
+                          {alert.timeLabel}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 font-medium">
+                        {alert.patientName} updated by Reception.
+                      </p>
+                    </div>
+                  ))}
+
+                  {priorityWaitingItems.length > 0 ? (
+                    priorityWaitingItems.map((item) => (
+                      <div
+                        key={`pq-${item.id}`}
+                        className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 ${
+                          item.priority === "emergency"
+                            ? "bg-[#FFF1F2] border-[#FECDD3] text-[#9F1239]"
+                            : "bg-[#E6F8F4] border-[#BDECE2] text-[#0D5B4E]"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold truncate">
+                            {item.tokenNumber} ({item.patientName})
+                          </p>
+                          <p className="text-[11px] opacity-90">
+                            {item.tagLabel} · Waiting in queue
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setNotificationsOpen(false);
+                            handleCallSpecific(item);
+                          }}
+                          className="shrink-0 rounded-lg bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                        >
+                          Call
+                        </button>
+                      </div>
+                    ))
+                  ) : priorityAlerts.length === 0 ? (
+                    <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3 py-2 text-[#5B7493]">
+                      No priority patients waiting right now.
+                    </div>
+                  ) : null}
+
                   <div className="rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] px-3 py-2 text-[#355273]">
                     Lobby TV display is synced for {activeDoctor.cabin}.
                   </div>
@@ -1127,8 +1726,319 @@ export default function DoctorPortalPage() {
           </div>
         )}
 
-        {/* Center Workspace: Doctor View vs Queue Console */}
-        {activeTab === "queue" ? (
+        {/* Center Workspace: Doctor View vs Queue Console vs Reports */}
+        {activeTab === "reports" ? (
+          <section className="flex-1 flex flex-col gap-4">
+            {/* Header Actions + Filter Bar */}
+            <div className="overflow-hidden rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_12px_30px_rgba(23,54,93,0.07)]">
+              <div
+                className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-white"
+                style={{
+                  background:
+                    "linear-gradient(100deg, #0A67DB 0%, #0E74E8 54%, #1EC6B6 100%)",
+                }}
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                    <FileText className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-[19px] font-extrabold tracking-tight text-white">
+                      Patient Reports &amp; Consultation Log
+                    </h2>
+                    <p className="text-[12.5px] text-white/90 font-medium">
+                      Review attended consultations for {activeDoctor.name} and export PDF or CSV.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handlePreviewPdf(
+                        reportPeriodMode === "monthly" ? "monthly" : "daily"
+                      )
+                    }
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/15 hover:bg-white/25 text-white px-4 py-2 text-[13px] font-bold backdrop-blur-xs transition-colors cursor-pointer"
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>Preview PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleExportCsv(
+                        reportPeriodMode === "monthly" ? "monthly" : "daily",
+                        "pdf"
+                      )
+                    }
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/40 bg-white/95 hover:bg-white text-[#0A67DB] px-4 py-2 text-[13px] font-bold shadow-xs transition-colors cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Export PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleExportCsv(
+                        reportPeriodMode === "monthly" ? "monthly" : "daily",
+                        "csv"
+                      )
+                    }
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-[#0D5B4E] hover:bg-[#0A4A3F] text-white px-4 py-2 text-[13px] font-bold shadow-sm transition-colors cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Export CSV</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 bg-[#F6FAFE] border-t border-[#DCEAF7]">
+                <div className="inline-flex rounded-xl bg-white border border-[#DCEAF7] p-1 gap-1 shadow-2xs">
+                  {(
+                    [
+                      { key: "daily", label: "Daily" },
+                      { key: "monthly", label: "Monthly" },
+                      { key: "custom", label: "Custom Date Range" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => {
+                        setReportPeriodMode(opt.key);
+                        const today = getLocalDateIso();
+                        if (opt.key === "daily") {
+                          setFromDate(today);
+                          setToDate(today);
+                        } else if (opt.key === "monthly") {
+                          setFromDate(`${today.slice(0, 7)}-01`);
+                          setToDate(today);
+                        }
+                      }}
+                      className={`rounded-lg px-3.5 py-1.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
+                        reportPeriodMode === opt.key
+                          ? "bg-[#E7F8F3] text-[#0D5B4E] border border-[#BDECE2]"
+                          : "text-[#476485] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {reportPeriodMode === "custom" ? (
+                    <>
+                      <input
+                        type="date"
+                        value={fromDate}
+                        onChange={(e) => setFromDate(e.target.value)}
+                        className="rounded-xl border border-[#DCEAF7] bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)]"
+                      />
+                      <span className="text-[12px] font-bold text-[#5B7493]">to</span>
+                      <input
+                        type="date"
+                        value={toDate}
+                        onChange={(e) => setToDate(e.target.value)}
+                        className="rounded-xl border border-[#DCEAF7] bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)]"
+                      />
+                    </>
+                  ) : (
+                    <div className="inline-flex items-center gap-2 rounded-xl border border-[#DCEAF7] bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--text-primary)]">
+                      <Calendar className="w-3.5 h-3.5 text-[var(--text-brand)]" />
+                      <span className="tabular-nums">
+                        {reportPeriodMode === "daily" ? fromDate : `${fromDate.slice(0, 7)} (Full Month)`}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 2-Column Body: Calendar + Summary & Table */}
+            {(() => {
+              const filteredReportItems = todayAttendedRows.filter((row) => {
+                const d = row.dateIso || getLocalDateIso();
+                if (reportPeriodMode === "monthly") {
+                  return d.startsWith(fromDate.slice(0, 7));
+                }
+                return d >= fromDate && d <= toDate;
+              });
+              const activeMonthPrefix = fromDate.slice(0, 7);
+              const [yr, mo] = activeMonthPrefix.split("-").map(Number);
+              const daysInMonth = new Date(yr || 2026, mo || 12, 0).getDate();
+              const firstWeekday = (new Date(yr || 2026, (mo || 12) - 1, 1).getDay() + 6) % 7;
+              const attendedDates = new Set(
+                todayAttendedRows.map((r) => r.dateIso || getLocalDateIso())
+              );
+
+              return (
+                <div className="grid grid-cols-1 lg:grid-cols-[290px_minmax(0,1fr)] gap-4 flex-1 min-h-0 items-stretch">
+                  {/* Left: Attendance Calendar */}
+                  <div className="self-start rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-[15px] font-extrabold text-[var(--text-primary)]">
+                        Attendance Calendar
+                      </h3>
+                      <span className="text-[12px] font-bold text-[#5B7493] tabular-nums">
+                        {new Date(`${activeMonthPrefix}-01T00:00:00`).toLocaleDateString("en-US", {
+                          month: "long",
+                          year: "numeric",
+                        })}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[#6B8299]">
+                      {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+                        <span key={`${d}-${i}`} className="py-1">
+                          {d}
+                        </span>
+                      ))}
+                      {Array.from({ length: firstWeekday }).map((_, idx) => (
+                        <span key={`empty-${idx}`} />
+                      ))}
+                      {Array.from({ length: daysInMonth }).map((_, idx) => {
+                        const dayNum = idx + 1;
+                        const iso = `${activeMonthPrefix}-${String(dayNum).padStart(2, "0")}`;
+                        const hasVisits = attendedDates.has(iso);
+                        const isSelected = iso >= fromDate && iso <= toDate;
+                        return (
+                          <button
+                            key={iso}
+                            type="button"
+                            onClick={() => {
+                              setReportPeriodMode("daily");
+                              setFromDate(iso);
+                              setToDate(iso);
+                            }}
+                            className={`relative h-8 rounded-lg text-[12px] font-bold tabular-nums transition-colors cursor-pointer ${
+                              isSelected
+                                ? "bg-[#E7F8F3] text-[#0D5B4E] border border-[#BDECE2]"
+                                : "text-[var(--text-primary)] hover:bg-[#F4F9FF]"
+                            }`}
+                          >
+                            {dayNum}
+                            {hasVisits && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#13A47B] absolute bottom-0.5 left-1/2 -translate-x-1/2" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center gap-3 pt-2 border-t border-[#E8F1FA] text-[11px] font-semibold text-[#5B7493]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#13A47B]" />
+                        Consultations logged
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Right: Summary + Table */}
+                  <div className="flex flex-col gap-4 min-w-0 min-h-0">
+                    <div
+                      className="shrink-0 relative overflow-hidden rounded-[20px] border border-[#BDECE2] shadow-[0_8px_22px_rgba(19,164,123,0.08)] p-5 pl-6 flex flex-wrap items-center justify-between gap-4"
+                      style={{
+                        background:
+                          "linear-gradient(100deg, #E1F7F0 0%, #EEF6FF 100%)",
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-[#13A47B] to-[#0E74E8]"
+                      />
+                      <div className="space-y-1">
+                        <h3 className="text-[17px] font-extrabold text-[#135D4E]">
+                          Consultation Summary
+                        </h3>
+                        <p className="text-[12.5px] text-[#3E7064]">
+                          {activeDoctor.name} ({activeDoctor.cabin}) · {reportPeriodMode === "daily" ? fromDate : reportPeriodMode === "monthly" ? activeMonthPrefix : `${fromDate} → ${toDate}`}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <div className="rounded-xl bg-white/85 border border-[#CFE9E0] px-4 py-2 min-w-[92px]">
+                          <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#3E7064]">
+                            Attended
+                          </p>
+                          <p className="text-[24px] font-black text-[#0D5B4E] tabular-nums leading-tight">
+                            {filteredReportItems.length}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-white/85 border border-[#DCEAF7] px-4 py-2 min-w-[92px]">
+                          <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#476485]">
+                            With Notes
+                          </p>
+                          <p className="text-[24px] font-black text-[#17365D] tabular-nums leading-tight">
+                            {filteredReportItems.filter((r) => Boolean(r.note)).length}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 min-h-[520px] flex flex-col rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 overflow-hidden">
+                      <div className="relative flex-1 min-h-0">
+                        <div className="absolute inset-0 overflow-y-auto overflow-x-auto scroll-smooth pe-1">
+                        <table className="w-full text-left border-collapse">
+                          <thead className="sticky top-0 bg-[#F4F9FF] z-10">
+                            <tr className="border-b border-[#DCEAF7] text-[11.5px] font-bold uppercase tracking-wider text-[#476485]">
+                              <th className="py-2.5 pl-3 pr-3 rounded-tl-lg">Token</th>
+                              <th className="py-2.5 px-3">Patient</th>
+                              <th className="py-2.5 px-3">Reason</th>
+                              <th className="py-2.5 px-3">Date</th>
+                              <th className="py-2.5 px-3">Completed</th>
+                              <th className="py-2.5 pl-3 pr-3 rounded-tr-lg">Clinical Note</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#F0F6FC] text-[13px]">
+                            {filteredReportItems.length === 0 ? (
+                              <tr>
+                                <td colSpan={6} className="py-8 text-center text-[#5B7493]">
+                                  No attended patients found for this period.
+                                </td>
+                              </tr>
+                            ) : (
+                              filteredReportItems.map((row, idx) => (
+                                <motion.tr
+                                  key={`${row.id}-${row.tokenNumber}`}
+                                  initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                                  whileInView={{ opacity: 1, y: 0 }}
+                                  viewport={{ once: true, amount: 0.1 }}
+                                  transition={{ duration: 0.18, delay: Math.min(idx * 0.02, 0.2) }}
+                                  className="hover:bg-[#F8FBFE] transition-colors"
+                                >
+                                  <td className="py-3 pl-3 pr-3 font-extrabold text-[var(--text-brand)] tabular-nums">
+                                    {row.tokenNumber}
+                                  </td>
+                                  <td className="py-3 px-3 font-bold text-[var(--text-primary)]">
+                                    {row.patientName}
+                                  </td>
+                                  <td className="py-3 px-3 text-[#3C5878]">{row.reason}</td>
+                                  <td className="py-3 px-3 tabular-nums text-[#355273] font-semibold whitespace-nowrap">
+                                    {row.dateIso || getLocalDateIso()}
+                                  </td>
+                                  <td className="py-3 px-3 tabular-nums text-[#5B7493] whitespace-nowrap">
+                                    {row.completedAt || "Today"}
+                                  </td>
+                                  <td className="py-3 pl-3 pr-3 text-[#5B7493]">
+                                    {row.note || "—"}
+                                  </td>
+                                </motion.tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </section>
+        ) : activeTab === "queue" ? (
           <section className="flex-1 flex flex-col gap-4">
             {/* Queue KPIs */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1179,7 +2089,7 @@ export default function DoctorPortalPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <input
                     type="text"
                     value={queueSearch}
@@ -1189,8 +2099,16 @@ export default function DoctorPortalPage() {
                   />
                   <button
                     type="button"
+                    onClick={() => setReportsOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#C4DFFD] bg-[#EEF6FF] hover:bg-[#DCEEFF] text-[var(--text-brand)] text-[13px] font-bold px-3.5 py-2 transition-colors cursor-pointer"
+                  >
+                    <History className="w-4 h-4" />
+                    <span className="tabular-nums">Past Patients ({todayAttendedRows.length})</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setActiveTab("doctor")}
-                    className="rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] text-[13px] font-bold px-4 py-2 transition-colors"
+                    className="rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] text-[13px] font-bold px-4 py-2 transition-colors cursor-pointer"
                   >
                     Open Doctor View
                   </button>
@@ -1400,8 +2318,12 @@ export default function DoctorPortalPage() {
               }}
             >
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-                  <User className="w-5 h-5 text-[var(--text-on-primary)]" />
+                <div className="w-12 h-12 rounded-2xl overflow-hidden bg-white border-2 border-white/40 shadow-sm shrink-0">
+                  <img
+                    src="/images/patient-avatar.jpg"
+                    alt="Current patient"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1452,6 +2374,20 @@ export default function DoctorPortalPage() {
                   <p className="text-[20px] font-extrabold text-[var(--text-primary)] mt-1 leading-snug">
                     {liveCurrent ? liveCurrent.reason : "Ready for next patient"}
                   </p>
+                  {liveCurrent && (liveCurrent.priority === "emergency" || liveCurrent.priority === "priority") && (
+                    <div
+                      className={`mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12px] font-bold ${
+                        liveCurrent.priority === "emergency"
+                          ? "bg-[#FFF1F2] border-[#FECDD3] text-[#BE123C]"
+                          : "bg-[#FEF7E2] border-[#F5DFA1] text-[#92400E]"
+                      }`}
+                    >
+                      <span>{liveCurrent.tagLabel}</span>
+                      {liveCurrent.urgencyNote && (
+                        <span className="font-semibold">· {liveCurrent.urgencyNote}</span>
+                      )}
+                    </div>
+                  )}
                   <p className="text-[12.5px] text-[#6A82A0] mt-0.5">
                     Patient-reported concern at token registration.
                   </p>
@@ -1513,218 +2449,122 @@ export default function DoctorPortalPage() {
             </div>
           </motion.section>
 
-          {/* Right: Up Next in Queue */}
+          {/* Right: Up Next in Queue (Scrollable / Swipeable All Patients) */}
           <motion.section
             initial={prefersReduced ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, delay: 0.05 }}
-            className="min-w-0 rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_12px_30px_rgba(23,54,93,0.06)] p-4 flex flex-col justify-between gap-3"
+            className="min-w-0 h-full rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_12px_30px_rgba(23,54,93,0.06)] p-4 flex flex-col gap-3"
           >
-            <div>
-              <div className="flex items-center gap-2 mb-3">
+            <div className="flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2">
                 <Users className="w-5 h-5 text-[var(--text-brand)]" />
                 <h2 className="text-[17px] font-extrabold text-[var(--text-primary)]">
                   Up Next in Queue
                 </h2>
               </div>
-
-              <div className="space-y-2.5">
-                {liveUpNext.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-[#CFE2F5] bg-[#F7FBFF] p-5 text-center text-[13px] text-[#5B7493]">
-                    No patients waiting in queue right now.
-                  </div>
-                ) : (
-                  liveUpNext.slice(0, 3).map((item, idx) => {
-                    const isFirst = idx === 0;
-                    return (
-                      <div
-                        key={item.id}
-                        className={`rounded-2xl px-3.5 py-3 border transition-colors ${
-                          isFirst
-                            ? "bg-[#E6F8F4] border-[#BDECE2]"
-                            : "bg-[var(--bg-surface)] border-[#E2EEF9]"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[18px] font-extrabold text-[var(--text-primary)] tabular-nums">
-                            {item.tokenNumber}
-                          </span>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                              item.tagLabel === "Senior Priority"
-                                ? "bg-[#BFEFE4] text-[#0D5B4E]"
-                                : "bg-[#EBF4FE] text-[#17559E]"
-                            }`}
-                          >
-                            {item.tagLabel}
-                          </span>
-                        </div>
-
-                        <div className="mt-1.5 flex items-end justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-[14px] font-bold text-[var(--text-primary)] truncate">
-                              {item.patientName}
-                            </p>
-                            <p className="text-[11.5px] text-[#5B7493]">
-                              {item.ageLabel} · {item.genderLabel}
-                            </p>
-                          </div>
-
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => handleCallSpecific(item)}
-                            className="h-[34px] px-4 rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] font-semibold text-[12.5px] shadow-sm transition-colors shrink-0 disabled:opacity-50"
-                          >
-                            Call
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
+              <span className="rounded-full bg-[#EEF6FF] text-[var(--text-brand)] px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums">
+                {liveUpNext.length} waiting
+              </span>
             </div>
 
-            {/* Pause / Resume Queue Control */}
-            <div className="rounded-2xl bg-[#E7F8F3] border border-[#C6EDE3] px-3.5 py-3 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#135D4E]">
-                  <Clock className="w-4 h-4 text-[#13A47B] shrink-0" />
-                  <span>{pausedState ? "Queue is paused" : "Queue is running"}</span>
+            <div className="relative flex-1 min-h-[420px]">
+              <div className="absolute inset-0 space-y-2.5 overflow-y-auto pe-1 snap-y snap-mandatory">
+              {liveUpNext.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#CFE2F5] bg-[#F7FBFF] p-5 text-center text-[13px] text-[#5B7493]">
+                  No patients waiting in queue right now.
                 </div>
-                <p className="text-[11px] text-[#4C7A70] leading-snug mt-0.5">
-                  Taking a break? Pause once above. Patients will see a queue-paused notice.
-                </p>
-              </div>
+              ) : (
+                liveUpNext.map((item, idx) => {
+                  const isFirst = idx === 0;
+                  const isEmergency = item.priority === "emergency";
+                  const isHighPriority = item.priority === "priority";
+                  return (
+                    <div
+                      key={item.id}
+                      className={`snap-start rounded-2xl px-3.5 py-3 border transition-colors ${
+                        isEmergency
+                          ? "bg-[#FFF1F2] border-[#FECDD3]"
+                          : isHighPriority
+                            ? "bg-[#FEF7E2] border-[#F5DFA1]"
+                            : isFirst
+                              ? "bg-[#E6F8F4] border-[#BDECE2]"
+                              : "bg-[var(--bg-surface)] border-[#E2EEF9]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[18px] font-extrabold text-[var(--text-primary)] tabular-nums">
+                          {item.tokenNumber}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            isEmergency
+                              ? "bg-[#FFE4E6] text-[#BE123C]"
+                              : isHighPriority || item.tagLabel === "Senior Priority"
+                                ? "bg-[#FDE68A] text-[#92400E]"
+                                : "bg-[#EBF4FE] text-[#17559E]"
+                          }`}
+                        >
+                          {item.tagLabel}
+                        </span>
+                      </div>
 
-              <button
-                type="button"
-                onClick={handleTogglePause}
-                className="shrink-0 inline-flex items-center gap-1.5 h-[36px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[#BFE3D8] text-[var(--text-primary)] font-bold text-[12.5px] shadow-sm hover:bg-[#F4FBF9] transition-colors"
-              >
-                {pausedState ? (
-                  <>
-                    <Play className="w-3.5 h-3.5 text-[#13A47B]" />
-                    <span>Resume</span>
-                  </>
-                ) : (
-                  <>
-                    <Pause className="w-3.5 h-3.5 text-[var(--text-primary)]" />
-                    <span>Pause</span>
-                  </>
-                )}
-              </button>
+                      <div className="mt-1.5 flex items-end justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[14px] font-bold text-[var(--text-primary)] truncate">
+                            {item.patientName}
+                          </p>
+                          <p className="text-[11.5px] text-[#5B7493]">
+                            {item.ageLabel} · {item.genderLabel}
+                          </p>
+                          <p className="mt-1 flex items-center gap-1.5 text-[12px] font-semibold text-[#2E4D6E] truncate">
+                            <Stethoscope className="w-3.5 h-3.5 shrink-0 text-[var(--text-brand)]" />
+                            <span className="truncate">{item.reason}</span>
+                          </p>
+                          {(isEmergency || isHighPriority) && (
+                            <p
+                              className={`mt-1 truncate text-[11px] font-bold ${
+                                isEmergency ? "text-[#BE123C]" : "text-[#92400E]"
+                              }`}
+                            >
+                              Urgent detail:{" "}
+                              {item.urgencyNote ||
+                                (isEmergency ? "Accident / Emergency" : "Aged / Priority Case")}
+                            </p>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleCallSpecific(item)}
+                          className="h-[34px] px-4 rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] font-semibold text-[12.5px] shadow-sm transition-colors shrink-0 disabled:opacity-50"
+                        >
+                          Call
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+              </div>
             </div>
           </motion.section>
         </div>
         )}
-
-        {/* Bottom Reports Bar */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.28fr)_minmax(0,1fr)] gap-4 items-center">
-          <div className="min-w-0 rounded-[18px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_8px_20px_rgba(23,54,93,0.05)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[#EAF4FF] text-[var(--text-brand)] flex items-center justify-center shrink-0">
-                <BarChart3 className="w-4.5 h-4.5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[14px] font-bold text-[var(--text-primary)] truncate">
-                  My Patient Reports ({activeDoctor.name} Only)
-                </p>
-                <p className="text-[12px] text-[#5B7493] truncate">
-                  Export attended {activeDoctor.prefix}-series patient list with visit notes
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setReportsOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C5DCF3] bg-[#F3F9FF] hover:bg-[#E6F2FF] text-[#1458A8] font-bold text-[13px] px-3.5 py-2 transition-colors shrink-0"
-            >
-              <span>View Reports</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="min-w-0 rounded-[18px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_8px_20px_rgba(23,54,93,0.05)] px-3.5 py-3 flex flex-wrap items-center justify-between gap-2 relative">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setDatePickerOpen((o) => !o)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D5E6F7] bg-[#F7FBFF] hover:bg-[#EAF4FF] px-2.5 py-2 text-[12px] font-semibold text-[var(--text-primary)] shrink-0 transition-colors"
-              >
-                <Calendar className="w-3.5 h-3.5 text-[var(--text-brand)]" />
-                <span className="tabular-nums">Date: {formattedDateRange}</span>
-                <ChevronDown className="w-3 h-3 text-[#5B7493]" />
-              </button>
-
-              {datePickerOpen && (
-                <div className="absolute bottom-full left-0 mb-2 w-64 rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-xl p-3.5 z-40 space-y-2.5">
-                  <p className="text-[12px] font-bold text-[var(--text-primary)]">Custom Report Date Range</p>
-                  <div className="space-y-2">
-                    <label className="block text-[11px] font-semibold text-[#5B7493]">
-                      From Date
-                      <input
-                        type="date"
-                        value={fromDate}
-                        onChange={(e) => setFromDate(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-[#DCEAF7] bg-[#F8FBFE] px-2.5 py-1.5 text-[12px] text-[var(--text-primary)]"
-                      />
-                    </label>
-                    <label className="block text-[11px] font-semibold text-[#5B7493]">
-                      To Date
-                      <input
-                        type="date"
-                        value={toDate}
-                        onChange={(e) => setToDate(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-[#DCEAF7] bg-[#F8FBFE] px-2.5 py-1.5 text-[12px] text-[var(--text-primary)]"
-                      />
-                    </label>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setDatePickerOpen(false)}
-                    className="w-full rounded-xl bg-[var(--bg-primary)] text-[var(--text-on-primary)] text-[12px] font-bold py-1.5 hover:bg-[#0A63C9]"
-                  >
-                    Apply Range
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleExportCsv("daily")}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D5E6F7] bg-[var(--bg-surface)] hover:bg-[#F4F9FF] text-[var(--text-primary)] px-3 py-2 text-[12px] font-semibold transition-colors shrink-0"
-            >
-              <Download className="w-3.5 h-3.5 text-[var(--text-brand)]" />
-              <span>Daily List (CSV)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleExportCsv("monthly", "pdf")}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F8B7E] to-[#12A394] text-[var(--text-on-primary)] px-3 py-2 text-[12px] font-semibold shadow-sm hover:brightness-105 transition-all shrink-0"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Monthly Report (CSV)</span>
-            </button>
-          </div>
-        </div>
       </main>
 
-      {/* Reports Modal */}
+      {/* Reports / Past Patients Today Modal (with Recall) */}
       {reportsOpen && (
         <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl overflow-hidden">
             <div className="px-6 py-4 border-b border-[#E8F1FA] flex items-center justify-between">
               <div>
                 <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">
-                  Attended Patients — {activeDoctor.name}
+                  Attended Patients Today — {activeDoctor.name}
                 </h3>
                 <p className="text-[12.5px] text-[#5B7493]">
-                  {formattedDateRange} · {completedList.length} completed consultations
+                  {formattedDateRange} · {todayAttendedRows.length} completed consultations · Click Recall to call a past patient back in
                 </p>
               </div>
               <button
@@ -1736,27 +2576,415 @@ export default function DoctorPortalPage() {
               </button>
             </div>
             <div className="p-6 max-h-[60vh] overflow-y-auto space-y-3">
-              {completedList.map((row) => (
-                <div
-                  key={`${row.id}-${row.tokenNumber}`}
-                  className="rounded-xl border border-[#E2EEF9] bg-[#F9FCFF] p-4 flex flex-col gap-1"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-[var(--text-primary)] tabular-nums">
-                      {row.tokenNumber} · {row.patientName}
-                    </span>
-                    <span className="text-[12px] font-semibold text-[#13A47B] tabular-nums">
-                      Completed {row.completedAt || "Today"}
-                    </span>
+              {todayAttendedRows.length === 0 ? (
+                <p className="text-center text-[13.5px] text-[#5B7493] py-6">
+                  No completed consultations recorded yet today.
+                </p>
+              ) : (
+                todayAttendedRows.map((row) => (
+                  <div
+                    key={`${row.id}-${row.tokenNumber}`}
+                    className="rounded-xl border border-[#E2EEF9] bg-[#F9FCFF] p-4 flex flex-col gap-1.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-extrabold text-[var(--text-primary)] tabular-nums">
+                        {row.tokenNumber} · {row.patientName}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[12px] font-semibold text-[#13A47B] tabular-nums">
+                          Completed {row.completedAt || "Today"}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleRecallPastPatient(row)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#EEF6FF] hover:bg-[#DCEEFF] border border-[#C4DFFD] px-2.5 py-1 text-[12px] font-bold text-[var(--text-brand)] cursor-pointer disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Recall</span>
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-[13px] text-[#3C5878] font-medium">{row.reason}</p>
+                    {row.note && (
+                      <p className="text-[12.5px] text-[#5B7493] bg-[var(--bg-surface)] border border-[#E8F1FA] rounded-lg px-3 py-2 mt-0.5">
+                        Note: {row.note}
+                      </p>
+                    )}
                   </div>
-                  <p className="text-[13px] text-[#3C5878] font-medium">{row.reason}</p>
-                  {row.note && (
-                    <p className="text-[12.5px] text-[#5B7493] bg-[var(--bg-surface)] border border-[#E8F1FA] rounded-lg px-3 py-2 mt-1">
-                      Note: {row.note}
-                    </p>
-                  )}
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PDF Report Preview Modal */}
+      {pdfPreviewUrl && (
+        <div className="fixed inset-0 z-50 bg-[#0D2340]/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-4xl h-[86vh] rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#E8F1FA] flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-[17px] font-extrabold text-[var(--text-primary)]">
+                  PDF Report Preview — {activeDoctor.name}
+                </h3>
+                <p className="text-[12px] text-[#5B7493]">
+                  Review the formatted MedcueQ report before downloading.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleExportCsv(
+                      reportPeriodMode === "monthly" ? "monthly" : "daily",
+                      "pdf"
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-white px-4 py-2 text-[12.5px] font-bold cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    URL.revokeObjectURL(pdfPreviewUrl);
+                    setPdfPreviewUrl(null);
+                  }}
+                  className="w-9 h-9 rounded-xl bg-[#F3F8FE] text-[#355273] flex items-center justify-center hover:bg-[#E5F0FC]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <iframe
+              src={pdfPreviewUrl}
+              title="PDF Report Preview"
+              className="flex-1 w-full bg-[#F1F5F9]"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Download Patient Report (PDF) Modal */}
+      {downloadReportModalOpen && (
+        <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">
+                  Download Patient Report (PDF)
+                </h3>
+                <p className="text-[12.5px] text-[#5B7493]">
+                  Export {activeDoctor.name}&apos;s attended patients in Daily, Monthly, or Custom Range.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDownloadReportModalOpen(false)}
+                className="w-8 h-8 rounded-lg bg-[#F3F8FE] text-[#355273] flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <span className="block text-[12px] font-bold text-[#17365D]">
+                Select Report Period
+              </span>
+              <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] p-1">
+                {(
+                  [
+                    { key: "daily", label: "Daily" },
+                    { key: "monthly", label: "Monthly" },
+                    { key: "custom", label: "Custom Range" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => {
+                      setReportPeriodMode(opt.key);
+                      const today = getLocalDateIso();
+                      if (opt.key === "daily") {
+                        setFromDate(today);
+                        setToDate(today);
+                      } else if (opt.key === "monthly") {
+                        setFromDate(`${today.slice(0, 7)}-01`);
+                        setToDate(today);
+                      }
+                    }}
+                    className={`rounded-lg py-2 text-[12.5px] font-bold transition-colors cursor-pointer ${
+                      reportPeriodMode === opt.key
+                        ? "bg-[var(--bg-primary)] text-[var(--text-on-primary)] shadow-xs"
+                        : "text-[#476485] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {reportPeriodMode === "custom" && (
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <label className="block text-[11.5px] font-semibold text-[#5B7493]">
+                    From Date
+                    <input
+                      type="date"
+                      value={fromDate}
+                      onChange={(e) => setFromDate(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[12.5px] text-[var(--text-primary)]"
+                    />
+                  </label>
+                  <label className="block text-[11.5px] font-semibold text-[#5B7493]">
+                    To Date
+                    <input
+                      type="date"
+                      value={toDate}
+                      onChange={(e) => setToDate(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[12.5px] text-[var(--text-primary)]"
+                    />
+                  </label>
                 </div>
-              ))}
+              )}
+
+              <div className="rounded-xl bg-[#EEF6FF] border border-[#D4E6FA] px-3.5 py-2.5 text-[12.5px] text-[#355273] flex items-center justify-between">
+                <span className="font-semibold">Selected Range:</span>
+                <span className="font-bold text-[var(--text-primary)] tabular-nums">
+                  {reportPeriodMode === "daily"
+                    ? `Today (${getLocalDateIso()})`
+                    : reportPeriodMode === "monthly"
+                      ? `This Month (${getLocalDateIso().slice(0, 7)})`
+                      : `${fromDate} → ${toDate}`}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E8F1FA]">
+              <button
+                type="button"
+                onClick={() => setDownloadReportModalOpen(false)}
+                className="rounded-xl border border-[#DCEAF7] px-4 py-2 text-[13px] font-semibold text-[#476485] hover:bg-[#F5FAFF]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleExportCsv(
+                    reportPeriodMode === "monthly" ? "monthly" : "daily",
+                    "pdf"
+                  );
+                  setDownloadReportModalOpen(false);
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0F8B7E] to-[#12A394] text-white px-5 py-2 text-[13px] font-bold shadow-sm hover:brightness-105 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download PDF</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Profile Picture Preview & Confirm Modal */}
+      {profilePhotoModalOpen && (
+        <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">
+                  Doctor Profile Picture
+                </h3>
+                <p className="text-[12px] text-[#5B7493]">
+                  Preview how your photo fits inside the circle before saving.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingAvatarPreview(null);
+                  setProfilePhotoModalOpen(false);
+                }}
+                className="w-8 h-8 rounded-lg bg-[#F3F8FE] text-[#355273] flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col items-center gap-3 py-1">
+              {(() => {
+                const { drawW, drawH, maxX, maxY } = getAvatarBounds(148, avatarZoom);
+                const clampedX = Math.max(-maxX, Math.min(maxX, avatarOffsetX));
+                const clampedY = Math.max(-maxY, Math.min(maxY, avatarOffsetY));
+                return (
+                  <div
+                    onPointerDown={(e) => {
+                      if (!pendingAvatarPreview) return;
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      setIsDraggingAvatar(true);
+                      avatarDragRef.current = {
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        origX: clampedX,
+                        origY: clampedY,
+                      };
+                    }}
+                    onPointerMove={(e) => {
+                      if (!isDraggingAvatar || !avatarDragRef.current) return;
+                      const dx = e.clientX - avatarDragRef.current.startX;
+                      const dy = e.clientY - avatarDragRef.current.startY;
+                      setAvatarOffsetX(Math.max(-maxX, Math.min(maxX, avatarDragRef.current.origX + dx)));
+                      setAvatarOffsetY(Math.max(-maxY, Math.min(maxY, avatarDragRef.current.origY + dy)));
+                    }}
+                    onPointerUp={() => {
+                      setIsDraggingAvatar(false);
+                      avatarDragRef.current = null;
+                    }}
+                    onPointerCancel={() => {
+                      setIsDraggingAvatar(false);
+                      avatarDragRef.current = null;
+                    }}
+                    onWheel={(e) => {
+                      if (!pendingAvatarPreview) return;
+                      e.preventDefault();
+                      const nextZoom = Math.max(
+                        1.05,
+                        Math.min(2.5, Number((avatarZoom + (e.deltaY < 0 ? 0.1 : -0.1)).toFixed(2)))
+                      );
+                      const nextBounds = getAvatarBounds(148, nextZoom);
+                      setAvatarZoom(nextZoom);
+                      setAvatarOffsetX((x) => Math.max(-nextBounds.maxX, Math.min(nextBounds.maxX, x)));
+                      setAvatarOffsetY((y) => Math.max(-nextBounds.maxY, Math.min(nextBounds.maxY, y)));
+                    }}
+                    className={`h-[148px] w-[148px] rounded-full border-4 border-[#DCEAF7] shadow-md overflow-hidden bg-[#EEF6FF] flex items-center justify-center relative touch-none select-none ${
+                      pendingAvatarPreview
+                        ? isDraggingAvatar
+                          ? "cursor-grabbing"
+                          : "cursor-grab"
+                        : ""
+                    }`}
+                  >
+                    {pendingAvatarPreview ? (
+                      <img
+                        src={pendingAvatarPreview}
+                        alt="Selected profile preview"
+                        draggable={false}
+                        className="max-w-none select-none pointer-events-none shrink-0"
+                        style={{
+                          width: `${drawW}px`,
+                          height: `${drawH}px`,
+                          transform: `translate(${clampedX}px, ${clampedY}px)`,
+                        }}
+                      />
+                    ) : (
+                      <StaffAvatar
+                        id={activeDoctor.id}
+                        name={activeDoctor.name}
+                        avatarUrl={activeDoctor.avatarUrl}
+                        size={140}
+                      />
+                    )}
+                  </div>
+                );
+              })()}
+
+              {pendingAvatarPreview && (
+                <div className="flex items-center gap-3 text-[11.5px] font-medium text-[#5B7493]">
+                  <span>Drag photo with mouse to position · Scroll to zoom</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAvatarZoom(1.2);
+                      setAvatarOffsetX(0);
+                      setAvatarOffsetY(0);
+                    }}
+                    className="font-bold text-[var(--text-brand)] hover:underline cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                </div>
+              )}
+
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#C4DFFD] bg-[#EEF6FF] hover:bg-[#DCEEFF] px-4 py-2 text-[13px] font-bold text-[var(--text-brand)] cursor-pointer"
+              >
+                <Camera className="w-4 h-4" />
+                <span>{pendingAvatarPreview ? "Choose Another Photo" : "Select Photo"}</span>
+              </button>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#E8F1FA]">
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingAvatarPreview(null);
+                  setProfilePhotoModalOpen(false);
+                }}
+                className="rounded-xl border border-[#DCEAF7] px-4 py-2 text-[13px] font-semibold text-[#476485] hover:bg-[#F5FAFF]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!pendingAvatarPreview}
+                onClick={handleConfirmAvatarSave}
+                className="rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-white px-5 py-2 text-[13px] font-bold disabled:opacity-45 cursor-pointer"
+              >
+                Confirm &amp; Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sign Out Confirmation Modal */}
+      {signOutConfirmOpen && (
+        <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[18px] font-extrabold text-[var(--text-primary)]">
+                Confirm Sign Out
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSignOutConfirmOpen(false)}
+                className="w-8 h-8 rounded-lg bg-[#F3F8FE] text-[#355273] flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-[13.5px] text-[#5B7493]">
+              Are you sure you want to sign out of <strong>{activeDoctor.name}</strong>&apos;s Doctor Portal?
+            </p>
+            <div className="flex justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setSignOutConfirmOpen(false)}
+                className="rounded-xl border border-[#DCEAF7] px-4 py-2 text-[13px] font-semibold text-[#476485] hover:bg-[#F5FAFF]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSignOutConfirmOpen(false);
+                  handleDoctorLogout();
+                }}
+                className="rounded-xl bg-[#BE123C] hover:bg-[#9F1239] text-white px-4 py-2 text-[13px] font-bold"
+              >
+                Yes, Sign Out
+              </button>
             </div>
           </div>
         </div>

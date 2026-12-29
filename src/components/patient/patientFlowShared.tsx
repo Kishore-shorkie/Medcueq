@@ -1,6 +1,8 @@
 "use client";
 
+import { type ReactNode, useEffect, useState } from "react";
 import { Stethoscope, Thermometer, UserCheck, Zap } from "lucide-react";
+import { loadDoctorAvatars } from "@/lib/portalAuth";
 
 export interface DoctorOption {
   id: string;
@@ -11,6 +13,7 @@ export interface DoctorOption {
   departmentTag: string;
   experience: string;
   cabin: string;
+  avatarUrl?: string | null;
   waitRange: string;
   etaMin: number;
   patientsAhead: number;
@@ -131,30 +134,79 @@ export function tagFromDepartment(name: string): string {
 }
 
 export function DoctorAvatar({
+  id,
   name,
+  avatarUrl,
   isAvailable,
   selected,
+  size = "md",
+  showStatusDot = true,
+  fallbackIcon,
 }: {
+  id?: string;
   name: string;
+  avatarUrl?: string | null;
   isAvailable: boolean;
   selected: boolean;
+  size?: "sm" | "md";
+  showStatusDot?: boolean;
+  fallbackIcon?: ReactNode;
 }) {
+  const [avatars, setAvatars] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    setAvatars(loadDoctorAvatars());
+    const onUpdate = () => setAvatars(loadDoctorAvatars());
+    window.addEventListener("medcueq:doctor-avatars", onUpdate);
+    window.addEventListener("storage", onUpdate);
+    return () => {
+      window.removeEventListener("medcueq:doctor-avatars", onUpdate);
+      window.removeEventListener("storage", onUpdate);
+    };
+  }, []);
+
+  const photoUrl =
+    avatarUrl ||
+    (id ? avatars[id] : undefined) ||
+    avatars[`name:${name.trim().toLowerCase()}`];
   const tone = getAvatarTone(name);
   const ringColor = selected ? "var(--bg-selected-card)" : "var(--bg-surface)";
+  const sizeClass = size === "sm" ? "h-[32px] w-[32px] text-[12px]" : "h-[40px] w-[40px] text-[16px]";
+  const customStyle =
+    !photoUrl && fallbackIcon
+      ? undefined
+      : { backgroundColor: tone.bg, color: tone.fg };
+  const fallbackClasses =
+    !photoUrl && fallbackIcon
+      ? selected
+        ? "bg-[#c5ede2] text-[#177e70]"
+        : "bg-[#dceafa] text-[#3478c8]"
+      : "border border-white/80 shadow-xs";
+
   return (
     <div
-      className="relative flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full text-[16px] font-bold tracking-tight select-none border border-white/80 shadow-xs"
-      style={{ backgroundColor: tone.bg, color: tone.fg }}
+      className={`relative flex ${sizeClass} shrink-0 items-center justify-center rounded-full font-bold tracking-tight select-none ${fallbackClasses}`}
+      style={customStyle}
       aria-hidden="true"
     >
-      {getDoctorInitials(name)}
-      <span
-        className="absolute bottom-0 end-0 h-[10px] w-[10px] rounded-full"
-        style={{
-          backgroundColor: isAvailable ? "var(--status-success)" : "var(--text-muted)",
-          boxShadow: `0 0 0 2px ${ringColor}`,
-        }}
-      />
+      {photoUrl ? (
+        <img
+          src={photoUrl}
+          alt={name}
+          className="h-full w-full rounded-full object-cover"
+        />
+      ) : (
+        fallbackIcon ?? getDoctorInitials(name)
+      )}
+      {showStatusDot && (
+        <span
+          className="absolute bottom-0 end-0 h-[10px] w-[10px] rounded-full"
+          style={{
+            backgroundColor: isAvailable ? "var(--status-success)" : "var(--text-muted)",
+            boxShadow: `0 0 0 2px ${ringColor}`,
+          }}
+        />
+      )}
     </div>
   );
 }

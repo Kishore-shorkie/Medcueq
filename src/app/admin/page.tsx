@@ -34,11 +34,17 @@ import {
   X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
-import { getLocalDateIso, getLocalMonthPrefix } from "@/lib/dateUtils";
+import {
+  formatClinicTime,
+  getLocalDateIso,
+  getLocalMonthPrefix,
+  syncClientClockFromServer,
+} from "@/lib/dateUtils";
 import { deriveDoctorPrefix } from "@/lib/utils";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
+import { StaffAvatar } from "@/components/portal/StaffAvatar";
 import type { DoctorStatus, Token } from "@/lib/types";
 import {
   ADMIN_CREDENTIALS,
@@ -96,6 +102,7 @@ export default function AdminDashboardPage() {
           username: meta?.username || `${d.id}@medcueq.com`,
           password: meta?.password || "",
           prefix: `${deriveDoctorPrefix(d.name, d.prefix)}-`,
+          avatarUrl: d.avatarUrl ?? meta?.avatarUrl ?? null,
           status: d.status,
           attendedCount: d.completedToday ?? 0,
         };
@@ -158,6 +165,10 @@ export default function AdminDashboardPage() {
       .catch(() => {});
     setHydrated(true);
   }, []);
+
+  useEffect(() => {
+    syncClientClockFromServer(snapshot?.updatedAt);
+  }, [snapshot?.updatedAt]);
 
   useEffect(() => {
     const role = (session?.user as { role?: string } | undefined)?.role;
@@ -408,9 +419,7 @@ export default function AdminDashboardPage() {
         reason: t.reason || "General consultation",
         note: t.note ?? "",
         dateIso,
-        completedAt: finished
-          ? finished.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
-          : "—",
+        completedAt: finished ? formatClinicTime(finished) : "—",
         status:
           t.status === "completed"
             ? "Completed"
@@ -1301,9 +1310,13 @@ export default function AdminDashboardPage() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#D7ECFF] to-[#BFEFE4] border-2 border-[#E6F2FE] flex items-center justify-center shrink-0">
-                        <Stethoscope className="w-5 h-5 text-[var(--text-brand)]" />
-                      </div>
+                      <StaffAvatar
+                        id={doc.id}
+                        name={doc.name}
+                        avatarUrl={doc.avatarUrl}
+                        size={40}
+                        status={doc.status}
+                      />
                       <div>
                         <h2 className="text-[18px] font-extrabold text-[var(--text-primary)] leading-tight">
                           {doc.name}
@@ -1561,13 +1574,21 @@ export default function AdminDashboardPage() {
                         key={doc.id}
                         className="rounded-xl border border-[#E2EEF9] bg-[#F8FBFE] px-3.5 py-2.5 flex items-center justify-between gap-2"
                       >
-                        <div className="min-w-0">
-                          <p className="text-[13.5px] font-bold text-[var(--text-primary)] truncate">
-                            {doc.name} - {doc.role}
-                          </p>
-                          <p className="text-[11.5px] text-[#5B7493] truncate">
-                            Username: {doc.username}
-                          </p>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <StaffAvatar
+                            id={doc.id}
+                            name={doc.name}
+                            avatarUrl={doc.avatarUrl}
+                            size={32}
+                          />
+                          <div className="min-w-0">
+                            <p className="text-[13.5px] font-bold text-[var(--text-primary)] truncate">
+                              {doc.name} - {doc.role}
+                            </p>
+                            <p className="text-[11.5px] text-[#5B7493] truncate">
+                              Username: {doc.username}
+                            </p>
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
