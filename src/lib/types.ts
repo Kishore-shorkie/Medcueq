@@ -10,6 +10,8 @@ export type TokenStatus =
 
 export type TokenPriority = "normal" | "priority" | "emergency";
 
+export type PriorityRequestStatus = "none" | "pending" | "approved" | "declined";
+
 export interface Department {
   id: string;
   code: string;
@@ -32,6 +34,7 @@ export interface Doctor {
   departmentName?: string;
   cabin: string;
   prefix?: string | null;
+  avatarUrl?: string | null;
   status: DoctorStatus;
   avgConsultMin: number;
   currentToken?: Token | null;
@@ -60,6 +63,9 @@ export interface Token {
   reason: string | null;
   note?: string | null;
   priority: TokenPriority;
+  requestedPriority?: TokenPriority | null;
+  urgencyNote?: string | null;
+  priorityStatus?: PriorityRequestStatus;
   status: TokenStatus;
   recallCount: number;
   steppingOutUntil?: string | null;

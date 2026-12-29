@@ -49,11 +49,18 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { useQueueStream } from "@/hooks/useQueueStream";
-import { getLocalDateIso, getLocalMonthPrefix } from "@/lib/dateUtils";
+import {
+  formatClinicTime,
+  getInternetClientNow,
+  getLocalDateIso,
+  getLocalMonthPrefix,
+  syncClientClockFromServer,
+} from "@/lib/dateUtils";
 import { deriveDoctorPrefix, pickNextAlphabetPrefix, pickUniqueDoctorPrefix } from "@/lib/utils";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
+import { StaffAvatar } from "@/components/portal/StaffAvatar";
 import type { DoctorStatus, Token } from "@/lib/types";
 import {
   ADMIN_CREDENTIALS,
@@ -161,6 +168,7 @@ export default function AdminDashboardPage() {
           username: staffEmailsByDoctorId[d.id] || meta?.username || `${d.id}@medcueq.com`,
           password: meta?.password || "",
           prefix: `${deriveDoctorPrefix(d.name, d.prefix)}-`,
+          avatarUrl: d.avatarUrl ?? meta?.avatarUrl ?? null,
           status: d.status,
           attendedCount: d.completedToday ?? 0,
         };
@@ -258,6 +266,10 @@ export default function AdminDashboardPage() {
       .catch(() => {});
     setHydrated(true);
   }, []);
+
+  useEffect(() => {
+    syncClientClockFromServer(snapshot?.updatedAt);
+  }, [snapshot?.updatedAt]);
 
   useEffect(() => {
     const role = (session?.user as { role?: string } | undefined)?.role;
@@ -801,9 +813,7 @@ export default function AdminDashboardPage() {
         reason: t.reason || "General consultation",
         note: t.note ?? "",
         dateIso,
-        completedAt: finished
-          ? finished.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
-          : "—",
+        completedAt: finished ? formatClinicTime(finished) : "—",
         status:
           t.status === "completed"
             ? "Completed"
@@ -1154,7 +1164,8 @@ export default function AdminDashboardPage() {
               <ConnectionStatusPill connected={connected || !isLiveBackend} />
               <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
               <span className="tabular-nums text-[#355273]">
-                {(liveNow ?? new Date()).toLocaleDateString("en-GB", {
+                {(liveNow ?? getInternetClientNow()).toLocaleDateString("en-GB", {
+                  timeZone: "Asia/Kolkata",
                   day: "2-digit",
                   month: "short",
                   year: "numeric",
@@ -2005,9 +2016,13 @@ export default function AdminDashboardPage() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#D7ECFF] to-[#BFEFE4] border-2 border-[#E6F2FE] flex items-center justify-center shrink-0">
-                        <Stethoscope className="w-5 h-5 text-[var(--text-brand)]" />
-                      </div>
+                      <StaffAvatar
+                        id={doc.id}
+                        name={doc.name}
+                        avatarUrl={doc.avatarUrl}
+                        size={48}
+                        status={doc.status}
+                      />
                       <div>
                         <h2 className="text-[18px] font-extrabold text-[var(--text-primary)] leading-tight">
                           {doc.name}

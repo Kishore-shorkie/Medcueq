@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { emitQueueEvent } from "@/lib/events";
+import { getInternetNow } from "@/lib/internetTime";
 import { checkRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export async function POST(
       );
     }
 
-    const now = new Date();
+    const now = await getInternetNow();
     if (action === "cancel") {
       const storedDigits = (token.patientPhone || "").replace(/\D/g, "");
       if (storedDigits.length >= 4) {

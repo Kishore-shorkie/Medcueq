@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  AlertTriangle,
   Armchair,
   ArrowRight,
   ArrowUpDown,
@@ -133,6 +134,10 @@ export function PatientStepFlow() {
   const [patientGender, setPatientGender] = useState("");
   const [opNumber, setOpNumber] = useState("");
   const [reason, setReason] = useState("");
+  const [requestedPriority, setRequestedPriority] = useState<"normal" | "priority" | "emergency">(
+    "normal"
+  );
+  const [urgencyNote, setUrgencyNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -289,8 +294,9 @@ export function PatientStepFlow() {
             ? "Available now"
             : d.status === "break"
               ? "On break"
-              : "Offline",
+              : "Off Duty",
         cabin: d.cabin,
+        avatarUrl: d.avatarUrl ?? null,
         waitRange: `${Math.max(5, eta - 3)}–${eta + 5} min`,
         etaMin: eta,
         patientsAhead: ahead,
@@ -386,6 +392,7 @@ export function PatientStepFlow() {
       return {
         id: d.id,
         name: d.name,
+        avatarUrl: d.avatarUrl ?? null,
         series: `${prefix}-Series`,
         statusLabel,
         token,
@@ -393,6 +400,7 @@ export function PatientStepFlow() {
         waitRange,
         inQueue: waiting,
         isServing: Boolean(activeCall),
+        isAvailable: d.status === "active",
       };
     });
   }, [isLiveBackend, snapshot]);
@@ -486,7 +494,7 @@ export function PatientStepFlow() {
         flag("patientPhone", "Enter a valid 10-digit phone number.");
       }
     }
-    if (!reason.trim()) {
+    if (requestedPriority === "normal" && !reason.trim()) {
       flag("reason", "Select or enter your reason for visit.");
     }
 
@@ -522,8 +530,17 @@ export function PatientStepFlow() {
             patientAge: patientAge ? Number(patientAge) : null,
             patientGender: patientGender.trim() || undefined,
             opNumber: opNumber.trim().toUpperCase() || undefined,
-            reason: reason.trim(),
+            reason:
+              reason.trim() ||
+              urgencyNote.trim() ||
+              (requestedPriority === "emergency"
+                ? "Urgent emergency case"
+                : requestedPriority === "priority"
+                  ? "Urgent priority consultation"
+                  : ""),
             priority: "normal",
+            requestedPriority: requestedPriority === "normal" ? null : requestedPriority,
+            urgencyNote: requestedPriority === "normal" ? undefined : urgencyNote.trim() || undefined,
           }),
         });
         const data = await res.json();
@@ -744,18 +761,21 @@ export function PatientStepFlow() {
                                 }`}
                               >
                                 <div className="flex min-w-0 flex-1 items-center gap-[8px]">
-                                  <div
-                                    className={`flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-full ${
-                                      isSelected
-                                        ? "bg-[#c5ede2] text-[#177e70]"
-                                        : "bg-[#dceafa] text-[#3478c8]"
-                                    }`}
-                                  >
-                                    <Stethoscope
-                                      aria-hidden="true"
-                                      className="h-[16px] w-[16px]"
-                                    />
-                                  </div>
+                                  <DoctorAvatar
+                                    id={doc.id}
+                                    name={doc.name}
+                                    avatarUrl={doc.avatarUrl}
+                                    isAvailable={doc.isAvailable}
+                                    selected={isSelected}
+                                    size="sm"
+                                    showStatusDot={false}
+                                    fallbackIcon={
+                                      <Stethoscope
+                                        aria-hidden="true"
+                                        className="h-[16px] w-[16px]"
+                                      />
+                                    }
+                                  />
                                   <div className="min-w-0">
                                     <p className="truncate text-[13px] font-bold leading-snug text-[var(--text-primary)]">
                                       {doc.name}
@@ -1060,19 +1080,28 @@ export function PatientStepFlow() {
                     </div>
                   ) : (
                     filteredDoctors.map((doc) => {
-                      const selected = doc.id === selectedDoctor.id;
+                      const isOffDuty = doc.experience === "Off Duty";
+                      const selected = !isOffDuty && doc.id === selectedDoctor.id;
                       const isFastest =
-                        filteredDoctors.length > 1 && doc.id === fastestDoctorId;
+                        !isOffDuty && filteredDoctors.length > 1 && doc.id === fastestDoctorId;
                       return (
                         <motion.button
                           key={doc.id}
                           layout={!prefersReduced}
                           transition={viewTransition}
                           type="button"
-                          whileTap={tapSpring}
-                          onClick={() => setSelectedDoctorId(doc.id)}
-                          className={`w-full rounded-[20px] border p-[14px] text-start transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
-                            !doc.isAvailable ? "opacity-65" : ""
+                          disabled={isOffDuty}
+                          aria-disabled={isOffDuty}
+                          whileTap={!isOffDuty ? tapSpring : undefined}
+                          onClick={() => {
+                            if (!isOffDuty) setSelectedDoctorId(doc.id);
+                          }}
+                          className={`w-full rounded-[20px] border p-[14px] text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
+                            isOffDuty
+                              ? "opacity-55 cursor-not-allowed bg-[#F8FAFC] border-[var(--border-alpha)]"
+                              : !doc.isAvailable
+                                ? "opacity-75 cursor-pointer"
+                                : "cursor-pointer"
                           } ${
                             selected
                               ? "border-[1.5px] border-[var(--bg-primary)] bg-[var(--bg-info-soft)] shadow-[var(--shadow-card)]"
@@ -1084,7 +1113,9 @@ export function PatientStepFlow() {
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-[12px]">
                               <DoctorAvatar
+                                id={doc.id}
                                 name={doc.name}
+                                avatarUrl={doc.avatarUrl}
                                 isAvailable={doc.isAvailable}
                                 selected={selected}
                               />
@@ -1180,12 +1211,16 @@ export function PatientStepFlow() {
               <div className="mt-2 shrink-0 flex flex-col items-center gap-[6px]">
                 <motion.button
                   type="button"
-                  whileTap={tapSpring}
-                  disabled={filteredDoctors.length === 0}
-                  onClick={() => goToStep("register")}
-                  className="medicueq-cta-primary flex min-h-[48px] w-full items-center justify-center gap-1.5 px-[16px] text-[14.5px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap disabled:opacity-50"
+                  whileTap={selectedDoctor.experience !== "Off Duty" ? tapSpring : undefined}
+                  disabled={filteredDoctors.length === 0 || selectedDoctor.experience === "Off Duty"}
+                  onClick={() => {
+                    if (selectedDoctor.experience !== "Off Duty") goToStep("register");
+                  }}
+                  className="medicueq-cta-primary flex min-h-[48px] w-full items-center justify-center gap-1.5 px-[16px] text-[14.5px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] focus-visible:ring-offset-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Continue with {selectedDoctor.name}
+                  {selectedDoctor.experience === "Off Duty"
+                    ? `${selectedDoctor.name} is Off Duty`
+                    : `Continue with ${selectedDoctor.name}`}
                   <ChevronRight aria-hidden="true" className="h-[17px] w-[17px]" />
                 </motion.button>
                 <button
@@ -1220,17 +1255,19 @@ export function PatientStepFlow() {
                 onSubmit={handleRegistrationSubmit}
                 className="flex min-h-0 flex-1 flex-col gap-[8px]"
               >
-                <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto pb-1">
-                  <StepProgressHeader
-                    step={3}
-                    total={5}
-                    title="Patient Registration"
-                    subtitle="Fill in your details below."
-                    onBack={() => goBack("doctor")}
-                  />
+                <div className="no-scrollbar flex min-h-0 flex-1 flex-col gap-[8px] overflow-y-auto touch-pan-y overscroll-contain pb-2">
+                  <div className="shrink-0">
+                    <StepProgressHeader
+                      step={3}
+                      total={5}
+                      title="Patient Registration"
+                      subtitle="Fill in your details below."
+                      onBack={() => goBack("doctor")}
+                    />
+                  </div>
 
                   {/* Segmented Horizontal Toggle: New Patient / Existing Patient */}
-                  <div className="grid grid-cols-2 rounded-[18px] bg-white/80 p-[4px] shadow-xs border border-[var(--border-alpha)]">
+                  <div className="shrink-0 grid grid-cols-2 rounded-[18px] bg-white/80 p-[4px] shadow-xs border border-[var(--border-alpha)]">
                     {(
                       [
                         { key: "new", label: "New Patient", icon: UserPlus },
@@ -1275,7 +1312,7 @@ export function PatientStepFlow() {
                   </div>
 
                   {/* Form Card with directional slide between New & Existing Patient */}
-                  <div className="overflow-hidden">
+                  <div className="shrink-0 overflow-x-hidden">
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.div
                         key={patientType}
@@ -1567,7 +1604,11 @@ export function PatientStepFlow() {
                         className="inline-flex items-center gap-[6px] text-[12px] font-bold text-[var(--text-primary)]"
                       >
                         <ClipboardList aria-hidden="true" className="h-[14px] w-[14px] text-[var(--text-brand)]" />
-                        <span>Reason for Visit *</span>
+                        <span>
+                          {requestedPriority === "normal"
+                            ? "Reason for Visit *"
+                            : "Reason for Visit (Optional)"}
+                        </span>
                       </label>
 
                       <div className="scroller-fade-x no-scrollbar flex flex-nowrap gap-[6px] overflow-x-auto pb-0.5 pe-4">
@@ -1619,6 +1660,126 @@ export function PatientStepFlow() {
                       <FieldError id="err-reason" message={fieldErrors.reason} />
                     </div>
 
+                    {/* Optional Urgent / Priority Request */}
+                    <div className="flex flex-col gap-[8px] rounded-[14px] border border-[#DCEAF7] bg-[#F8FBFE] p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-[6px] text-[12px] font-bold text-[var(--text-primary)]">
+                          <AlertTriangle
+                            aria-hidden="true"
+                            className="h-[14px] w-[14px] text-[#D97706]"
+                          />
+                          <span>Urgent / Priority Request (Optional)</span>
+                        </span>
+
+                        <div className="inline-flex rounded-[10px] border border-[#DCEAF7] bg-white p-0.5 gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRequestedPriority("normal");
+                              setUrgencyNote("");
+                            }}
+                            className={`rounded-[8px] px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                              requestedPriority === "normal"
+                                ? "bg-[#EEF6FF] text-[#0E74E8]"
+                                : "text-[#5B7493] hover:text-[var(--text-primary)]"
+                            }`}
+                          >
+                            Normal Visit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (requestedPriority === "normal") {
+                                setRequestedPriority("priority");
+                              }
+                              clearFieldError("reason");
+                            }}
+                            className={`rounded-[8px] px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                              requestedPriority !== "normal"
+                                ? "bg-[#FEF3C7] text-[#92400E]"
+                                : "text-[#5B7493] hover:text-[var(--text-primary)]"
+                            }`}
+                          >
+                            Request Urgent Priority
+                          </button>
+                        </div>
+                      </div>
+
+                      {requestedPriority !== "normal" && (
+                        <div className="space-y-2.5 pt-1">
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              { label: "Accident / Trauma", level: "emergency" as const },
+                              { label: "Severe Pain / Bleeding", level: "emergency" as const },
+                              { label: "Chest / Breathing Issue", level: "emergency" as const },
+                              { label: "Senior Citizen (60+)", level: "priority" as const },
+                              { label: "Pregnant / Mobility Need", level: "priority" as const },
+                            ].map((preset) => {
+                              const selected =
+                                urgencyNote.trim().toLowerCase() === preset.label.toLowerCase();
+                              return (
+                                <button
+                                  key={preset.label}
+                                  type="button"
+                                  onClick={() => {
+                                    setRequestedPriority(preset.level);
+                                    setUrgencyNote(preset.label);
+                                  }}
+                                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                    selected
+                                      ? preset.level === "emergency"
+                                        ? "border-[#FDA4AF] bg-[#FFE4E6] text-[#9F1239]"
+                                        : "border-[#FCD34D] bg-[#FEF3C7] text-[#92400E]"
+                                      : "border-[#DCEAF7] bg-white text-[#355273] hover:bg-[#F4F9FF]"
+                                  }`}
+                                >
+                                  {preset.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setRequestedPriority("priority")}
+                              className={`rounded-[10px] border px-2.5 py-1.5 text-[11.5px] font-bold transition-colors cursor-pointer ${
+                                requestedPriority === "priority"
+                                  ? "border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]"
+                                  : "border-[#DCEAF7] bg-white text-[#5B7493]"
+                              }`}
+                            >
+                              Aged / Priority Case
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRequestedPriority("emergency")}
+                              className={`rounded-[10px] border px-2.5 py-1.5 text-[11.5px] font-bold transition-colors cursor-pointer ${
+                                requestedPriority === "emergency"
+                                  ? "border-[#E11D48] bg-[#FFE4E6] text-[#9F1239]"
+                                  : "border-[#DCEAF7] bg-white text-[#5B7493]"
+                              }`}
+                            >
+                              Accident / Emergency
+                            </button>
+                          </div>
+
+                          <input
+                            type="text"
+                            value={urgencyNote}
+                            onChange={(e) => setUrgencyNote(e.target.value)}
+                            maxLength={160}
+                            placeholder="Type urgent details (e.g. accident case, severe bleeding, elderly patient)"
+                            className={inputClass(false)}
+                          />
+
+                          <p className="text-[11px] font-medium text-[#5B7493]">
+                            Sent to the reception desk for quick verification before advancing your token.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
                     {formError && (
                       <p
                         role="alert"
@@ -1633,7 +1794,7 @@ export function PatientStepFlow() {
                 </div>
 
                 {/* Bottom Continue & Reception Help Pill */}
-                <div className="flex flex-col items-center gap-[10px]">
+                <div className="shrink-0 flex flex-col items-center gap-[10px]">
                   <motion.button
                     type="submit"
                     disabled={submitting}
@@ -1936,6 +2097,8 @@ export function PatientStepFlow() {
                   setSavedToken(null);
                   setPreviewStage("waiting");
                   setReason("");
+                  setRequestedPriority("normal");
+                  setUrgencyNote("");
                   goToStep("doctor");
                 }}
                 onShare={handleShareToken}

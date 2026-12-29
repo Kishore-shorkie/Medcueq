@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
-import { addDoctor, deleteDoctor, updateDoctorDetails, updateDoctorStatus } from "@/lib/db";
+import {
+  addDoctor,
+  deleteDoctor,
+  updateDoctorAvatar,
+  updateDoctorDetails,
+  updateDoctorStatus,
+} from "@/lib/db";
 import { requireStaffRole } from "@/lib/requireAuth";
 import type { DoctorStatus } from "@/lib/types";
 
@@ -47,45 +53,104 @@ export async function PATCH(req: Request) {
 
   try {
     const body = await req.json();
-    if (!body?.doctorId || typeof body.doctorId !== "string") {
+    const doctorId = typeof body?.doctorId === "string" ? body.doctorId : "";
+    if (!doctorId) {
       return NextResponse.json(
         { error: "Valid doctorId is required.", code: "VALIDATION_ERROR" },
         { status: 400, headers: { "Cache-Control": "no-store" } }
       );
     }
 
-    // Doctors can only toggle their own availability status.
+    const hasAvatar = Object.prototype.hasOwnProperty.call(body, "avatarUrl");
+    const hasStatus = Object.prototype.hasOwnProperty.call(body, "status");
+
+    // Doctors can only update their own availability status or profile picture.
     if (userRole !== "admin") {
-      if (userDoctorId && userDoctorId !== body.doctorId) {
+      if (userDoctorId && userDoctorId !== doctorId) {
         return NextResponse.json(
           { error: "Forbidden", code: "FORBIDDEN" },
           { status: 403, headers: { "Cache-Control": "no-store" } }
         );
       }
-      const status = body.status as DoctorStatus;
-      if (!["active", "break", "offline"].includes(status)) {
+      if (!hasAvatar && !hasStatus) {
         return NextResponse.json(
-          { error: "Valid status is required.", code: "VALIDATION_ERROR" },
+          { error: "Provide status or avatarUrl to update.", code: "VALIDATION_ERROR" },
           { status: 400, headers: { "Cache-Control": "no-store" } }
         );
       }
-      await updateDoctorStatus(body.doctorId, status);
+      if (hasAvatar) {
+        const rawAvatar = body.avatarUrl;
+        const isValidAvatar =
+          rawAvatar === null ||
+          (typeof rawAvatar === "string" &&
+            rawAvatar.length <= 600_000 &&
+            /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(rawAvatar));
+        if (!isValidAvatar) {
+          return NextResponse.json(
+            { error: "Invalid profile image format or size.", code: "VALIDATION_ERROR" },
+            { status: 400, headers: { "Cache-Control": "no-store" } }
+          );
+        }
+        await updateDoctorAvatar(doctorId, rawAvatar);
+      }
+      if (hasStatus) {
+        const status = body.status as DoctorStatus;
+        if (!["active", "break", "offline"].includes(status)) {
+          return NextResponse.json(
+            { error: "Valid status is required.", code: "VALIDATION_ERROR" },
+            { status: 400, headers: { "Cache-Control": "no-store" } }
+          );
+        }
+        await updateDoctorStatus(doctorId, status);
+      }
       return NextResponse.json(
         { ok: true },
         { headers: { "Cache-Control": "no-store" } }
       );
     }
 
-    await updateDoctorDetails(body.doctorId, {
-      status: body.status as DoctorStatus | undefined,
-      cabin: typeof body.cabin === "string" ? body.cabin : undefined,
-      name: typeof body.name === "string" ? body.name : undefined,
-      specialty: typeof body.specialty === "string" ? body.specialty : undefined,
-      departmentId: typeof body.departmentId === "string" ? body.departmentId : undefined,
-      prefix: body.prefix !== undefined ? body.prefix : undefined,
-      avgConsultMin:
-        body.avgConsultMin !== undefined ? Number(body.avgConsultMin) : undefined,
-    });
+    if (hasAvatar) {
+      const rawAvatar = body.avatarUrl;
+      const isValidAvatar =
+        rawAvatar === null ||
+        (typeof rawAvatar === "string" &&
+          rawAvatar.length <= 600_000 &&
+          /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(rawAvatar));
+      if (!isValidAvatar) {
+        return NextResponse.json(
+          { error: "Invalid profile image format or size.", code: "VALIDATION_ERROR" },
+          { status: 400, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      await updateDoctorAvatar(doctorId, rawAvatar);
+    }
+
+    const hasDetails =
+      hasStatus ||
+      typeof body.cabin === "string" ||
+      typeof body.name === "string" ||
+      typeof body.specialty === "string" ||
+      typeof body.departmentId === "string" ||
+      body.prefix !== undefined ||
+      body.avgConsultMin !== undefined;
+
+    if (hasDetails) {
+      await updateDoctorDetails(doctorId, {
+        status: body.status as DoctorStatus | undefined,
+        cabin: typeof body.cabin === "string" ? body.cabin : undefined,
+        name: typeof body.name === "string" ? body.name : undefined,
+        specialty: typeof body.specialty === "string" ? body.specialty : undefined,
+        departmentId: typeof body.departmentId === "string" ? body.departmentId : undefined,
+        prefix: body.prefix !== undefined ? body.prefix : undefined,
+        avgConsultMin:
+          body.avgConsultMin !== undefined ? Number(body.avgConsultMin) : undefined,
+      });
+    } else if (!hasAvatar) {
+      return NextResponse.json(
+        { error: "No valid fields provided to update.", code: "VALIDATION_ERROR" },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
     return NextResponse.json(
       { ok: true },
       { headers: { "Cache-Control": "no-store" } }

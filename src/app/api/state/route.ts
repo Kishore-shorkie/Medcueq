@@ -20,6 +20,8 @@ function redactTokenForPublic(t: Token): Token {
     opNumber: null,
     reason: null,
     note: null,
+    urgencyNote: null,
+    requestedPriority: null,
   };
 }
 

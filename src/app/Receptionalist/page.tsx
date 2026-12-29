@@ -36,7 +36,7 @@ import { deriveDoctorPrefix } from "@/lib/utils";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
-import type { Token, TokenPriority, TokenStatus } from "@/lib/types";
+import type { PriorityRequestStatus, Token, TokenPriority, TokenStatus } from "@/lib/types";
 
 type ConsoleTab = "overview" | "live" | "completed" | "patients";
 
@@ -60,6 +60,9 @@ interface ConsoleRow {
   doctorName: string;
   cabin: string;
   priority: TokenPriority;
+  requestedPriority?: TokenPriority | null;
+  urgencyNote?: string | null;
+  priorityStatus?: PriorityRequestStatus;
   status: TokenStatus;
   completedAtLabel?: string;
 }
@@ -238,16 +241,27 @@ function getStatusPill(row: ConsoleRow) {
       className: "bg-[#f1f5f9] text-[#475569]",
     };
   }
+  if (row.status === "waiting" && row.priorityStatus === "pending") {
+    return row.requestedPriority === "emergency"
+      ? {
+          label: "Verify Emergency",
+          className: "bg-[#FFE4E6] text-[#BE123C] border border-[#FECDD3]",
+        }
+      : {
+          label: "Verify Priority",
+          className: "bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]",
+        };
+  }
   if (row.priority === "emergency") {
     return {
       label: "Emergency",
-      className: "bg-[#fee2e2] text-[#b91c1c]",
+      className: "bg-[#FEE2E2] text-[#B91C1C]",
     };
   }
   if (row.priority === "priority") {
     return {
-      label: "Priority",
-      className: "bg-[#e3f0ff] text-[#0e74e8]",
+      label: "High Priority",
+      className: "bg-[#FEF3C7] text-[#92400E]",
     };
   }
   return {
@@ -396,6 +410,9 @@ export default function ConsolePage() {
         doctorName: t.doctorName || "Assigned Doctor",
         cabin: t.cabin || "",
         priority: t.priority,
+        requestedPriority: t.requestedPriority ?? null,
+        urgencyNote: t.urgencyNote ?? null,
+        priorityStatus: t.priorityStatus ?? "none",
         status: t.status,
       }));
   }, [isLiveBackend, snapshot, demoActive]);
@@ -414,6 +431,9 @@ export default function ConsolePage() {
         doctorName: t.doctorName || "Assigned Doctor",
         cabin: t.cabin || "",
         priority: t.priority,
+        requestedPriority: t.requestedPriority ?? null,
+        urgencyNote: t.urgencyNote ?? null,
+        priorityStatus: t.priorityStatus ?? "none",
         status: t.status,
         completedAtLabel: t.completedAt
           ? new Date(t.completedAt).toLocaleTimeString([], {
@@ -426,16 +446,32 @@ export default function ConsolePage() {
 
   const filteredLiveRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return liveQueueRows.filter((row) => {
-      const matchesDoc = doctorFilter === "all" || row.doctorId === doctorFilter;
-      const matchesQ =
-        !q ||
-        row.tokenNumber.toLowerCase().includes(q) ||
-        row.patientName.toLowerCase().includes(q) ||
-        row.doctorName.toLowerCase().includes(q);
-      return matchesDoc && matchesQ;
-    });
+    const rowRank = (r: ConsoleRow) => {
+      if (r.priorityStatus === "pending") return 0;
+      if (r.status === "calling" || r.status === "serving") return 1;
+      if (r.status === "waiting" && r.priority === "emergency") return 2;
+      if (r.status === "waiting" && r.priority === "priority") return 3;
+      if (r.status === "waiting") return 4;
+      if (r.status === "hold") return 5;
+      return 6;
+    };
+    return liveQueueRows
+      .filter((row) => {
+        const matchesDoc = doctorFilter === "all" || row.doctorId === doctorFilter;
+        const matchesQ =
+          !q ||
+          row.tokenNumber.toLowerCase().includes(q) ||
+          row.patientName.toLowerCase().includes(q) ||
+          row.doctorName.toLowerCase().includes(q);
+        return matchesDoc && matchesQ;
+      })
+      .sort((a, b) => rowRank(a) - rowRank(b));
   }, [liveQueueRows, doctorFilter, searchQuery]);
+
+  const pendingPriorityRows = useMemo(
+    () => liveQueueRows.filter((row) => row.priorityStatus === "pending"),
+    [liveQueueRows]
+  );
 
   // KPIs matching reference
   const completedCount = isLiveBackend
@@ -589,6 +625,60 @@ export default function ConsolePage() {
       }
     } catch {
       setNotice(`Network error while updating ${row.tokenNumber}.`);
+    } finally {
+      setBusyRowId(null);
+    }
+  };
+
+  const handlePriorityChange = async (
+    row: ConsoleRow,
+    nextPriority: TokenPriority,
+    explicitStatus?: PriorityRequestStatus
+  ) => {
+    setBusyRowId(row.id);
+    setOpenMoreId(null);
+    const resolvedStatus: PriorityRequestStatus =
+      explicitStatus ?? (nextPriority === "normal" ? "none" : "approved");
+    const label =
+      nextPriority === "emergency"
+        ? "Emergency (Severe)"
+        : nextPriority === "priority"
+          ? "High Priority"
+          : "Normal";
+    pushActivity(
+      resolvedStatus === "declined"
+        ? `Declined priority request for ${row.tokenNumber} (${row.patientName}); kept Normal.`
+        : `Updated ${row.tokenNumber} (${row.patientName}) to ${label} — Doctor notified.`
+    );
+
+    try {
+      if (isLiveBackend) {
+        const res = await fetch(`/api/tokens/${row.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "set_priority",
+            priority: nextPriority,
+            priorityStatus: resolvedStatus,
+          }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setNotice(data.error || `Could not update priority for ${row.tokenNumber}.`);
+          return;
+        }
+        await refresh();
+      } else {
+        setDemoActive((prev) =>
+          prev.map((r) =>
+            r.id === row.id
+              ? { ...r, priority: nextPriority, priorityStatus: resolvedStatus }
+              : r
+          )
+        );
+      }
+    } catch {
+      setNotice(`Network error while updating priority for ${row.tokenNumber}.`);
     } finally {
       setBusyRowId(null);
     }
@@ -1424,8 +1514,85 @@ export default function ConsolePage() {
                     </div>
                   </div>
 
+                  {pendingPriorityRows.length > 0 && (
+                    <div className="mb-3 rounded-[14px] border border-[#FECDD3] bg-[#FFF7F7] p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[12px] font-extrabold text-[#9F1239]">
+                          Priority Verification Queue ({pendingPriorityRows.length})
+                        </span>
+                        <span className="text-[11px] font-medium text-[#BE123C]">
+                          Verify urgent patient request before advancing queue
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {pendingPriorityRows.map((row) => {
+                          const isPendingBusy = busyRowId === row.id;
+                          const isEmerg = row.requestedPriority === "emergency";
+                          const detail =
+                            row.urgencyNote ||
+                            (isEmerg ? "Accident / Emergency" : "Aged / Priority Case");
+                          return (
+                            <div
+                              key={`pending-${row.id}`}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#FDE2E7] bg-white px-3 py-2 shadow-2xs"
+                            >
+                              <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                                <span className="rounded-md bg-[#FFF1F2] border border-[#FECDD3] px-2 py-0.5 text-[12px] font-extrabold text-[#9F1239] tabular-nums">
+                                  {row.tokenNumber}
+                                </span>
+                                <span className="text-[13px] font-bold text-[#17365d]">
+                                  {row.patientName}
+                                </span>
+                                <span className="text-[12px] font-medium text-[#5B7493]">
+                                  {row.doctorName} · {row.cabin}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                    isEmerg
+                                      ? "bg-[#FFE4E6] text-[#BE123C]"
+                                      : "bg-[#FEF3C7] text-[#92400E]"
+                                  }`}
+                                >
+                                  {detail}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={isPendingBusy}
+                                  onClick={() =>
+                                    handlePriorityChange(
+                                      row,
+                                      isEmerg ? "emergency" : "priority",
+                                      "approved"
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-[8px] bg-[#13A47B] hover:bg-[#0F8B69] px-3 py-1.5 text-[11.5px] font-bold text-white transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  <span>Approve</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isPendingBusy}
+                                  onClick={() =>
+                                    handlePriorityChange(row, "normal", "declined")
+                                  }
+                                  className="inline-flex items-center rounded-[8px] border border-[#DCEAF7] bg-white hover:bg-[#F4F8FB] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#47627e] transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  Decline
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Table Header */}
-                  <div className="hidden md:grid grid-cols-[72px_1.1fr_1.2fr_105px_215px] items-center border-b border-[#ebf2f6] px-[8px] pb-[8px] text-[10.5px] font-bold tracking-wider text-[#6b8299]">
+                  <div className="hidden md:grid grid-cols-[72px_1.1fr_1.1fr_132px_215px] items-center border-b border-[#ebf2f6] px-[8px] pb-[8px] text-[10.5px] font-bold tracking-wider text-[#6b8299]">
                     <span>TOKEN</span>
                     <span>PATIENT</span>
                     <span>DOCTOR / CABIN</span>
@@ -1458,11 +1625,19 @@ export default function ConsolePage() {
                         const pill = getStatusPill(row);
                         const isCalled = row.status === "calling" || row.status === "serving";
                         const isBusy = busyRowId === row.id;
+                        const rowHighlight =
+                          row.priorityStatus === "pending"
+                            ? "bg-[#FFF9FA]"
+                            : row.priority === "emergency"
+                              ? "bg-[#FFFDFD]"
+                              : row.priority === "priority"
+                                ? "bg-[#FFFDF5]"
+                                : "";
 
                         return (
                           <div
                             key={row.id}
-                            className="relative flex flex-col gap-2.5 px-[8px] py-[10px] md:grid md:grid-cols-[72px_1.1fr_1.2fr_105px_215px] md:items-center"
+                            className={`relative flex flex-col gap-2.5 px-[8px] py-[10px] md:grid md:grid-cols-[72px_1.1fr_1.1fr_132px_215px] md:items-center ${rowHighlight}`}
                           >
                             <span className="text-[14px] font-extrabold text-[#17365d] tabular-nums">
                               {row.tokenNumber}
@@ -1475,6 +1650,19 @@ export default function ConsolePage() {
                               {row.opNumber && (
                                 <span className="inline-block text-[11px] font-semibold text-[var(--text-brand)] tabular-nums">
                                   OP: {row.opNumber}
+                                </span>
+                              )}
+                              {row.priorityStatus === "pending" && (
+                                <span className="block truncate text-[11px] font-semibold text-[#BE123C]">
+                                  {row.urgencyNote ||
+                                    (row.requestedPriority === "emergency"
+                                      ? "Accident / Emergency"
+                                      : "Aged / Priority Case")}
+                                </span>
+                              )}
+                              {row.priorityStatus === "approved" && row.urgencyNote && (
+                                <span className="block truncate text-[11px] font-semibold text-[#0D5B4E]">
+                                  {row.urgencyNote}
                                 </span>
                               )}
                             </div>
@@ -1552,7 +1740,37 @@ export default function ConsolePage() {
                               </button>
 
                               {openMoreId === row.id && (
-                                <div className="absolute right-0 top-[36px] z-30 w-[140px] rounded-[10px] border border-[#dce8f0] bg-[var(--bg-surface)] p-1 shadow-md">
+                                <div className="absolute right-0 top-[36px] z-30 w-[210px] rounded-[10px] border border-[#dce8f0] bg-[var(--bg-surface)] p-1 shadow-md">
+                                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#6b8299]">
+                                    Queue Priority
+                                  </div>
+                                  {(
+                                    [
+                                      { value: "priority", label: "Priority (Aged / Urgent)" },
+                                      { value: "emergency", label: "Emergency (Severe)" },
+                                      { value: "normal", label: "Normal (Routine)" },
+                                    ] as const
+                                  ).map((opt) => (
+                                    <button
+                                      key={opt.value}
+                                      type="button"
+                                      disabled={isBusy || row.priority === opt.value}
+                                      onClick={() => handlePriorityChange(row, opt.value)}
+                                      className={`w-full flex items-center justify-between rounded-[6px] px-2.5 py-1.5 text-start text-[12px] font-semibold cursor-pointer disabled:cursor-default ${
+                                        row.priority === opt.value
+                                          ? "bg-[#EAF4FB] text-[#0E74E8]"
+                                          : opt.value === "emergency"
+                                            ? "text-[#BE123C] hover:bg-[#FFF1F2]"
+                                            : "text-[#17365d] hover:bg-[#f4f8fb]"
+                                      }`}
+                                    >
+                                      <span>{opt.label}</span>
+                                      {row.priority === opt.value && (
+                                        <Check className="h-3 w-3 shrink-0" />
+                                      )}
+                                    </button>
+                                  ))}
+                                  <div className="my-1 border-t border-[#eef4f8]" />
                                   {isCalled ? (
                                     <>
                                       <button
