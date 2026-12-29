@@ -131,6 +131,61 @@ export function deriveDoctorPrefix(
   return match ? match[0] : fallback;
 }
 
+/**
+ * Pick a guaranteed-unique doctor prefix against existing prefixes.
+ * Tries the doctor's initial (e.g. "K"), then 2-letter combos from the name
+ * (e.g. "KI", "KA"), then letter+digit (e.g. "K2"), so two doctors never share "K-001".
+ */
+export function pickUniqueDoctorPrefix(
+  name: string,
+  existingPrefixes: Array<string | null | undefined>,
+  preferred?: string | null
+): string {
+  const taken = new Set(
+    existingPrefixes
+      .map((p) =>
+        (p || "")
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "")
+      )
+      .filter(Boolean)
+  );
+
+  const cleanPreferred = preferred
+    ?.trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 4);
+  if (cleanPreferred && !taken.has(cleanPreferred)) {
+    return cleanPreferred;
+  }
+
+  const letters = name
+    .replace(/^\s*dr\.?\s+/i, "")
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "");
+
+  const first = letters[0] || "D";
+  if (!taken.has(first)) return first;
+
+  for (let i = 1; i < letters.length; i++) {
+    const pair = `${first}${letters[i]}`;
+    if (!taken.has(pair)) return pair;
+  }
+
+  for (let n = 2; n <= 99; n++) {
+    const candidate = `${first}${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+
+  for (const ch of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+    if (!taken.has(ch)) return ch;
+  }
+
+  return `${first}${Date.now().toString().slice(-2)}`;
+}
+
 export function playCallChime(urgent = false) {
   if (typeof window === "undefined") return;
   try {

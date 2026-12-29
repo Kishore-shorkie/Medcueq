@@ -6,6 +6,40 @@ import { requireStaffRole } from "@/lib/requireAuth";
 export const dynamic = "force-dynamic";
 
 /**
+ * GET /api/admin/staff
+ * Returns staff login accounts (no secrets) so the Admin panel displays real emails from PostgreSQL.
+ */
+export async function GET(req: Request) {
+  const authResult = await requireStaffRole(req, ["admin"]);
+  if (authResult.response) return authResult.response;
+
+  try {
+    const accounts = await prisma.user.findMany({
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        doctorId: true,
+      },
+      orderBy: { email: "asc" },
+    });
+    return NextResponse.json(
+      { accounts },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: err instanceof Error ? err.message : "Could not load staff accounts.",
+        code: "INTERNAL_ERROR",
+      },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+}
+
+/**
  * POST /api/admin/staff
  * Creates a real Better Auth staff login (doctor/receptionist/admin) in PostgreSQL.
  */

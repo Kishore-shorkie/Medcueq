@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { emitQueueEvent } from "./events";
+import { pickUniqueDoctorPrefix } from "./utils";
 import { getDayKey, seedHospitalData } from "../../prisma/seed";
 import type {
   Department,
@@ -711,6 +712,71 @@ export async function updateDoctorStatus(doctorId: string, status: DoctorStatus)
   emitQueueEvent({ type: "doctor_updated" });
 }
 
+export async function updateDoctorDetails(
+  doctorId: string,
+  input: {
+    status?: DoctorStatus;
+    cabin?: string;
+    name?: string;
+    specialty?: string;
+    departmentId?: string;
+    prefix?: string | null;
+    avgConsultMin?: number;
+  }
+) {
+  const data: Record<string, unknown> = {};
+  if (input.status && ["active", "break", "offline"].includes(input.status)) {
+    data.status = input.status;
+  }
+  if (typeof input.cabin === "string" && input.cabin.trim()) {
+    data.cabin = input.cabin.trim();
+  }
+  if (typeof input.name === "string" && input.name.trim()) {
+    data.name = input.name.trim();
+  }
+  if (typeof input.specialty === "string" && input.specialty.trim()) {
+    data.specialty = input.specialty.trim();
+  }
+  if (typeof input.departmentId === "string" && input.departmentId.trim()) {
+    data.departmentId = input.departmentId.trim();
+  }
+  if (input.prefix !== undefined) {
+    const clean =
+      typeof input.prefix === "string"
+        ? input.prefix
+            .trim()
+            .toUpperCase()
+            .replace(/[^A-Z0-9]/g, "")
+            .slice(0, 6)
+        : "";
+    data.prefix = clean || null;
+  }
+  if (typeof input.avgConsultMin === "number" && Number.isFinite(input.avgConsultMin)) {
+    data.avgConsultMin = Math.max(1, Math.min(120, Math.round(input.avgConsultMin)));
+  }
+  if (Object.keys(data).length === 0) {
+    throw new Error("No valid fields provided to update");
+  }
+  await prisma.doctor.update({
+    where: { id: doctorId },
+    data,
+  });
+  emitQueueEvent({ type: "doctor_updated" });
+}
+
+export async function deleteDoctor(doctorId: string) {
+  await prisma.$transaction([
+    prisma.user.updateMany({
+      where: { doctorId },
+      data: { doctorId: null },
+    }),
+    prisma.doctor.delete({
+      where: { id: doctorId },
+    }),
+  ]);
+  emitQueueEvent({ type: "doctor_updated" });
+}
+
 export async function addDepartment(input: {
   code: string;
   name: string;
@@ -752,11 +818,17 @@ export async function addDoctor(input: {
   if (!input.name.trim() || !input.departmentId || !input.cabin.trim()) {
     throw new Error("Doctor name, department, and cabin are required");
   }
-  const cleanPrefix = input.prefix
-    ?.trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "")
-    .slice(0, 6) || null;
+  const existingDocs = await prisma.doctor.findMany({
+    select: { name: true, prefix: true },
+  });
+  const existingPrefixes = existingDocs.map((d) =>
+    d.prefix ? d.prefix : pickUniqueDoctorPrefix(d.name, [])
+  );
+  const cleanPrefix = pickUniqueDoctorPrefix(
+    input.name,
+    existingPrefixes,
+    input.prefix
+  );
   const created = await prisma.doctor.create({
     data: {
       name: input.name.trim(),
