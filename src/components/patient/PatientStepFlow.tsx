@@ -858,8 +858,8 @@ export function PatientStepFlow() {
 
               {/* Bottom: Token Badge (left) + Heading & Mint Teal Track pill (right) + Get Your Token + Clinic Details */}
               <div className="shrink-0 flex flex-col items-center px-[18px] pt-[12px]">
-                <div className="flex w-full items-center justify-center gap-3">
-                  <div className="shrink-0 scale-105">
+                <div className="flex w-full items-center justify-center gap-3.5">
+                  <div className="shrink-0">
                     <TokenStarBadge />
                   </div>
 
@@ -870,9 +870,9 @@ export function PatientStepFlow() {
                         setIssuedTokenNumber(savedToken);
                         goToStep("live");
                       }}
-                      className="flex min-w-0 flex-1 flex-col items-start gap-[5px] text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl py-0.5"
+                      className="flex flex-col items-center gap-[5px] text-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl py-0.5"
                     >
-                      <span className="text-[15.5px] font-bold text-[var(--text-primary)] leading-tight">
+                      <span className="text-[15px] font-bold text-[var(--text-primary)] leading-tight">
                         Resume token?
                       </span>
                       <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#79cfb9] bg-[#e5f5f0] px-3.5 text-[12px] font-bold text-[#0f5d48] shadow-xs transition-colors hover:bg-[#d5f0e8] whitespace-nowrap">
@@ -883,9 +883,9 @@ export function PatientStepFlow() {
                   ) : (
                     <Link
                       href="/track"
-                      className="flex min-w-0 flex-1 flex-col items-start gap-[5px] text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl py-0.5"
+                      className="flex flex-col items-center gap-[5px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] rounded-xl py-0.5"
                     >
-                      <span className="text-[15.5px] font-bold text-[var(--text-primary)] leading-tight">
+                      <span className="text-[15px] font-bold text-[var(--text-primary)] leading-tight">
                         Already have a token?
                       </span>
                       <span className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-[#79cfb9] bg-[#e5f5f0] px-3.5 text-[12px] font-bold text-[#0f5d48] shadow-xs transition-colors hover:bg-[#d5f0e8] whitespace-nowrap">
