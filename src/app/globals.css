@@ -216,7 +216,103 @@
   animation: pulseSoft 1.8s ease-in-out infinite;
 }
 
+/* Official MedcueQ — The Logo Assembly (~1.5s, pixel-exact transparent layers) */
+@keyframes medcueqCrossReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes medcueqMqWipe {
+  0% {
+    opacity: 0.25;
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
+@keyframes medcueqTokenArrive {
+  0% {
+    opacity: 0;
+    transform: translate3d(14px, 12px, 0) rotate(-4deg) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+.medcueq-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ffffff;
+  opacity: 1;
+  transition: opacity 520ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  pointer-events: auto;
+}
+
+.medcueq-splash--exiting {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html.splash-skip .medcueq-splash {
+  display: none !important;
+}
+
+.medcueq-splash__stage {
+  position: relative;
+  width: min(46vw, 190px);
+  aspect-ratio: 1312 / 1199;
+  max-height: 40dvh;
+}
+
+.medcueq-splash__layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.medcueq-splash__cross {
+  animation: medcueqCrossReveal 580ms cubic-bezier(0.25, 0.1, 0.25, 1) 80ms both;
+}
+
+.medcueq-splash__mq {
+  animation: medcueqMqWipe 860ms cubic-bezier(0.25, 0.1, 0.25, 1) 380ms both;
+}
+
+.medcueq-splash__token {
+  transform-origin: 82% 70%;
+  animation: medcueqTokenArrive 740ms cubic-bezier(0.32, 0.72, 0, 1) 960ms both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .medcueq-splash {
+    transition-duration: 0.01ms;
+  }
+  .medcueq-splash__layer {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+  }
   .animate-live-dot {
     animation: none;
   }
