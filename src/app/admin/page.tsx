@@ -63,7 +63,6 @@ import { PortalToast } from "@/components/portal/PortalToast";
 import { StaffAvatar } from "@/components/portal/StaffAvatar";
 import type { DoctorStatus, Token } from "@/lib/types";
 import {
-  ADMIN_CREDENTIALS,
   DEFAULT_CLINIC_BOOKING_STATUS,
   DEFAULT_PATIENT_REPORTS,
   DEFAULT_PORTAL_DOCTORS,
@@ -214,6 +213,12 @@ export default function AdminDashboardPage() {
   const [addDeptError, setAddDeptError] = useState<string | null>(null);
   const [addDeptSubmitting, setAddDeptSubmitting] = useState(false);
 
+  // Add Cabin Modal State
+  const [addCabinOpen, setAddCabinOpen] = useState(false);
+  const [addCabinTarget, setAddCabinTarget] = useState<"add" | "edit">("add");
+  const [newCabinName, setNewCabinName] = useState("");
+  const [addCabinError, setAddCabinError] = useState<string | null>(null);
+
   // Remove Doctor & Reset Queue Confirmations
   const [deleteTargetDoc, setDeleteTargetDoc] = useState<PortalDoctorAccount | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
@@ -319,6 +324,8 @@ export default function AdminDashboardPage() {
       } else if (editDocDeptOpen || editDocCabinOpen) {
         setEditDocDeptOpen(false);
         setEditDocCabinOpen(false);
+      } else if (addCabinOpen) {
+        setAddCabinOpen(false);
       } else if (addDeptOpen) {
         setAddDeptOpen(false);
       } else if (addDoctorOpen) {
@@ -342,6 +349,7 @@ export default function AdminDashboardPage() {
     modalCabinOpen,
     editDocDeptOpen,
     editDocCabinOpen,
+    addCabinOpen,
     addDeptOpen,
     addDoctorOpen,
     editingDoc,
@@ -388,7 +396,7 @@ export default function AdminDashboardPage() {
         return;
       }
     } catch {
-      showToast("Network error while saving profile.");
+      showToast("Cannot reach the database right now. Check your internet connection and try again.");
       return;
     }
     showToast("Hospital profile saved.");
@@ -416,7 +424,7 @@ export default function AdminDashboardPage() {
         return;
       }
     } catch {
-      showToast("Network error while updating booking status.");
+      showToast("Cannot reach the database right now. Check your internet connection and try again.");
       return;
     }
     showToast(
@@ -576,7 +584,7 @@ export default function AdminDashboardPage() {
       setNewDocPassword("");
       showToast(`${cleanName} added with login (${cleanEmail}).`);
     } catch {
-      setAddDocError("Network error while creating doctor account.");
+      setAddDocError("Cannot reach the database right now. Check your internet connection and try again.");
     } finally {
       setAddDocSubmitting(false);
     }
@@ -700,6 +708,31 @@ export default function AdminDashboardPage() {
       setAddDeptError("Network error while creating department.");
     } finally {
       setAddDeptSubmitting(false);
+    }
+  };
+
+  const handleDeleteDepartment = async (deptId: string, deptName: string) => {
+    try {
+      const res = await fetch(
+        `/api/departments?departmentId=${encodeURIComponent(deptId)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || `Could not remove "${deptName}".`);
+        return;
+      }
+      await refresh();
+      const remaining = (snapshot?.departments || []).filter((d) => d.id !== deptId);
+      if (newDocDepartmentId === deptId) {
+        setNewDocDepartmentId(remaining[0]?.id || "");
+      }
+      if (editDocDeptId === deptId) {
+        setEditDocDeptId(remaining[0]?.id || "");
+      }
+      showToast(`Department "${deptName}" removed.`);
+    } catch {
+      showToast("Cannot reach the database right now. Check your internet connection and try again.");
     }
   };
 
@@ -838,7 +871,7 @@ export default function AdminDashboardPage() {
         if (!hay.includes(q)) return false;
       }
       if (reportMode === "daily") {
-        return row.dateIso === todayIso;
+        return row.dateIso === (fromDate || todayIso);
       }
       if (reportMode === "monthly") {
         return row.dateIso.startsWith(monthPrefix);
@@ -872,11 +905,16 @@ export default function AdminDashboardPage() {
 
   const reportPeriodLabel =
     reportMode === "daily"
-      ? `Daily (${new Date().toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })})`
+      ? `Daily (${(() => {
+          const parsed = new Date(`${fromDate || getLocalDateIso()}T00:00:00`);
+          return Number.isNaN(parsed.getTime())
+            ? fromDate
+            : parsed.toLocaleDateString("en-GB", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              });
+        })()})`
       : reportMode === "monthly"
         ? `Monthly (${new Date().toLocaleDateString("en-GB", {
             month: "short",
@@ -894,8 +932,7 @@ export default function AdminDashboardPage() {
       <div
         className="min-h-dvh w-full text-[var(--text-primary)] flex items-center justify-center p-4"
         style={{
-          backgroundImage:
-            "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(235,248,247,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
+          backgroundImage: "url('/images/mint-healthcare-bg-desktop.webp')",
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
@@ -905,7 +942,7 @@ export default function AdminDashboardPage() {
             <img
               src="/images/medcueq-logo.png"
               alt="MedcueQ"
-              className="h-[44px] w-auto object-contain"
+              className="h-[52px] w-auto object-contain"
             />
             <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF4FF] text-[var(--text-brand)] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider mt-1">
               <ShieldCheck className="w-3.5 h-3.5" />
@@ -987,10 +1024,9 @@ export default function AdminDashboardPage() {
     <div
       className="min-h-dvh w-full text-[var(--text-primary)] flex overflow-x-hidden"
       style={{
-        backgroundImage:
-          "linear-gradient(135deg, rgba(244,251,252,0.92) 0%, rgba(235,248,247,0.90) 100%), url('/images/mint-healthcare-bg.webp')",
+        backgroundImage: "url('/images/mint-healthcare-bg-desktop.webp')",
         backgroundSize: "cover",
-        backgroundPosition: "center",
+        backgroundPosition: "top right",
       }}
     >
       {/* Left Sidebar */}
@@ -1001,7 +1037,7 @@ export default function AdminDashboardPage() {
             <img
               src="/images/medcueq-logo.png"
               alt="MedcueQ"
-              className="h-[38px] w-auto object-contain"
+              className="h-[48px] w-auto object-contain"
             />
             <p className="text-[11px] font-semibold text-[#4B6B8F] mt-0.5 ps-1">
               Admin Portal
@@ -1071,24 +1107,23 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={handleAdminLogout}
-              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#F5FAFF] border border-[#DCEAF7] hover:bg-[#FFF1F2] hover:border-[#FECDD3] transition-colors cursor-pointer"
+              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#FFF1F2] border border-[#FECDD3] text-[#BE123C] hover:bg-[#FFE4E6] hover:border-[#FDA4AF] transition-colors text-start cursor-pointer shadow-2xs"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-6 h-6 rounded-full bg-[#E1EEFF] text-[var(--text-brand)] flex items-center justify-center shrink-0">
-                  <User className="w-3.5 h-3.5" />
+                <div className="w-6 h-6 rounded-full bg-[#FFE4E6] text-[#BE123C] flex items-center justify-center shrink-0">
+                  <LogOut className="w-3.5 h-3.5" />
                 </div>
-                <span className="text-[12px] font-semibold text-[var(--text-primary)] truncate">
-                  Admin · Sign Out
+                <span className="text-[12.5px] font-bold text-[#BE123C]">
+                  Sign Out
                 </span>
               </div>
-              <LogOut className="w-3.5 h-3.5 text-[#5B7493] shrink-0" />
             </button>
           </div>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 px-4 sm:px-5 xl:px-7 py-4 flex flex-col gap-4">
+      <main className="flex-1 min-w-0 px-4 sm:px-5 xl:px-7 py-6 flex flex-col gap-6">
         {/* Tablet Portrait & Mobile Navigation Pill Bar (< md) */}
         <nav
           aria-label="Admin mobile navigation"
@@ -1132,10 +1167,29 @@ export default function AdminDashboardPage() {
         </nav>
 
         {/* Top Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#D7ECFF] to-[#BFEFE4] border-2 border-white shadow-sm flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5 text-[var(--text-brand)]" />
+        <header className="flex flex-wrap items-center justify-between gap-4 py-1.5">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#D7ECFF] to-[#BFEFE4] border-2 border-white shadow-sm flex items-center justify-center shrink-0 overflow-hidden">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={activeTab}
+                  initial={prefersReduced ? false : { opacity: 0, scale: 0.75 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.75 }}
+                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex items-center justify-center text-[var(--text-brand)]"
+                >
+                  {activeTab === "reports" ? (
+                    <FileText className="w-5 h-5" />
+                  ) : activeTab === "display" ? (
+                    <MonitorPlay className="w-5 h-5" />
+                  ) : activeTab === "system" ? (
+                    <SlidersHorizontal className="w-5 h-5" />
+                  ) : (
+                    <Stethoscope className="w-5 h-5" />
+                  )}
+                </motion.span>
+              </AnimatePresence>
             </div>
             <div className="min-w-0">
               <h1 className="text-[23px] font-extrabold text-[var(--text-primary)] tracking-tight leading-tight">
@@ -1159,10 +1213,26 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3 py-1.5 shadow-sm text-[12.5px] font-semibold text-[var(--text-primary)]">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex items-center rounded-full bg-white/95 border border-[#DCEAF7] px-2.5 py-1.5 shadow-sm">
               <ConnectionStatusPill connected={connected || !isLiveBackend} />
-              <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
+            </div>
+
+            <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3.5 py-1.5 shadow-sm text-[12.5px] font-semibold">
+              <Clock className="w-3.5 h-3.5 text-[var(--text-brand)] shrink-0" />
+              {liveNow && (
+                <>
+                  <span className="tabular-nums text-[var(--text-brand)] font-bold min-w-[82px]">
+                    {liveNow.toLocaleTimeString("en-US", {
+                      timeZone: "Asia/Kolkata",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      second: "2-digit",
+                    })}
+                  </span>
+                  <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
+                </>
+              )}
               <span className="tabular-nums text-[#355273]">
                 {(liveNow ?? getInternetClientNow()).toLocaleDateString("en-GB", {
                   timeZone: "Asia/Kolkata",
@@ -1171,22 +1241,17 @@ export default function AdminDashboardPage() {
                   year: "numeric",
                 })}
               </span>
-              {liveNow && (
-                <>
-                  <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
-                  <span className="tabular-nums text-[var(--text-primary)] font-bold min-w-[82px] text-center">
-                    {liveNow.toLocaleTimeString("en-US", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      second: "2-digit",
-                    })}
-                  </span>
-                </>
-              )}
             </div>
           </div>
         </header>
 
+        <motion.div
+          key={activeTab}
+          initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="flex-1 flex flex-col gap-4 min-h-0"
+        >
         {activeTab === "display" ? (
           /* Embedded TV Display Preview (full 16:9 scaled, zero scrollbars) */
           <section className="flex-1 flex flex-col gap-3">
@@ -1285,13 +1350,14 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div className="flex justify-end pt-1">
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={prefersReduced ? undefined : { scale: 0.97 }}
                     onClick={handleSaveProfile}
                     className="min-h-[40px] rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] px-5 text-[13px] font-bold shadow-[0_6px_16px_rgba(14,116,232,0.2)] transition-colors cursor-pointer"
                   >
                     Save Profile
-                  </button>
+                  </motion.button>
                 </div>
               </div>
 
@@ -1478,13 +1544,14 @@ export default function AdminDashboardPage() {
                         <p className="text-[12px] text-[#5B7493]">
                           When closed, the <strong>Get Your Token</strong> button is paused on the patient app.
                         </p>
-                        <button
+                        <motion.button
                           type="button"
+                          whileTap={prefersReduced ? undefined : { scale: 0.97 }}
                           onClick={() => handleSaveClosure()}
                           className="min-h-[40px] rounded-xl bg-[#BE123C] hover:bg-[#9F1239] text-white px-5 text-[13px] font-bold shadow-sm transition-colors cursor-pointer"
                         >
                           Save Closure Status
-                        </button>
+                        </motion.button>
                       </div>
                     </div>
                   </div>
@@ -1546,234 +1613,372 @@ export default function AdminDashboardPage() {
             </div>
           </section>
         ) : activeTab === "reports" ? (
-          /* Dedicated Reports Tab */
-          <section className="flex-1 flex flex-col gap-4">
-            {/* Filter & Export Controls */}
-            <div className="rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-[17px] font-extrabold text-[var(--text-primary)]">
-                    Export Patient Reports
-                  </h2>
-                  <p className="text-[12.5px] text-[#5B7493]">
-                    Choose Daily, Monthly, or a Custom Date Range and download as PDF or Excel.
-                  </p>
-                </div>
+          /* Dedicated Reports Tab — Combined Doctor visual shell + Admin sortable table & filters */
+          (() => {
+            const activeMonthPrefix = getLocalMonthPrefix();
+            const monthStart = new Date(`${activeMonthPrefix}-01T00:00:00`);
+            const yearNum = monthStart.getFullYear();
+            const monthIdx = monthStart.getMonth();
+            const daysInMonth = new Date(yearNum, monthIdx + 1, 0).getDate();
+            const firstWeekday = (monthStart.getDay() + 6) % 7;
+            const visitedDates = new Set(
+              liveReportRows
+                .filter((row) =>
+                  reportDoctorFilter === "all" ? true : row.doctorName === reportDoctorFilter
+                )
+                .map((row) => row.dateIso)
+            );
+            const avgWait =
+              filteredReportRows.length > 0
+                ? Math.round(
+                    filteredReportRows.reduce((sum, r) => sum + (Number(r.waitMin) || 0), 0) /
+                      filteredReportRows.length
+                  )
+                : 0;
+            const completedCount = filteredReportRows.filter((r) =>
+              r.status.toLowerCase().includes("complet")
+            ).length;
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      downloadExcelReport(
-                        `medcueq-patients-${reportMode}`,
-                        `MedcueQ Patient Report — ${reportPeriodLabel}`,
-                        filteredReportRows
-                      );
-                      showToast("Excel report (.xls) downloaded.");
+            return (
+              <section className="flex-1 flex flex-col gap-4">
+                {/* Gradient Hero Header + Filter Strip (no overflow-hidden so Doctor dropdown floats freely) */}
+                <div className="relative z-20 rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_12px_30px_rgba(23,54,93,0.07)]">
+                  <div
+                    className="rounded-t-[19px] px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-white"
+                    style={{
+                      background:
+                        "linear-gradient(100deg, #0A67DB 0%, #0E74E8 54%, #1EC6B6 100%)",
                     }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#13A47B] hover:bg-[#0E8A67] text-[var(--text-on-primary)] px-4 py-2.5 text-[13px] font-bold shadow-sm transition-colors"
                   >
-                    <FileSpreadsheet className="w-4 h-4" />
-                    <span>Download Excel</span>
-                  </button>
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-10 h-10 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                        <FileText className="w-5 h-5 text-white" />
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="text-[19px] font-extrabold tracking-tight text-white">
+                          Patient &amp; Attendance Reports
+                        </h2>
+                        <p className="text-[12.5px] text-white/90 font-medium">
+                          Filter across all doctors, jump by calendar date, and export PDF or Excel.
+                        </p>
+                      </div>
+                    </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      downloadPdfReport(
-                        `medcueq-patients-${reportMode}`,
-                        `MedcueQ Patient Report - ${reportPeriodLabel}`,
-                        `${selectedClinic.name} (${selectedClinic.location}) | Records: ${filteredReportRows.length}`,
-                        filteredReportRows
-                      );
-                      showToast("PDF report downloaded.");
-                    }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#10386B] hover:bg-[#0B2B54] text-[var(--text-on-primary)] px-4 py-2.5 text-[13px] font-bold shadow-sm transition-colors"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>Download PDF</span>
-                  </button>
-                </div>
-              </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          downloadExcelReport(
+                            `medcueq-patients-${reportMode}`,
+                            `MedcueQ Patient Report — ${reportPeriodLabel}`,
+                            filteredReportRows
+                          );
+                          showToast("Excel report (.xls) downloaded.");
+                        }}
+                        className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-[#0D5B4E] hover:bg-[#0A4A3F] text-white px-4 py-2 text-[13px] font-bold shadow-sm transition-colors cursor-pointer"
+                      >
+                        <FileSpreadsheet className="w-4 h-4" />
+                        <span>Export Excel</span>
+                      </button>
 
-              {/* Mobile Filter Sheet Trigger */}
-              <div className="flex md:hidden pt-2 border-t border-[#E8F1FA]">
-                <button
-                  type="button"
-                  onClick={() => setMobileFiltersOpen(true)}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-4 text-[13px] font-bold text-[var(--text-primary)] cursor-pointer"
-                >
-                  <SlidersHorizontal aria-hidden="true" className="w-4 h-4 text-[var(--text-brand)]" />
-                  <span>Filter Reports ({filteredReportRows.length})</span>
-                </button>
-              </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          downloadPdfReport(
+                            `medcueq-patients-${reportMode}`,
+                            `MedcueQ Patient Report - ${reportPeriodLabel}`,
+                            `${selectedClinic.name} (${selectedClinic.location}) | Records: ${filteredReportRows.length}`,
+                            filteredReportRows
+                          );
+                          showToast("PDF report downloaded.");
+                        }}
+                        className="inline-flex items-center gap-2 rounded-xl border border-white/40 bg-white/95 hover:bg-white text-[#0A67DB] px-4 py-2 text-[13px] font-bold shadow-xs transition-colors cursor-pointer"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>Export PDF</span>
+                      </button>
+                    </div>
+                  </div>
 
-              <div className="hidden md:grid grid-cols-4 gap-3 pt-2 border-t border-[#E8F1FA]">
-                <div>
-                  <span className="block text-[11.5px] font-bold text-[#5B7493] mb-1">
-                    Report Period
-                  </span>
-                  <div className="relative inline-flex w-full rounded-xl bg-[#F4F9FF] border border-[#DCEAF7] p-1">
-                    {(["daily", "monthly", "custom"] as const).map((m) => {
-                      const active = reportMode === m;
-                      return (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => setReportMode(m)}
-                          className={`relative flex-1 py-1.5 rounded-lg text-[12px] font-bold capitalize transition-colors cursor-pointer ${
-                            active
-                              ? "text-[var(--text-on-primary)]"
-                              : "text-[#476485] hover:text-[var(--text-primary)]"
-                          }`}
-                        >
-                          {active && (
-                            <motion.span
-                              layoutId="admin-report-mode-pill"
-                              transition={
-                                prefersReduced
-                                  ? { duration: 0 }
-                                  : { type: "spring", stiffness: 440, damping: 36, mass: 0.75 }
+                  {/* Mobile Filter Sheet Trigger */}
+                  <div className="flex md:hidden rounded-b-[19px] px-4 py-3 bg-[#F6FAFE] border-t border-[#DCEAF7]">
+                    <button
+                      type="button"
+                      onClick={() => setMobileFiltersOpen(true)}
+                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#DCEAF7] bg-white px-4 text-[13px] font-bold text-[var(--text-primary)] cursor-pointer shadow-2xs"
+                    >
+                      <SlidersHorizontal aria-hidden="true" className="w-4 h-4 text-[var(--text-brand)]" />
+                      <span>Filter Reports ({filteredReportRows.length})</span>
+                    </button>
+                  </div>
+
+                  {/* Desktop Filter Strip */}
+                  <div className="hidden md:flex rounded-b-[19px] flex-wrap items-end justify-between gap-3 px-5 py-3 bg-[#F6FAFE] border-t border-[#DCEAF7]">
+                    <div className="relative inline-flex rounded-xl bg-white border border-[#DCEAF7] p-1 gap-1 shadow-2xs">
+                      {(
+                        [
+                          { key: "daily", label: "Daily" },
+                          { key: "monthly", label: "Monthly" },
+                          { key: "custom", label: "Custom" },
+                        ] as const
+                      ).map((opt) => {
+                        const active = reportMode === opt.key;
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => {
+                              setReportMode(opt.key);
+                              const today = getLocalDateIso();
+                              if (opt.key === "daily") {
+                                setFromDate(today);
+                                setToDate(today);
+                              } else if (opt.key === "monthly") {
+                                setFromDate(`${today.slice(0, 7)}-01`);
+                                setToDate(today);
                               }
-                              className="absolute inset-0 rounded-lg bg-[var(--bg-primary)] shadow-[0_4px_12px_rgba(14,116,232,0.22)]"
-                            />
-                          )}
-                          <span className="relative z-10">{m}</span>
+                            }}
+                            className={`relative rounded-lg px-3.5 py-1.5 text-[12.5px] font-bold transition-colors cursor-pointer ${
+                              active
+                                ? "text-[#0D5B4E]"
+                                : "text-[#476485] hover:text-[var(--text-primary)]"
+                            }`}
+                          >
+                            {active && (
+                              <motion.span
+                                layoutId="admin-report-mode-pill"
+                                transition={
+                                  prefersReduced
+                                    ? { duration: 0 }
+                                    : { type: "spring", stiffness: 440, damping: 36, mass: 0.75 }
+                                }
+                                className="absolute inset-0 rounded-lg bg-[#E7F8F3] border border-[#BDECE2] shadow-2xs"
+                              />
+                            )}
+                            <span className="relative z-10">{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-end gap-2.5">
+                      <div className="relative w-52">
+                        <span className="block text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#5B7493] mb-1">
+                          Doctor
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setReportDoctorMenuOpen((o) => !o)}
+                          aria-expanded={reportDoctorMenuOpen}
+                          className="w-full h-[36px] flex items-center justify-between gap-2 rounded-xl border border-[#DCEAF7] bg-white hover:bg-[#F0F7FF] px-3 text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
+                        >
+                          <span className="truncate">
+                            {reportDoctorFilter === "all"
+                              ? "All Doctors"
+                              : (() => {
+                                  const found = doctors.find((d) => d.name === reportDoctorFilter);
+                                  return found ? `${found.name} (${found.cabin})` : reportDoctorFilter;
+                                })()}
+                          </span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 text-[#5B7493] shrink-0 transition-transform duration-150 ${
+                              reportDoctorMenuOpen ? "rotate-180" : ""
+                            }`}
+                          />
                         </button>
-                      );
-                    })}
+
+                        <AnimatePresence>
+                          {reportDoctorMenuOpen && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-30"
+                                onClick={() => setReportDoctorMenuOpen(false)}
+                                aria-hidden="true"
+                              />
+                              <motion.div
+                                initial={prefersReduced ? false : { opacity: 0, y: -4, scale: 0.98 }}
+                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.98 }}
+                                transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                                className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-2xl overflow-hidden bg-white/95 backdrop-blur-xl border border-[#DCEAF7] shadow-[0_14px_32px_rgba(13,35,64,0.16)] p-2"
+                              >
+                                <div className="max-h-48 overflow-y-auto space-y-0.5 no-scrollbar">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setReportDoctorFilter("all");
+                                      setReportDoctorMenuOpen(false);
+                                    }}
+                                    className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold cursor-pointer ${
+                                      reportDoctorFilter === "all"
+                                        ? "bg-[#EAF4FF] text-[var(--text-brand)]"
+                                        : "text-[#2E4D70] hover:bg-[#F3F8FE]"
+                                    }`}
+                                  >
+                                    <span>All Doctors</span>
+                                    {reportDoctorFilter === "all" && (
+                                      <Check className="w-3.5 h-3.5 shrink-0" />
+                                    )}
+                                  </button>
+                                  {doctors.map((d) => {
+                                    const selected = reportDoctorFilter === d.name;
+                                    return (
+                                      <button
+                                        key={`rep-doc-${d.id}`}
+                                        type="button"
+                                        onClick={() => {
+                                          setReportDoctorFilter(d.name);
+                                          setReportDoctorMenuOpen(false);
+                                        }}
+                                        className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold cursor-pointer ${
+                                          selected
+                                            ? "bg-[#EAF4FF] text-[var(--text-brand)]"
+                                            : "text-[#2E4D70] hover:bg-[#F3F8FE]"
+                                        }`}
+                                      >
+                                        <span className="truncate">
+                                          {d.name}{" "}
+                                          <span className="text-[11px] opacity-70">({d.cabin})</span>
+                                        </span>
+                                        {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </motion.div>
+                            </>
+                          )}
+                        </AnimatePresence>
+                      </div>
+
+                      <label className="block">
+                        <span className="block text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#5B7493] mb-1">
+                          From
+                        </span>
+                        <input
+                          type="date"
+                          disabled={reportMode !== "custom"}
+                          value={fromDate}
+                          onChange={(e) => setFromDate(e.target.value)}
+                          className="h-[36px] rounded-xl border border-[#DCEAF7] bg-white px-2.5 text-[12.5px] font-semibold text-[var(--text-primary)] disabled:opacity-50"
+                        />
+                      </label>
+
+                      <label className="block">
+                        <span className="block text-[10.5px] font-bold uppercase tracking-[0.04em] text-[#5B7493] mb-1">
+                          To
+                        </span>
+                        <input
+                          type="date"
+                          disabled={reportMode !== "custom"}
+                          value={toDate}
+                          onChange={(e) => setToDate(e.target.value)}
+                          className="h-[36px] rounded-xl border border-[#DCEAF7] bg-white px-2.5 text-[12.5px] font-semibold text-[var(--text-primary)] disabled:opacity-50"
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
 
-                <div className="relative">
-                  <span className="block text-[11.5px] font-bold text-[#5B7493] mb-1">
-                    Doctor Filter
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setReportDoctorMenuOpen((o) => !o)}
-                    aria-expanded={reportDoctorMenuOpen}
-                    className="w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] hover:bg-[#F0F7FF] px-3 text-[13px] font-semibold text-[var(--text-primary)] transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
-                  >
-                    <span className="truncate">
-                      {reportDoctorFilter === "all"
-                        ? "All Doctors"
-                        : (() => {
-                            const found = doctors.find((d) => d.name === reportDoctorFilter);
-                            return found ? `${found.name} (${found.cabin})` : reportDoctorFilter;
-                          })()}
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-[#5B7493] shrink-0 transition-transform duration-150 ${
-                        reportDoctorMenuOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
+                {/* 2-Column Body: Left Attendance Calendar + Right Summary Banner & Sortable Table */}
+                <div className="grid grid-cols-1 lg:grid-cols-[276px_minmax(0,1fr)] gap-4 flex-1 min-h-0 items-stretch">
+                  {/* Left: Attendance Calendar */}
+                  <div className="self-start rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-[15px] font-extrabold text-[var(--text-primary)]">
+                        Attendance Calendar
+                      </h3>
+                      <span className="text-[12px] font-bold text-[#5B7493] tabular-nums">
+                        {monthStart.toLocaleDateString("en-US", {
+                          month: "long",
+                          year: "numeric",
+                        })}
+                      </span>
+                    </div>
 
-                  <AnimatePresence>
-                    {reportDoctorMenuOpen && (
-                      <>
-                        <div
-                          className="fixed inset-0 z-30"
-                          onClick={() => setReportDoctorMenuOpen(false)}
-                          aria-hidden="true"
-                        />
-                        <motion.div
-                          initial={prefersReduced ? false : { opacity: 0, y: -4, scale: 0.98 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.98 }}
-                          transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-                          className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-2xl overflow-hidden bg-white/95 backdrop-blur-xl border border-[#DCEAF7] shadow-[0_14px_32px_rgba(13,35,64,0.16)] p-2"
-                        >
-                          <div className="max-h-48 overflow-y-auto space-y-0.5 no-scrollbar">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setReportDoctorFilter("all");
-                                setReportDoctorMenuOpen(false);
-                              }}
-                              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold cursor-pointer ${
-                                reportDoctorFilter === "all"
-                                  ? "bg-[#EAF4FF] text-[var(--text-brand)]"
-                                  : "text-[#2E4D70] hover:bg-[#F3F8FE]"
-                              }`}
-                            >
-                              <span>All Doctors</span>
-                              {reportDoctorFilter === "all" && (
-                                <Check className="w-3.5 h-3.5 shrink-0" />
-                              )}
-                            </button>
-                            {doctors.map((d) => {
-                              const selected = reportDoctorFilter === d.name;
-                              return (
-                                <button
-                                  key={`rep-doc-${d.id}`}
-                                  type="button"
-                                  onClick={() => {
-                                    setReportDoctorFilter(d.name);
-                                    setReportDoctorMenuOpen(false);
-                                  }}
-                                  className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold cursor-pointer ${
-                                    selected
-                                      ? "bg-[#EAF4FF] text-[var(--text-brand)]"
-                                      : "text-[#2E4D70] hover:bg-[#F3F8FE]"
-                                  }`}
-                                >
-                                  <span className="truncate">
-                                    {d.name}{" "}
-                                    <span className="text-[11px] opacity-70">({d.cabin})</span>
-                                  </span>
-                                  {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </motion.div>
-                      </>
-                    )}
-                  </AnimatePresence>
-                </div>
+                    <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[#6B8299]">
+                      {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+                        <span key={`${d}-${i}`} className="py-1">
+                          {d}
+                        </span>
+                      ))}
+                      {Array.from({ length: firstWeekday }).map((_, idx) => (
+                        <span key={`empty-${idx}`} />
+                      ))}
+                      {Array.from({ length: daysInMonth }).map((_, idx) => {
+                        const dayNum = idx + 1;
+                        const iso = `${activeMonthPrefix}-${String(dayNum).padStart(2, "0")}`;
+                        const hasVisits = visitedDates.has(iso);
+                        const isSelected = iso >= fromDate && iso <= toDate;
+                        const isToday = iso === getLocalDateIso();
+                        return (
+                          <button
+                            key={iso}
+                            type="button"
+                            onClick={() => {
+                              setReportMode("daily");
+                              setFromDate(iso);
+                              setToDate(iso);
+                            }}
+                            className={`relative w-8 h-8 mx-auto rounded-full flex items-center justify-center text-[12px] font-bold tabular-nums transition-all cursor-pointer ${
+                              isSelected
+                                ? "bg-[var(--bg-primary)] text-white shadow-[0_3px_10px_rgba(14,116,232,0.28)]"
+                                : hasVisits
+                                  ? "bg-[#E7F8F3] text-[#0D5B4E] hover:bg-[#D5F2E9]"
+                                  : "text-[var(--text-primary)] hover:bg-[#F0F7FF]"
+                            } ${!isSelected && isToday ? "ring-1 ring-[#0E74E8]/45" : ""}`}
+                          >
+                            {dayNum}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-                <label className="block">
-                  <span className="block text-[11.5px] font-bold text-[#5B7493] mb-1">
-                    From Date
-                  </span>
-                  <input
-                    type="date"
-                    disabled={reportMode !== "custom"}
-                    value={fromDate}
-                    onChange={(e) => setFromDate(e.target.value)}
-                    className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13px] font-semibold text-[var(--text-primary)] disabled:opacity-50"
-                  />
-                </label>
+                  {/* Right: Mint Summary Banner + Sortable @tanstack/react-table */}
+                  <div className="flex flex-col gap-4 min-w-0 min-h-0">
+                    <div
+                      className="shrink-0 relative overflow-hidden rounded-[20px] border border-[#BDECE2] shadow-[0_8px_22px_rgba(19,164,123,0.08)] p-5 pl-6 flex flex-wrap items-center justify-between gap-4"
+                      style={{
+                        background:
+                          "linear-gradient(100deg, #E1F7F0 0%, #EEF6FF 100%)",
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-[#13A47B] to-[#0E74E8]"
+                      />
+                      <div className="space-y-1 min-w-0">
+                        <span className="inline-flex items-center rounded-full bg-white/80 border border-[#BDECE2] px-2.5 py-0.5 text-[11px] font-bold text-[#0D5B4E]">
+                          {reportPeriodLabel}
+                        </span>
+                        <h3 className="text-[18px] font-extrabold text-[var(--text-primary)] truncate">
+                          {reportDoctorFilter === "all" ? "All Doctors Overview" : reportDoctorFilter}
+                        </h3>
+                        <p className="text-[12.5px] font-medium text-[#476485]">
+                          {filteredReportRows.length} total · {completedCount} completed · Avg wait{" "}
+                          <span className="font-bold text-[var(--text-primary)] tabular-nums">
+                            {avgWait} min
+                          </span>
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-[28px] leading-none font-extrabold text-[var(--text-primary)] tabular-nums">
+                          {filteredReportRows.length}
+                        </p>
+                        <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#0D6B53] mt-1">
+                          Records
+                        </p>
+                      </div>
+                    </div>
 
-                <label className="block">
-                  <span className="block text-[11.5px] font-bold text-[#5B7493] mb-1">
-                    To Date
-                  </span>
-                  <input
-                    type="date"
-                    disabled={reportMode !== "custom"}
-                    value={toDate}
-                    onChange={(e) => setToDate(e.target.value)}
-                    className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 py-2 text-[13px] font-semibold text-[var(--text-primary)] disabled:opacity-50"
-                  />
-                </label>
-              </div>
-            </div>
-
-            {/* Report Table */}
-            <div className="flex-1 rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 overflow-x-auto">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h3 className="text-[15.5px] font-extrabold text-[var(--text-primary)]">
-                    Patient Visit Records ({sortedReportRows.length})
-                  </h3>
-                  <span className="rounded-full bg-[#E8F8F4] text-[#0D6B53] px-3 py-0.5 text-[11.5px] font-bold">
-                    {reportPeriodLabel}
-                  </span>
-                </div>
-                <div className="relative w-full sm:w-64">
+                    {/* Report Table Card */}
+                    <div className="flex-1 rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_10px_26px_rgba(23,54,93,0.05)] p-5 overflow-x-auto">
+                      <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
+                        <h3 className="text-[15.5px] font-extrabold text-[var(--text-primary)]">
+                          Patient Visit Records ({sortedReportRows.length})
+                        </h3>
+                        <div className="relative w-full sm:w-64">
                   <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#7A93AF]" />
                   <input
                     type="search"
@@ -1979,7 +2184,11 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             </div>
-          </section>
+                  </div>
+                </div>
+              </section>
+            );
+          })()
         ) : (
           /* Doctors View */
           <>
@@ -2125,6 +2334,7 @@ export default function AdminDashboardPage() {
 
           </>
         )}
+      </motion.div>
       </main>
 
       {/* Add Doctor Modal (Apple HIG grouped sheet with inline Department & Cabin pickers) */}
@@ -2263,26 +2473,47 @@ export default function AdminDashboardPage() {
                         <div className="max-h-40 overflow-y-auto space-y-0.5 pr-0.5 no-scrollbar">
                           {(snapshot?.departments || []).map((dept) => {
                               const selected = dept.id === newDocDepartmentId;
+                              const assignedCount = (snapshot?.doctors || []).filter(
+                                (d) => d.departmentId === dept.id
+                              ).length;
                               return (
-                                <button
+                                <div
                                   key={dept.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setNewDocDepartmentId(dept.id);
-                                    setModalDeptOpen(false);
-                                  }}
-                                  className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold transition-colors cursor-pointer ${
-                                    selected
-                                      ? "bg-[#EAF4FF] text-[var(--text-brand)]"
-                                      : "text-[#2E4D70] hover:bg-[#F3F8FE]"
-                                  }`}
+                                  className="flex items-center gap-1"
                                 >
-                                  <span className="truncate">
-                                    {dept.name}{" "}
-                                    <span className="text-[11px] opacity-70">({dept.code})</span>
-                                  </span>
-                                  {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
-                                </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setNewDocDepartmentId(dept.id);
+                                      setModalDeptOpen(false);
+                                    }}
+                                    className={`flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold transition-colors cursor-pointer ${
+                                      selected
+                                        ? "bg-[#EAF4FF] text-[var(--text-brand)]"
+                                        : "text-[#2E4D70] hover:bg-[#F3F8FE]"
+                                    }`}
+                                  >
+                                    <span className="truncate">
+                                      {dept.name}{" "}
+                                      <span className="text-[11px] opacity-70">({dept.code})</span>
+                                    </span>
+                                    {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                  </button>
+                                  {assignedCount === 0 && (
+                                    <button
+                                      type="button"
+                                      title={`Delete empty department ${dept.name}`}
+                                      aria-label={`Delete ${dept.name}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDeleteDepartment(dept.id, dept.name);
+                                      }}
+                                      className="shrink-0 w-7 h-7 rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700 flex items-center justify-center transition-colors cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
                               );
                             })}
                           </div>
@@ -2340,66 +2571,61 @@ export default function AdminDashboardPage() {
                             <div className="max-h-36 overflow-y-auto space-y-0.5 pr-0.5 no-scrollbar">
                               {cabinOptions.map((cabin) => {
                                 const selected = cabin.toLowerCase() === newDocCabin.toLowerCase();
+                                const isCustomUnassigned =
+                                  extraCabins.some((c) => c.toLowerCase() === cabin.toLowerCase()) &&
+                                  !doctors.some((d) => d.cabin.toLowerCase() === cabin.toLowerCase());
                                 return (
-                                  <button
-                                    key={`modal-${cabin}`}
-                                    type="button"
-                                    onClick={() => {
-                                      setNewDocCabin(cabin);
-                                      setModalCabinOpen(false);
-                                    }}
-                                    className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold transition-colors cursor-pointer ${
-                                      selected
-                                        ? "bg-[#EAF4FF] text-[var(--text-brand)]"
-                                        : "text-[#2E4D70] hover:bg-[#F3F8FE]"
-                                    }`}
-                                  >
-                                    <span className="truncate">{cabin}</span>
-                                    {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
-                                  </button>
+                                  <div key={`modal-${cabin}`} className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setNewDocCabin(cabin);
+                                        setModalCabinOpen(false);
+                                      }}
+                                      className={`flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold transition-colors cursor-pointer ${
+                                        selected
+                                          ? "bg-[#EAF4FF] text-[var(--text-brand)]"
+                                          : "text-[#2E4D70] hover:bg-[#F3F8FE]"
+                                      }`}
+                                    >
+                                      <span className="truncate">{cabin}</span>
+                                      {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                    </button>
+                                    {isCustomUnassigned && (
+                                      <button
+                                        type="button"
+                                        title={`Remove ${cabin}`}
+                                        aria-label={`Remove ${cabin}`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setExtraCabins((prev) =>
+                                            prev.filter((c) => c.toLowerCase() !== cabin.toLowerCase())
+                                          );
+                                          if (selected) setNewDocCabin("Cabin 1");
+                                        }}
+                                        className="shrink-0 w-7 h-7 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
                                 );
                               })}
                             </div>
-                            <div className="pt-1.5 mt-1 border-t border-[#E8F1FA] flex items-center gap-1.5">
-                              <input
-                                type="text"
-                                value={modalNewCabin}
-                                onChange={(e) => setModalNewCabin(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    const nextCabin = modalNewCabin.trim();
-                                    if (!nextCabin) return;
-                                    setExtraCabins((prev) =>
-                                      prev.some((c) => c.toLowerCase() === nextCabin.toLowerCase())
-                                        ? prev
-                                        : [...prev, nextCabin]
-                                    );
-                                    setNewDocCabin(nextCabin);
-                                    setModalNewCabin("");
-                                    setModalCabinOpen(false);
-                                  }
-                                }}
-                                placeholder="New cabin…"
-                                className="min-w-0 flex-1 rounded-lg border border-[#DCEAF7] bg-[#F8FBFE] px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-primary)] placeholder:text-[#8CA3BD] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
-                              />
+                            <div className="pt-1.5 mt-1 border-t border-[#E8F1FA]">
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const nextCabin = modalNewCabin.trim();
-                                  if (!nextCabin) return;
-                                  setExtraCabins((prev) =>
-                                    prev.some((c) => c.toLowerCase() === nextCabin.toLowerCase())
-                                      ? prev
-                                      : [...prev, nextCabin]
-                                  );
-                                  setNewDocCabin(nextCabin);
-                                  setModalNewCabin("");
                                   setModalCabinOpen(false);
+                                  setNewCabinName("");
+                                  setAddCabinError(null);
+                                  setAddCabinTarget("add");
+                                  setAddCabinOpen(true);
                                 }}
-                                className="shrink-0 rounded-lg bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-white px-2.5 py-1.5 text-[11.5px] font-bold transition-colors cursor-pointer"
+                                className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-bold text-[var(--text-brand)] hover:bg-[#EAF4FF]/70 transition-colors cursor-pointer"
                               >
-                                Add
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add new cabin…</span>
                               </button>
                             </div>
                           </motion.div>
@@ -2831,23 +3057,41 @@ export default function AdminDashboardPage() {
                         <div className="max-h-44 overflow-y-auto space-y-0.5 pr-0.5 no-scrollbar">
                           {(snapshot?.departments || []).map((dept) => {
                             const selected = dept.id === editDocDeptId;
+                            const assignedCount = (snapshot?.doctors || []).filter(
+                              (d) => d.departmentId === dept.id
+                            ).length;
                             return (
-                              <button
-                                key={`edit-dept-${dept.id}`}
-                                type="button"
-                                onClick={() => {
-                                  setEditDocDeptId(dept.id);
-                                  setEditDocDeptOpen(false);
-                                }}
-                                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold cursor-pointer ${
-                                  selected
-                                    ? "bg-[#EAF4FF] text-[var(--text-brand)]"
-                                    : "text-[#2E4D70] hover:bg-[#F3F8FE]"
-                                }`}
-                              >
-                                <span className="truncate">{dept.name} ({dept.code})</span>
-                                {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
-                              </button>
+                              <div key={`edit-dept-${dept.id}`} className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditDocDeptId(dept.id);
+                                    setEditDocDeptOpen(false);
+                                  }}
+                                  className={`flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold cursor-pointer ${
+                                    selected
+                                      ? "bg-[#EAF4FF] text-[var(--text-brand)]"
+                                      : "text-[#2E4D70] hover:bg-[#F3F8FE]"
+                                  }`}
+                                >
+                                  <span className="truncate">{dept.name} ({dept.code})</span>
+                                  {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                </button>
+                                {assignedCount === 0 && (
+                                  <button
+                                    type="button"
+                                    title={`Delete empty department ${dept.name}`}
+                                    aria-label={`Delete ${dept.name}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDeleteDepartment(dept.id, dept.name);
+                                    }}
+                                    className="shrink-0 w-7 h-7 rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700 flex items-center justify-center transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             );
                           })}
                         </div>
@@ -2890,51 +3134,61 @@ export default function AdminDashboardPage() {
                         <div className="max-h-36 overflow-y-auto space-y-0.5 pr-0.5 no-scrollbar">
                           {cabinOptions.map((cabin) => {
                             const selected = cabin.toLowerCase() === editDocCabin.toLowerCase();
+                            const isCustomUnassigned =
+                              extraCabins.some((c) => c.toLowerCase() === cabin.toLowerCase()) &&
+                              !doctors.some((d) => d.cabin.toLowerCase() === cabin.toLowerCase());
                             return (
-                              <button
-                                key={`edit-cab-${cabin}`}
-                                type="button"
-                                onClick={() => {
-                                  setEditDocCabin(cabin);
-                                  setEditDocCabinOpen(false);
-                                }}
-                                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold cursor-pointer ${
-                                  selected
-                                    ? "bg-[#EAF4FF] text-[var(--text-brand)]"
-                                    : "text-[#2E4D70] hover:bg-[#F3F8FE]"
-                                }`}
-                              >
-                                <span className="truncate">{cabin}</span>
-                                {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
-                              </button>
+                              <div key={`edit-cab-${cabin}`} className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditDocCabin(cabin);
+                                    setEditDocCabinOpen(false);
+                                  }}
+                                  className={`flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold cursor-pointer ${
+                                    selected
+                                      ? "bg-[#EAF4FF] text-[var(--text-brand)]"
+                                      : "text-[#2E4D70] hover:bg-[#F3F8FE]"
+                                  }`}
+                                >
+                                  <span className="truncate">{cabin}</span>
+                                  {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                </button>
+                                {isCustomUnassigned && (
+                                  <button
+                                    type="button"
+                                    title={`Remove ${cabin}`}
+                                    aria-label={`Remove ${cabin}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setExtraCabins((prev) =>
+                                        prev.filter((c) => c.toLowerCase() !== cabin.toLowerCase())
+                                      );
+                                      if (selected) setEditDocCabin("Cabin 1");
+                                    }}
+                                    className="shrink-0 w-7 h-7 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             );
                           })}
                         </div>
-                        <div className="pt-1.5 mt-1 border-t border-[#E8F1FA] flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            value={editDocNewCabin}
-                            onChange={(e) => setEditDocNewCabin(e.target.value)}
-                            placeholder="New cabin…"
-                            className="min-w-0 flex-1 rounded-lg border border-[#DCEAF7] bg-[#F8FBFE] px-2.5 py-1.5 text-[12px] font-medium focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30"
-                          />
+                        <div className="pt-1.5 mt-1 border-t border-[#E8F1FA]">
                           <button
                             type="button"
                             onClick={() => {
-                              const next = editDocNewCabin.trim();
-                              if (!next) return;
-                              setExtraCabins((prev) =>
-                                prev.some((c) => c.toLowerCase() === next.toLowerCase())
-                                  ? prev
-                                  : [...prev, next]
-                              );
-                              setEditDocCabin(next);
-                              setEditDocNewCabin("");
                               setEditDocCabinOpen(false);
+                              setNewCabinName("");
+                              setAddCabinError(null);
+                              setAddCabinTarget("edit");
+                              setAddCabinOpen(true);
                             }}
-                            className="shrink-0 rounded-lg bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-white px-2.5 py-1.5 text-[11.5px] font-bold cursor-pointer"
+                            className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-bold text-[var(--text-brand)] hover:bg-[#EAF4FF]/70 transition-colors cursor-pointer"
                           >
-                            Add
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add new cabin…</span>
                           </button>
                         </div>
                       </motion.div>
@@ -2997,77 +3251,196 @@ export default function AdminDashboardPage() {
         )}
       </AnimatePresence>
 
-      {/* Add Department Modal */}
-      {addDeptOpen && (
-        <div className="fixed inset-0 z-[60] bg-[#0D2340]/45 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-[17px] font-extrabold text-[var(--text-primary)]">
-                  New Department
-                </h3>
-                <p className="text-[12px] text-[#5B7493]">
-                  Adds a category patients can filter on the booking screen.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAddDeptOpen(false)}
-                className="w-8 h-8 rounded-lg bg-[#F3F8FE] text-[#355273] flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleAddDepartmentSubmit} className="space-y-3">
-              <div className="grid grid-cols-[1fr_110px] gap-3">
-                <label className="block">
-                  <span className="text-[12px] font-semibold text-[#355273]">Name *</span>
-                  <input
-                    type="text"
-                    required
-                    value={newDeptName}
-                    onChange={(e) => setNewDeptName(e.target.value)}
-                    placeholder="Cardiology"
-                    className="mt-1 w-full min-h-[42px] rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 focus:bg-white"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[12px] font-semibold text-[#355273]">Code *</span>
-                  <input
-                    type="text"
-                    required
-                    value={newDeptCode}
-                    onChange={(e) => setNewDeptCode(e.target.value.toUpperCase().slice(0, 6))}
-                    placeholder="CAR"
-                    className="mt-1 w-full min-h-[42px] rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 text-center text-[13px] font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 focus:bg-white"
-                  />
-                </label>
-              </div>
-              {addDeptError && (
-                <p className="text-[12px] font-semibold text-[#BE123C] bg-[#FFF1F2] border border-[#FECDD3] rounded-xl px-3 py-2">
-                  {addDeptError}
-                </p>
-              )}
-              <div className="flex justify-end gap-2 pt-1">
+      {/* Add Department Modal (Apple HIG animated, never closes on outside tap) */}
+      <AnimatePresence>
+        {addDeptOpen && (
+          <motion.div
+            initial={prefersReduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-[60] bg-[#0B1F3A]/40 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-md rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-[17px] font-extrabold text-[var(--text-primary)] tracking-tight">
+                    New Department
+                  </h3>
+                  <p className="text-[12px] text-[#5B7493]">
+                    Adds a category patients can filter on the booking screen.
+                  </p>
+                </div>
                 <button
                   type="button"
+                  aria-label="Close modal"
                   onClick={() => setAddDeptOpen(false)}
-                  className="rounded-xl border border-[#DCEAF7] px-4 py-2 text-[13px] font-semibold text-[#476485]"
+                  className="w-8 h-8 rounded-full bg-[#F3F8FE] hover:bg-[#E5F0FB] text-[#355273] flex items-center justify-center cursor-pointer transition-colors"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={addDeptSubmitting}
-                  className="rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] disabled:opacity-60 text-[var(--text-on-primary)] px-4 py-2 text-[13px] font-bold"
-                >
-                  {addDeptSubmitting ? "Saving..." : "Create Department"}
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+              <form onSubmit={handleAddDepartmentSubmit} className="space-y-4">
+                <div className="grid grid-cols-[1fr_110px] gap-3">
+                  <label className="block">
+                    <span className="text-[12px] font-semibold text-[#355273]">Name *</span>
+                    <input
+                      type="text"
+                      required
+                      autoFocus
+                      value={newDeptName}
+                      onChange={(e) => setNewDeptName(e.target.value)}
+                      placeholder="Cardiology"
+                      className="mt-1 w-full min-h-[42px] rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 focus:bg-white transition-colors"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[12px] font-semibold text-[#355273]">Code *</span>
+                    <input
+                      type="text"
+                      required
+                      value={newDeptCode}
+                      onChange={(e) => setNewDeptCode(e.target.value.toUpperCase().slice(0, 6))}
+                      placeholder="CAR"
+                      className="mt-1 w-full min-h-[42px] rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3 text-center text-[13px] font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 focus:bg-white transition-colors"
+                    />
+                  </label>
+                </div>
+                {addDeptError && (
+                  <p className="text-[12px] font-semibold text-[#BE123C] bg-[#FFF1F2] border border-[#FECDD3] rounded-xl px-3 py-2">
+                    {addDeptError}
+                  </p>
+                )}
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setAddDeptOpen(false)}
+                    className="min-h-[40px] rounded-xl border border-[#DCEAF7] hover:bg-[#F3F8FE] px-4 text-[13px] font-semibold text-[#476485] cursor-pointer transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <motion.button
+                    type="submit"
+                    whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+                    disabled={addDeptSubmitting}
+                    className="min-h-[40px] rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] disabled:opacity-60 text-[var(--text-on-primary)] px-4 text-[13px] font-bold cursor-pointer transition-colors"
+                  >
+                    {addDeptSubmitting ? "Saving…" : "Create Department"}
+                  </motion.button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Add Cabin Modal (matching Apple HIG animated modal, never closes on outside tap) */}
+      <AnimatePresence>
+        {addCabinOpen && (
+          <motion.div
+            initial={prefersReduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-[60] bg-[#0B1F3A]/40 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-sm rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-[17px] font-extrabold text-[var(--text-primary)] tracking-tight">
+                    New Cabin
+                  </h3>
+                  <p className="text-[12px] text-[#5B7493]">
+                    Add a cabin or room to assign to doctors.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close modal"
+                  onClick={() => setAddCabinOpen(false)}
+                  className="w-8 h-8 rounded-full bg-[#F3F8FE] hover:bg-[#E5F0FB] text-[#355273] flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const clean = newCabinName.trim();
+                  if (!clean) {
+                    setAddCabinError("Please enter a cabin name.");
+                    return;
+                  }
+                  setExtraCabins((prev) =>
+                    prev.some((c) => c.toLowerCase() === clean.toLowerCase())
+                      ? prev
+                      : [...prev, clean]
+                  );
+                  if (addCabinTarget === "edit") {
+                    setEditDocCabin(clean);
+                  } else {
+                    setNewDocCabin(clean);
+                  }
+                  setAddCabinOpen(false);
+                  setNewCabinName("");
+                  setAddCabinError(null);
+                  showToast(`Added "${clean}".`);
+                }}
+                className="space-y-4"
+              >
+                <label className="block">
+                  <span className="text-[12px] font-semibold text-[#355273]">Cabin Name *</span>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={newCabinName}
+                    onChange={(e) => {
+                      setNewCabinName(e.target.value);
+                      setAddCabinError(null);
+                    }}
+                    placeholder="e.g. Cabin 7 or Room 204"
+                    className="mt-1 w-full min-h-[42px] rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 focus:bg-white transition-colors"
+                  />
+                </label>
+                {addCabinError && (
+                  <p className="text-[12px] font-semibold text-[#BE123C] bg-[#FFF1F2] border border-[#FECDD3] rounded-xl px-3 py-2">
+                    {addCabinError}
+                  </p>
+                )}
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setAddCabinOpen(false)}
+                    className="min-h-[40px] rounded-xl border border-[#DCEAF7] hover:bg-[#F3F8FE] px-4 text-[13px] font-semibold text-[#476485] cursor-pointer transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <motion.button
+                    type="submit"
+                    whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+                    className="min-h-[40px] rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] px-4 text-[13px] font-bold cursor-pointer transition-colors"
+                  >
+                    Add Cabin
+                  </motion.button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Remove Doctor Confirmation Modal (requires typing doctor's name) */}
       <AnimatePresence>

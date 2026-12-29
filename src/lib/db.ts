@@ -852,6 +852,11 @@ export async function updateDoctorDetails(
 
 export async function deleteDoctor(doctorId: string) {
   await prisma.$transaction([
+    // Remove linked doctor login accounts (sessions/accounts cascade)
+    prisma.user.deleteMany({
+      where: { doctorId, role: "doctor" },
+    }),
+    // Safety net: unlink any non-doctor account referencing this doctor
     prisma.user.updateMany({
       where: { doctorId },
       data: { doctorId: null },
@@ -890,6 +895,23 @@ export async function addDepartment(input: {
   });
   emitQueueEvent({ type: "queue_updated" });
   return created.id;
+}
+
+export async function deleteDepartment(departmentId: string) {
+  const docCount = await prisma.doctor.count({
+    where: { departmentId },
+  });
+  if (docCount > 0) {
+    throw new QueueError(
+      `Reassign ${docCount} ${docCount === 1 ? "doctor" : "doctors"} before deleting this department.`,
+      "CONFLICT",
+      409
+    );
+  }
+  await prisma.department.delete({
+    where: { id: departmentId },
+  });
+  emitQueueEvent({ type: "queue_updated" });
 }
 
 export async function addDoctor(input: {

@@ -83,18 +83,22 @@ export function StaffAvatar({
   return (
     <div
       aria-hidden="true"
-      className={`relative flex shrink-0 items-center justify-center rounded-full font-bold tracking-tight select-none overflow-hidden ${dims.box}`}
-      style={{ backgroundColor: tone.bg, color: tone.fg }}
+      className={`relative shrink-0 select-none ${dims.box}`}
     >
-      {photoUrl ? (
-        <img
-          src={photoUrl}
-          alt={name}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        getInitials(name)
-      )}
+      <div
+        className="flex h-full w-full items-center justify-center rounded-full font-bold tracking-tight overflow-hidden"
+        style={{ backgroundColor: tone.bg, color: tone.fg }}
+      >
+        {photoUrl ? (
+          <img
+            src={photoUrl}
+            alt={name}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          getInitials(name)
+        )}
+      </div>
       {status && (
         <span
           className={`absolute bottom-0 end-0 rounded-full ${dims.dot}`}

@@ -138,6 +138,10 @@ export function PatientStepFlow() {
     "normal"
   );
   const [urgencyNote, setUrgencyNote] = useState("");
+  const [prioritySheetOpen, setPrioritySheetOpen] = useState(false);
+  const [draftPriority, setDraftPriority] = useState<"priority" | "emergency">("priority");
+  const [draftUrgencyNote, setDraftUrgencyNote] = useState("");
+  const [draftAgeError, setDraftAgeError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -358,7 +362,9 @@ export function PatientStepFlow() {
 
   const landingDoctors = useMemo(() => {
     if (!isLiveBackend || !snapshot) return [];
-    return snapshot.doctors.map((d) => {
+    return snapshot.doctors
+      .filter((d) => d.status !== "offline")
+      .map((d) => {
       const activeCall = snapshot.activeCalls.find((c) => c.doctorId === d.id);
       const nextWaiting = snapshot.waitingTokens.find((t) => t.doctorId === d.id);
       const nameInitial = d.name
@@ -368,10 +374,7 @@ export function PatientStepFlow() {
         .match(/[A-Z]/)?.[0];
       const prefix = (
         d.prefix?.trim().toUpperCase() ||
-        activeCall?.tokenNumber?.split("-")[0] ||
-        nextWaiting?.tokenNumber?.split("-")[0] ||
         nameInitial ||
-        d.departmentCode ||
         "D"
       ).replace(/-$/, "");
       const token =
@@ -386,14 +389,16 @@ export function PatientStepFlow() {
           ? "Next"
           : d.status === "break"
             ? "On break"
-            : d.status === "offline"
-              ? "Offline"
-              : "Ready";
+            : "Ready";
+      const subtitle = [d.specialty || d.departmentName, d.cabin]
+        .filter(Boolean)
+        .join(" · ");
       return {
         id: d.id,
         name: d.name,
         avatarUrl: d.avatarUrl ?? null,
         series: `${prefix}-Series`,
+        subtitle,
         statusLabel,
         token,
         etaMin,
@@ -781,7 +786,7 @@ export function PatientStepFlow() {
                                       {doc.name}
                                     </p>
                                     <p className="truncate text-[10.5px] font-medium text-[var(--text-secondary)]">
-                                      {doc.series}
+                                      {doc.subtitle}
                                     </p>
                                   </div>
                                 </div>
@@ -825,9 +830,7 @@ export function PatientStepFlow() {
                             />
                             <div>
                               <p className="text-[10.5px] font-medium text-[var(--text-secondary)]">
-                                {activeLandingDoctor
-                                  ? `${activeLandingDoctor.name} · Est. Wait`
-                                  : "Your Estimated Wait Time"}
+                                Estimated Wait Time
                               </p>
                               <p className="text-[14.5px] font-extrabold leading-tight text-[var(--text-primary)] tabular-nums">
                                 {activeLandingDoctor?.waitRange ?? liveEstRange}
@@ -1662,120 +1665,117 @@ export function PatientStepFlow() {
 
                     {/* Optional Urgent / Priority Request */}
                     <div className="flex flex-col gap-[8px] rounded-[14px] border border-[#DCEAF7] bg-[#F8FBFE] p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-[6px] text-[12px] font-bold text-[var(--text-primary)]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-[6px] text-[12px] font-bold text-[var(--text-primary)] min-w-0 truncate">
                           <AlertTriangle
                             aria-hidden="true"
-                            className="h-[14px] w-[14px] text-[#D97706]"
+                            className="h-[14px] w-[14px] text-[#D97706] shrink-0"
                           />
-                          <span>Urgent / Priority Request (Optional)</span>
+                          <span className="truncate">Visit Priority</span>
                         </span>
 
-                        <div className="inline-flex rounded-[10px] border border-[#DCEAF7] bg-white p-0.5 gap-0.5">
+                        <div className="relative inline-flex rounded-[12px] border border-[#DCEAF7] bg-white p-1 gap-0.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => {
                               setRequestedPriority("normal");
                               setUrgencyNote("");
                             }}
-                            className={`rounded-[8px] px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                            className={`relative min-h-[34px] rounded-[9px] px-3.5 text-[12px] font-bold transition-colors cursor-pointer ${
                               requestedPriority === "normal"
-                                ? "bg-[#EEF6FF] text-[#0E74E8]"
+                                ? "text-[#0E74E8]"
                                 : "text-[#5B7493] hover:text-[var(--text-primary)]"
                             }`}
                           >
-                            Normal Visit
+                            {requestedPriority === "normal" && (
+                              <motion.span
+                                layoutId="patient-priority-toggle-pill"
+                                transition={
+                                  prefersReduced
+                                    ? { duration: 0 }
+                                    : { type: "spring", stiffness: 440, damping: 36, mass: 0.75 }
+                                }
+                                className="absolute inset-0 rounded-[9px] bg-[#EEF6FF]"
+                              />
+                            )}
+                            <span className="relative z-10">Normal</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => {
-                              if (requestedPriority === "normal") {
-                                setRequestedPriority("priority");
-                              }
+                              setDraftPriority(
+                                requestedPriority === "emergency" ? "emergency" : "priority"
+                              );
+                              setDraftUrgencyNote(urgencyNote);
+                              setDraftAgeError(null);
+                              setPrioritySheetOpen(true);
                               clearFieldError("reason");
                             }}
-                            className={`rounded-[8px] px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                            className={`relative min-h-[34px] rounded-[9px] px-3.5 text-[12px] font-bold transition-colors cursor-pointer ${
                               requestedPriority !== "normal"
-                                ? "bg-[#FEF3C7] text-[#92400E]"
+                                ? requestedPriority === "emergency"
+                                  ? "text-[#9F1239]"
+                                  : "text-[#0D5B4E]"
                                 : "text-[#5B7493] hover:text-[var(--text-primary)]"
                             }`}
                           >
-                            Request Urgent Priority
+                            {requestedPriority !== "normal" && (
+                              <motion.span
+                                layoutId="patient-priority-toggle-pill"
+                                transition={
+                                  prefersReduced
+                                    ? { duration: 0 }
+                                    : { type: "spring", stiffness: 440, damping: 36, mass: 0.75 }
+                                }
+                                className={`absolute inset-0 rounded-[9px] ${
+                                  requestedPriority === "emergency"
+                                    ? "bg-[#FFE4E6]"
+                                    : "bg-[#E7F8F3]"
+                                }`}
+                              />
+                            )}
+                            <span className="relative z-10">Urgent Priority</span>
                           </button>
                         </div>
                       </div>
 
                       {requestedPriority !== "normal" && (
-                        <div className="space-y-2.5 pt-1">
-                          <div className="flex flex-wrap gap-1.5">
-                            {[
-                              { label: "Accident / Trauma", level: "emergency" as const },
-                              { label: "Severe Pain / Bleeding", level: "emergency" as const },
-                              { label: "Chest / Breathing Issue", level: "emergency" as const },
-                              { label: "Senior Citizen (60+)", level: "priority" as const },
-                              { label: "Pregnant / Mobility Need", level: "priority" as const },
-                            ].map((preset) => {
-                              const selected =
-                                urgencyNote.trim().toLowerCase() === preset.label.toLowerCase();
-                              return (
-                                <button
-                                  key={preset.label}
-                                  type="button"
-                                  onClick={() => {
-                                    setRequestedPriority(preset.level);
-                                    setUrgencyNote(preset.label);
-                                  }}
-                                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                                    selected
-                                      ? preset.level === "emergency"
-                                        ? "border-[#FDA4AF] bg-[#FFE4E6] text-[#9F1239]"
-                                        : "border-[#FCD34D] bg-[#FEF3C7] text-[#92400E]"
-                                      : "border-[#DCEAF7] bg-white text-[#355273] hover:bg-[#F4F9FF]"
-                                  }`}
-                                >
-                                  {preset.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setRequestedPriority("priority")}
-                              className={`rounded-[10px] border px-2.5 py-1.5 text-[11.5px] font-bold transition-colors cursor-pointer ${
-                                requestedPriority === "priority"
-                                  ? "border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]"
-                                  : "border-[#DCEAF7] bg-white text-[#5B7493]"
-                              }`}
-                            >
-                              Aged / Priority Case
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setRequestedPriority("emergency")}
-                              className={`rounded-[10px] border px-2.5 py-1.5 text-[11.5px] font-bold transition-colors cursor-pointer ${
+                        <div className="flex items-center justify-between gap-2 pt-1.5 text-[11.5px]">
+                          <span
+                            className={`inline-flex items-center gap-1.5 font-semibold truncate ${
+                              requestedPriority === "emergency"
+                                ? "text-[#9F1239]"
+                                : "text-[#0D5B4E]"
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full shrink-0 ${
                                 requestedPriority === "emergency"
-                                  ? "border-[#E11D48] bg-[#FFE4E6] text-[#9F1239]"
-                                  : "border-[#DCEAF7] bg-white text-[#5B7493]"
+                                  ? "bg-[#E11D48]"
+                                  : "bg-[#13A47B]"
                               }`}
-                            >
-                              Accident / Emergency
-                            </button>
-                          </div>
-
-                          <input
-                            type="text"
-                            value={urgencyNote}
-                            onChange={(e) => setUrgencyNote(e.target.value)}
-                            maxLength={160}
-                            placeholder="Type urgent details (e.g. accident case, severe bleeding, elderly patient)"
-                            className={inputClass(false)}
-                          />
-
-                          <p className="text-[11px] font-medium text-[#5B7493]">
-                            Sent to the reception desk for quick verification before advancing your token.
-                          </p>
+                            />
+                            <span className="truncate">
+                              {urgencyNote.trim() ||
+                                (requestedPriority === "emergency"
+                                  ? "Emergency case"
+                                  : "Priority consultation")}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDraftPriority(
+                                requestedPriority === "emergency" ? "emergency" : "priority"
+                              );
+                              setDraftUrgencyNote(urgencyNote);
+                              setDraftAgeError(null);
+                              setPrioritySheetOpen(true);
+                            }}
+                            className="shrink-0 font-bold text-[var(--text-brand)] hover:underline cursor-pointer"
+                          >
+                            Edit
+                          </button>
                         </div>
                       )}
                     </div>
@@ -2127,6 +2127,201 @@ export function PatientStepFlow() {
             <span>{toast}</span>
           </motion.div>
         )}
+      </AnimatePresence>
+
+      {/* Urgent / Priority Request Modal (never closes on outside tap) */}
+      <AnimatePresence>
+        {prioritySheetOpen && (() => {
+          const isSeniorSelected =
+            draftUrgencyNote.toLowerCase().includes("senior citizen") ||
+            draftUrgencyNote.toLowerCase().includes("60+");
+          const parsedAge = Number(patientAge);
+          const ageNeedsConfirm =
+            isSeniorSelected && (!patientAge.trim() || Number.isNaN(parsedAge) || parsedAge < 60);
+
+          return (
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              className="fixed inset-0 z-50 bg-[#0B1F3A]/40 backdrop-blur-sm flex items-center justify-center p-4"
+            >
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="priority-modal-title"
+                initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                className="w-full max-w-[400px] rounded-[24px] bg-white border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-5 space-y-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3
+                      id="priority-modal-title"
+                      className="text-[17px] font-extrabold text-[var(--text-primary)] tracking-tight"
+                    >
+                      Request Urgent Priority
+                    </h3>
+                    <p className="text-[12px] text-[#5B7493] mt-0.5">
+                      Sent to reception for quick verification before advancing your token.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close priority request"
+                    onClick={() => setPrioritySheetOpen(false)}
+                    className="w-8 h-8 rounded-full bg-[#F3F8FE] hover:bg-[#E5F0FB] text-[#355273] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: "Accident / Trauma", level: "emergency" as const },
+                    { label: "Severe Pain / Bleeding", level: "emergency" as const },
+                    { label: "Chest / Breathing Issue", level: "emergency" as const },
+                    { label: "Senior Citizen (60+)", level: "priority" as const },
+                    { label: "Pregnant / Mobility Need", level: "priority" as const },
+                  ].map((preset) => {
+                    const selected =
+                      draftUrgencyNote.trim().toLowerCase() === preset.label.toLowerCase();
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          setDraftPriority(preset.level);
+                          setDraftUrgencyNote(preset.label);
+                          setDraftAgeError(null);
+                        }}
+                        className={`rounded-full border px-3 py-1.5 text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                          selected
+                            ? preset.level === "emergency"
+                              ? "border-[#FDA4AF] bg-[#FFF1F2] text-[#BE123C]"
+                              : "border-[#7AD5BC] bg-[#E7F8F3] text-[#0D5B4E]"
+                            : "border-[#DCEAF7] bg-[#F8FBFE] text-[#355273] hover:bg-[#F0F7FF]"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDraftPriority("priority")}
+                    className={`min-h-[38px] rounded-xl border px-3 text-[12px] font-bold transition-colors cursor-pointer ${
+                      draftPriority === "priority"
+                        ? "border-[#13A47B] bg-[#E7F8F3] text-[#0D5B4E]"
+                        : "border-[#DCEAF7] bg-[#F8FBFE] text-[#5B7493]"
+                    }`}
+                  >
+                    Priority Case
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDraftPriority("emergency")}
+                    className={`min-h-[38px] rounded-xl border px-3 text-[12px] font-bold transition-colors cursor-pointer ${
+                      draftPriority === "emergency"
+                        ? "border-[#E11D48] bg-[#FFF1F2] text-[#BE123C]"
+                        : "border-[#DCEAF7] bg-[#F8FBFE] text-[#5B7493]"
+                    }`}
+                  >
+                    Emergency
+                  </button>
+                </div>
+
+                {/* Smooth interruptible CSS Grid accordion for Senior 60+ age confirmation */}
+                <div
+                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    isSeniorSelected
+                      ? "grid-rows-[1fr] opacity-100"
+                      : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <label className="block rounded-xl border border-[#BCE9DC] bg-[#F2FBF8] px-3 py-2.5 space-y-1.5">
+                      <span className="block text-[11.5px] font-bold text-[#0D5B4E]">
+                        Confirm Patient Age (60+ required)
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={120}
+                        inputMode="numeric"
+                        value={patientAge}
+                        onChange={(e) => {
+                          setPatientAge(e.target.value);
+                          setDraftAgeError(null);
+                        }}
+                        placeholder="Enter age (e.g. 65)"
+                        className="w-full min-h-[38px] rounded-lg border border-[#BCE9DC] bg-white px-3 text-[13px] font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#13A47B]/30"
+                      />
+                      {draftAgeError && (
+                        <p className="text-[11px] font-semibold text-[#BE123C]">
+                          {draftAgeError}
+                        </p>
+                      )}
+                    </label>
+                  </div>
+                </div>
+
+                <label className="block">
+                  <span className="block text-[11.5px] font-semibold text-[#355273] mb-1">
+                    Additional Details (optional)
+                  </span>
+                  <input
+                    type="text"
+                    value={draftUrgencyNote}
+                    onChange={(e) => {
+                      setDraftUrgencyNote(e.target.value);
+                      setDraftAgeError(null);
+                    }}
+                    maxLength={160}
+                    placeholder="Briefly describe the urgent need"
+                    className={inputClass(false)}
+                  />
+                </label>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setPrioritySheetOpen(false)}
+                    className="min-h-[40px] rounded-xl border border-[#DCEAF7] px-4 text-[13px] font-semibold text-[#476485] hover:bg-[#F5FAFF] cursor-pointer transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <motion.button
+                    type="button"
+                    whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+                    onClick={() => {
+                      if (ageNeedsConfirm) {
+                        setDraftAgeError("Senior Citizen priority requires age 60 or above.");
+                        return;
+                      }
+                      setRequestedPriority(draftPriority);
+                      setUrgencyNote(draftUrgencyNote);
+                      setPrioritySheetOpen(false);
+                    }}
+                    className={`min-h-[40px] rounded-xl px-5 text-[13px] font-bold text-white cursor-pointer transition-colors ${
+                      draftPriority === "emergency"
+                        ? "bg-[#E11D48] hover:bg-[#BE123C]"
+                        : "bg-[#13A47B] hover:bg-[#0F8A6B]"
+                    }`}
+                  >
+                    Apply Request
+                  </motion.button>
+                </div>
+              </motion.div>
+            </motion.div>
+          );
+        })()}
       </AnimatePresence>
 
       <ClinicDetailsSheet
