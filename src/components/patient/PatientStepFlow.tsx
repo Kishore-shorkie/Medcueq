@@ -1110,7 +1110,7 @@ export function PatientStepFlow() {
                               />
                               <div>
                                 <div className="flex items-center gap-2">
-                                  <p className="text-[15.5px] font-bold text-[var(--text-primary)]">
+                                  <p className="text-[16px] font-extrabold leading-tight text-[var(--text-primary)]">
                                     {doc.name}
                                   </p>
                                   {isFastest && (
@@ -1172,7 +1172,7 @@ export function PatientStepFlow() {
                                 <p className="text-[10.5px] font-medium text-[var(--text-muted)]">
                                   Estimated wait
                                 </p>
-                                <p className="text-[13px] font-extrabold text-[var(--text-primary)] tabular-nums">
+                                <p className="text-[15px] font-extrabold leading-tight text-[var(--text-brand)] tabular-nums">
                                   {doc.waitRange}
                                 </p>
                               </div>
@@ -1183,8 +1183,8 @@ export function PatientStepFlow() {
                                 <p className="text-[10.5px] font-medium text-[var(--text-muted)]">
                                   Queue
                                 </p>
-                                <p className="text-[13px] font-extrabold text-[var(--text-primary)] tabular-nums">
-                                  {doc.patientsAhead} patients ahead
+                                <p className="text-[13px] font-bold text-[var(--text-primary)] tabular-nums">
+                                  {doc.patientsAhead} ahead
                                 </p>
                               </div>
                             </div>
