@@ -72,7 +72,6 @@ export function LiveQueueView({
   showPreviewSwitcher = false,
 }: LiveQueueViewProps) {
   const prefersReduced = useReducedMotion();
-  const [steppedOutSeconds, setSteppedOutSeconds] = useState<number | null>(null);
   const [nearCabin, setNearCabin] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [secondsAgo, setSecondsAgo] = useState(0);
@@ -88,19 +87,6 @@ export function LiveQueueView({
     }, 1000);
     return () => clearInterval(interval);
   }, [nowServing, patientsAhead, stage]);
-
-  useEffect(() => {
-    if (steppedOutSeconds === null) return;
-    if (steppedOutSeconds <= 0) {
-      setSteppedOutSeconds(null);
-      showToast("Your 5-minute break ended. Please return near the cabin.");
-      return;
-    }
-    const timer = setTimeout(() => {
-      setSteppedOutSeconds((prev) => (prev === null ? null : prev - 1));
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, [steppedOutSeconds]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -124,18 +110,6 @@ export function LiveQueueView({
     }
   };
 
-  const handleSteppingOut = () => {
-    if (steppedOutSeconds !== null) {
-      setSteppedOutSeconds(null);
-      showToast("Welcome back — your spot in the queue is active.");
-      void sendPatientEvent("return");
-    } else {
-      setSteppedOutSeconds(300);
-      showToast("Away timer started for 5:00.");
-      void sendPatientEvent("step_out");
-    }
-  };
-
   const handleNearCabin = () => {
     setNearCabin(true);
     showToast(`Marked near ${cabin}.`);
@@ -145,7 +119,6 @@ export function LiveQueueView({
   const handleShare = async () => {
     if (onShare) {
       onShare();
-      showToast("Share link ready for family.");
       return;
     }
     if (typeof window !== "undefined") {
@@ -676,21 +649,20 @@ export function LiveQueueView({
           total={5}
           title="Live Queue"
           onBack={onBack}
+          rightSlot={
+            connected ? (
+              <span className="inline-flex items-center gap-[6px] rounded-full bg-[#e3f1fc] px-[10px] py-[4px] text-[11px] font-semibold text-[var(--text-brand)] whitespace-nowrap">
+                <span
+                  aria-hidden="true"
+                  className="h-[6px] w-[6px] rounded-full bg-[var(--bg-primary)] animate-live-dot"
+                />
+                {secondsAgo < 5 ? "Live" : `${secondsAgo}s ago`}
+              </span>
+            ) : (
+              <ConnectionStatusPill connected={false} />
+            )
+          }
         />
-
-        <div className="flex items-center justify-end">
-          {connected ? (
-            <span className="inline-flex items-center gap-[6px] rounded-full bg-[#e3f1fc] px-[12px] py-[5px] text-[11.5px] font-semibold text-[var(--text-brand)] whitespace-nowrap">
-              <span
-                aria-hidden="true"
-                className="h-[6px] w-[6px] rounded-full bg-[var(--bg-primary)] animate-live-dot"
-              />
-              {secondsAgo < 5 ? "Live · Updated now" : `Live · ${secondsAgo}s ago`}
-            </span>
-          ) : (
-            <ConnectionStatusPill connected={false} />
-          )}
-        </div>
 
         {/* Hero Token Card */}
         <motion.div
@@ -737,7 +709,7 @@ export function LiveQueueView({
             </div>
             <div>
               <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                Rolling ETA
+                Est. Wait
               </p>
               <p className="text-[19px] font-extrabold leading-tight text-[var(--text-primary)] tabular-nums">
                 {etaLow}–{etaHigh}m
