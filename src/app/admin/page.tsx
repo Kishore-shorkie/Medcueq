@@ -50,7 +50,7 @@ import {
 } from "@tanstack/react-table";
 import { useQueueStream } from "@/hooks/useQueueStream";
 import { getLocalDateIso, getLocalMonthPrefix } from "@/lib/dateUtils";
-import { deriveDoctorPrefix, pickUniqueDoctorPrefix } from "@/lib/utils";
+import { deriveDoctorPrefix, pickNextAlphabetPrefix, pickUniqueDoctorPrefix } from "@/lib/utils";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
@@ -192,6 +192,7 @@ export default function AdminDashboardPage() {
   const [newDocRole, setNewDocRole] = useState("");
   const [newDocDepartmentId, setNewDocDepartmentId] = useState("");
   const [newDocCabin, setNewDocCabin] = useState("Cabin 4");
+  const [newDocPrefix, setNewDocPrefix] = useState("");
   const [newDocUsername, setNewDocUsername] = useState("");
   const [newDocPassword, setNewDocPassword] = useState("");
   const [addDocError, setAddDocError] = useState<string | null>(null);
@@ -207,6 +208,7 @@ export default function AdminDashboardPage() {
 
   // Remove Doctor & Reset Queue Confirmations
   const [deleteTargetDoc, setDeleteTargetDoc] = useState<PortalDoctorAccount | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingDoc, setDeletingDoc] = useState(false);
   const [resetQueueConfirmOpen, setResetQueueConfirmOpen] = useState(false);
   const [resettingQueue, setResettingQueue] = useState(false);
@@ -223,6 +225,7 @@ export default function AdminDashboardPage() {
   const [editDocRole, setEditDocRole] = useState("");
   const [editDocDeptId, setEditDocDeptId] = useState("");
   const [editDocCabin, setEditDocCabin] = useState("");
+  const [editDocPrefix, setEditDocPrefix] = useState("");
   const [editDocDeptOpen, setEditDocDeptOpen] = useState(false);
   const [editDocCabinOpen, setEditDocCabinOpen] = useState(false);
   const [editDocNewCabin, setEditDocNewCabin] = useState("");
@@ -230,9 +233,16 @@ export default function AdminDashboardPage() {
   const [editDocSaving, setEditDocSaving] = useState(false);
   const [resetModalDoc, setResetModalDoc] = useState<PortalDoctorAccount | null>(null);
   const [newResetPassword, setNewResetPassword] = useState("");
+  const [liveNow, setLiveNow] = useState<Date | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const { data: session, isPending: sessionPending } = useSession();
+
+  useEffect(() => {
+    setLiveNow(new Date());
+    const id = window.setInterval(() => setLiveNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     setDoctors(loadPortalDoctors());
@@ -307,6 +317,7 @@ export default function AdminDashboardPage() {
         setResetModalDoc(null);
       } else if (deleteTargetDoc) {
         setDeleteTargetDoc(null);
+        setDeleteConfirmText("");
       } else if (resetQueueConfirmOpen) {
         setResetQueueConfirmOpen(false);
       }
@@ -449,14 +460,23 @@ export default function AdminDashboardPage() {
     const cleanRole = newDocRole.trim();
     const cleanEmail = newDocUsername.trim().toLowerCase();
     const cleanPass = newDocPassword.trim();
-    const resolvedPrefix = pickUniqueDoctorPrefix(
-      cleanName,
-      doctors.map((d) => d.prefix)
+    const resolvedPrefix = pickNextAlphabetPrefix(
+      doctors.map((d) => d.prefix),
+      newDocPrefix || null
     );
     const deptId = newDocDepartmentId || snapshot?.departments?.[0]?.id || "";
 
     if (!cleanName || !cleanRole || !cleanEmail || cleanPass.length < 8) {
       setAddDocError("Please fill all required fields (password must be at least 8 characters).");
+      return;
+    }
+    if (
+      doctors.some(
+        (d) =>
+          d.prefix.replace(/-$/, "").toUpperCase() === resolvedPrefix.toUpperCase()
+      )
+    ) {
+      setAddDocError(`Prefix "${resolvedPrefix}" is already used by another doctor. Choose a different letter.`);
       return;
     }
     if (!deptId && isLiveBackend) {
@@ -539,6 +559,7 @@ export default function AdminDashboardPage() {
       setAddDocError(null);
       setNewDocName("");
       setNewDocRole("");
+      setNewDocPrefix("");
       setNewDocUsername("");
       setNewDocPassword("");
       showToast(`${cleanName} added with login (${cleanEmail}).`);
@@ -556,6 +577,7 @@ export default function AdminDashboardPage() {
     setEditDocRole(doc.role);
     setEditDocDeptId(snapDoc?.departmentId || snapshot?.departments?.[0]?.id || "");
     setEditDocCabin(doc.cabin);
+    setEditDocPrefix(doc.prefix.replace(/-$/, ""));
     setEditDocDeptOpen(false);
     setEditDocCabinOpen(false);
     setEditDocNewCabin("");
@@ -568,8 +590,27 @@ export default function AdminDashboardPage() {
     const cleanName = editDocName.trim();
     const cleanRole = editDocRole.trim();
     const cleanCabin = editDocCabin.trim();
+    const cleanPrefix = editDocPrefix
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 4);
     if (!cleanName || !cleanRole || !cleanCabin) {
       setEditDocError("Name, specialty, and cabin are required.");
+      return;
+    }
+    if (!cleanPrefix) {
+      setEditDocError("Token prefix is required (e.g. A, B, C).");
+      return;
+    }
+    if (
+      doctors.some(
+        (d) =>
+          d.id !== editingDoc.id &&
+          d.prefix.replace(/-$/, "").toUpperCase() === cleanPrefix
+      )
+    ) {
+      setEditDocError(`Prefix "${cleanPrefix}" is already used by another doctor.`);
       return;
     }
     setEditDocError(null);
@@ -585,6 +626,7 @@ export default function AdminDashboardPage() {
             specialty: cleanRole,
             departmentId: editDocDeptId || undefined,
             cabin: cleanCabin,
+            prefix: cleanPrefix,
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -596,7 +638,7 @@ export default function AdminDashboardPage() {
       }
       const updated = localDoctorMeta.map((d) =>
         d.id === editingDoc.id
-          ? { ...d, name: cleanName, role: cleanRole, cabin: cleanCabin }
+          ? { ...d, name: cleanName, role: cleanRole, cabin: cleanCabin, prefix: `${cleanPrefix}-` }
           : d
       );
       setDoctors(updated);
@@ -651,6 +693,12 @@ export default function AdminDashboardPage() {
 
   const handleConfirmDeleteDoctor = async () => {
     if (!deleteTargetDoc) return;
+    if (
+      deleteConfirmText.trim().toLowerCase() !==
+      deleteTargetDoc.name.trim().toLowerCase()
+    ) {
+      return;
+    }
     setDeletingDoc(true);
     try {
       if (isLiveBackend) {
@@ -670,6 +718,7 @@ export default function AdminDashboardPage() {
       savePortalDoctors(remaining);
       showToast(`${deleteTargetDoc.name} removed.`);
       setDeleteTargetDoc(null);
+      setDeleteConfirmText("");
     } catch {
       showToast("Network error while removing doctor.");
     } finally {
@@ -1105,8 +1154,24 @@ export default function AdminDashboardPage() {
               <ConnectionStatusPill connected={connected || !isLiveBackend} />
               <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
               <span className="tabular-nums text-[#355273]">
-                Today: {new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+                {(liveNow ?? new Date()).toLocaleDateString("en-GB", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                })}
               </span>
+              {liveNow && (
+                <>
+                  <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
+                  <span className="tabular-nums text-[var(--text-primary)] font-bold min-w-[82px] text-center">
+                    {liveNow.toLocaleTimeString("en-US", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      second: "2-digit",
+                    })}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </header>
@@ -1269,31 +1334,32 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <AnimatePresence initial={false}>
-                  {bookingStatus.isOpen ? (
-                    <motion.div
-                      key="booking-open-state"
-                      initial={prefersReduced ? false : { opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                      className="overflow-hidden"
-                    >
-                      <div className="rounded-xl bg-[#E8F8F4] border border-[#C2ECE1] px-4 py-3 flex items-center gap-2.5 text-[13px] font-medium text-[#0D5B4E]">
-                        <CheckCircle2 className="w-4 h-4 shrink-0 text-[#0F8A6B]" />
-                        <span>Patients can book new OPD tokens normally. Toggle off to set a holiday closure message.</span>
-                      </div>
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key="booking-closed-controls"
-                      initial={prefersReduced ? false : { opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={prefersReduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                      className="overflow-hidden"
-                    >
-                      <div className="space-y-4 pt-3 border-t border-[#EDF3FA]">
+                {/* Smooth interruptible CSS Grid accordion (zero height-auto flicker or gap jump) */}
+                <div>
+                <div
+                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    bookingStatus.isOpen
+                      ? "grid-rows-[1fr] opacity-100"
+                      : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="rounded-xl bg-[#E8F8F4] border border-[#C2ECE1] px-4 py-3 flex items-center gap-2.5 text-[13px] font-medium text-[#0D5B4E]">
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-[#0F8A6B]" />
+                      <span>Patients can book new OPD tokens normally. Toggle off to set a holiday closure message.</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                    bookingStatus.isOpen
+                      ? "grid-rows-[0fr] opacity-0 pointer-events-none"
+                      : "grid-rows-[1fr] opacity-100"
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="space-y-4 pt-3 border-t border-[#EDF3FA]">
                       <div>
                         <p className="text-[12px] font-semibold text-[#355273] mb-2">
                           Closure Reason Preset
@@ -1409,10 +1475,10 @@ export default function AdminDashboardPage() {
                           Save Closure Status
                         </button>
                       </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                    </div>
+                  </div>
+                </div>
+                </div>
               </div>
             </div>
 
@@ -1915,7 +1981,11 @@ export default function AdminDashboardPage() {
               </p>
               <button
                 type="button"
-                onClick={() => setAddDoctorOpen(true)}
+                onClick={() => {
+                  setAddDocError(null);
+                  setNewDocPrefix(pickNextAlphabetPrefix(doctors.map((d) => d.prefix)));
+                  setAddDoctorOpen(true);
+                }}
                 className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] px-4 py-2 text-[12.5px] font-bold shadow-[0_6px_16px_rgba(14,116,232,0.22)] transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -2022,7 +2092,10 @@ export default function AdminDashboardPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDeleteTargetDoc(doc)}
+                        onClick={() => {
+                          setDeleteConfirmText("");
+                          setDeleteTargetDoc(doc);
+                        }}
                         title={`Remove ${doc.name}`}
                         aria-label={`Remove ${doc.name}`}
                         className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
@@ -2048,9 +2121,10 @@ export default function AdminDashboardPage() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={() => {
-              setModalDeptOpen(false);
-              setModalCabinOpen(false);
-              setAddDoctorOpen(false);
+              if (modalDeptOpen || modalCabinOpen) {
+                setModalDeptOpen(false);
+                setModalCabinOpen(false);
+              }
             }}
             className="fixed inset-0 z-50 bg-[#0B1F3A]/35 backdrop-blur-sm overflow-y-auto flex items-center justify-center p-4"
           >
@@ -2059,7 +2133,13 @@ export default function AdminDashboardPage() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              onClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (modalDeptOpen || modalCabinOpen) {
+                  setModalDeptOpen(false);
+                  setModalCabinOpen(false);
+                }
+              }}
               className="w-full max-w-[500px] my-auto rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-5"
             >
               <div className="flex items-start justify-between gap-3">
@@ -2129,7 +2209,7 @@ export default function AdminDashboardPage() {
                   </p>
 
                   {/* Department frosted popover */}
-                  <div className="relative">
+                  <div className="relative" onClick={(e) => e.stopPropagation()}>
                     <span className="block text-[12px] font-semibold text-[#355273] mb-1">
                       Department *
                     </span>
@@ -2212,7 +2292,7 @@ export default function AdminDashboardPage() {
 
                   {/* Cabin frosted popover + Prefix */}
                   <div className="grid grid-cols-[1fr_104px] gap-3 items-end">
-                    <div className="relative min-w-0">
+                    <div className="relative min-w-0" onClick={(e) => e.stopPropagation()}>
                       <span className="block text-[12px] font-semibold text-[#355273] mb-1">
                         Cabin
                       </span>
@@ -2312,21 +2392,28 @@ export default function AdminDashboardPage() {
                       </AnimatePresence>
                     </div>
 
-                    <div className="block">
+                    <label className="block">
                       <span className="block text-[12px] font-semibold text-[#355273] mb-1">
-                        Auto Prefix
+                        Prefix *
                       </span>
-                      <div
-                        title="Automatically assigned to avoid duplicate tokens"
-                        className="w-full min-h-[42px] flex items-center justify-center rounded-xl border border-[#DCEAF7] bg-[#F4F9FF] px-3 text-[13.5px] font-extrabold text-[var(--text-brand)] tracking-wide tabular-nums"
-                      >
-                        {pickUniqueDoctorPrefix(
-                          newDocName || "Doctor",
-                          doctors.map((d) => d.prefix)
-                        )}
-                        -
-                      </div>
-                    </div>
+                      <input
+                        type="text"
+                        required
+                        maxLength={4}
+                        value={newDocPrefix}
+                        onChange={(e) =>
+                          setNewDocPrefix(
+                            e.target.value
+                              .toUpperCase()
+                              .replace(/[^A-Z0-9]/g, "")
+                              .slice(0, 4)
+                          )
+                        }
+                        placeholder={pickNextAlphabetPrefix(doctors.map((d) => d.prefix))}
+                        title="Pre-filled in alphabetical order (A, B, C…). Edit if you want a custom prefix."
+                        className="w-full min-h-[42px] rounded-xl border border-[#DCEAF7] bg-[#F4F9FF] px-3 text-center text-[13.5px] font-extrabold text-[var(--text-brand)] uppercase tracking-wide tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 focus:bg-white transition-colors"
+                      />
+                    </label>
                   </div>
                 </div>
 
@@ -2624,9 +2711,10 @@ export default function AdminDashboardPage() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={() => {
-              setEditDocDeptOpen(false);
-              setEditDocCabinOpen(false);
-              setEditingDoc(null);
+              if (editDocDeptOpen || editDocCabinOpen) {
+                setEditDocDeptOpen(false);
+                setEditDocCabinOpen(false);
+              }
             }}
             className="fixed inset-0 z-50 bg-[#0B1F3A]/35 backdrop-blur-sm overflow-y-auto flex items-center justify-center p-4"
           >
@@ -2635,7 +2723,13 @@ export default function AdminDashboardPage() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              onClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (editDocDeptOpen || editDocCabinOpen) {
+                  setEditDocDeptOpen(false);
+                  setEditDocCabinOpen(false);
+                }
+              }}
               className="w-full max-w-[460px] my-auto rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-5"
             >
               <div className="flex items-start justify-between gap-3">
@@ -2686,7 +2780,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 {/* Department frosted picker */}
-                <div className="relative">
+                <div className="relative" onClick={(e) => e.stopPropagation()}>
                   <span className="block text-[12px] font-semibold text-[#355273] mb-1">
                     Department
                   </span>
@@ -2747,8 +2841,9 @@ export default function AdminDashboardPage() {
                   </AnimatePresence>
                 </div>
 
-                {/* Cabin frosted picker */}
-                <div className="relative">
+                {/* Cabin frosted picker + editable Prefix */}
+                <div className="grid grid-cols-[1fr_104px] gap-3 items-end">
+                <div className="relative min-w-0" onClick={(e) => e.stopPropagation()}>
                   <span className="block text-[12px] font-semibold text-[#355273] mb-1">
                     Cabin
                   </span>
@@ -2830,6 +2925,29 @@ export default function AdminDashboardPage() {
                       </motion.div>
                     )}
                   </AnimatePresence>
+                </div>
+
+                <label className="block">
+                  <span className="block text-[12px] font-semibold text-[#355273] mb-1">
+                    Prefix *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    maxLength={4}
+                    value={editDocPrefix}
+                    onChange={(e) =>
+                      setEditDocPrefix(
+                        e.target.value
+                          .toUpperCase()
+                          .replace(/[^A-Z0-9]/g, "")
+                          .slice(0, 4)
+                      )
+                    }
+                    title="Token prefix for this doctor (e.g. A, B, C)."
+                    className="w-full min-h-[42px] rounded-xl border border-[#DCEAF7] bg-[#F4F9FF] px-3 text-center text-[13.5px] font-extrabold text-[var(--text-brand)] uppercase tracking-wide tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 focus:bg-white transition-colors"
+                  />
+                </label>
                 </div>
 
                 {editDocError && (
@@ -2936,36 +3054,87 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* Remove Doctor Confirmation Modal */}
-      {deleteTargetDoc && (
-        <div className="fixed inset-0 z-[60] bg-[#0D2340]/45 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
-            <h3 className="text-[17px] font-extrabold text-[var(--text-primary)]">
-              Remove {deleteTargetDoc.name}?
-            </h3>
-            <p className="text-[13px] text-[#5B7493]">
-              This removes the doctor profile from the live queue and booking screens. Existing historical token records are preserved.
-            </p>
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setDeleteTargetDoc(null)}
-                className="rounded-xl border border-[#DCEAF7] px-4 py-2 text-[13px] font-semibold text-[#476485]"
+      {/* Remove Doctor Confirmation Modal (requires typing doctor's name) */}
+      <AnimatePresence>
+        {deleteTargetDoc && (() => {
+          const isMatch =
+            deleteConfirmText.trim().toLowerCase() ===
+            deleteTargetDoc.name.trim().toLowerCase();
+          return (
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              className="fixed inset-0 z-[60] bg-[#0B1F3A]/40 backdrop-blur-sm flex items-center justify-center p-4"
+            >
+              <motion.form
+                initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                onClick={(e) => e.stopPropagation()}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (isMatch && !deletingDoc) handleConfirmDeleteDoctor();
+                }}
+                className="w-full max-w-sm rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-4"
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={deletingDoc}
-                onClick={handleConfirmDeleteDoctor}
-                className="rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white px-4 py-2 text-[13px] font-bold"
-              >
-                {deletingDoc ? "Removing..." : "Remove Doctor"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                <div className="space-y-1">
+                  <h3 className="text-[17px] font-extrabold text-[var(--text-primary)] tracking-tight">
+                    Remove {deleteTargetDoc.name}?
+                  </h3>
+                  <p className="text-[13px] text-[#5B7493] leading-snug">
+                    This removes the doctor from the live queue and booking screens. Historical token records are preserved.
+                  </p>
+                </div>
+
+                <label className="block">
+                  <span className="block text-[12px] font-semibold text-[#355273] mb-1.5">
+                    Type{" "}
+                    <span className="font-extrabold text-[var(--text-primary)] select-all">
+                      {deleteTargetDoc.name}
+                    </span>{" "}
+                    to confirm
+                  </span>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={deleteConfirmText}
+                    onChange={(e) => setDeleteConfirmText(e.target.value)}
+                    placeholder={deleteTargetDoc.name}
+                    className={`w-full min-h-[42px] rounded-xl border px-3.5 text-[13px] font-medium text-[var(--text-primary)] placeholder:text-[#98AEC5] focus:outline-none focus:ring-2 transition-colors ${
+                      isMatch
+                        ? "border-[#13A47B] bg-[#F2FBF8] focus:ring-[#13A47B]/30"
+                        : "border-[#DCEAF7] bg-[#F8FBFE] focus:ring-rose-500/25 focus:bg-white"
+                    }`}
+                  />
+                </label>
+
+                <div className="flex justify-end gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteConfirmText("");
+                      setDeleteTargetDoc(null);
+                    }}
+                    className="min-h-[40px] rounded-xl border border-[#DCEAF7] hover:bg-[#F3F8FE] px-4 text-[13px] font-semibold text-[#476485] transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!isMatch || deletingDoc}
+                    className="min-h-[40px] rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white px-4 text-[13px] font-bold transition-colors cursor-pointer"
+                  >
+                    {deletingDoc ? "Removing…" : "Remove Doctor"}
+                  </button>
+                </div>
+              </motion.form>
+            </motion.div>
+          );
+        })()}
+      </AnimatePresence>
 
       {/* Reset Day Queue Confirmation Modal */}
       {resetQueueConfirmOpen && (

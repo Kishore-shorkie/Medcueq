@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 import { emitQueueEvent } from "./events";
-import { pickUniqueDoctorPrefix } from "./utils";
+import { pickNextAlphabetPrefix, pickUniqueDoctorPrefix } from "./utils";
 import { getDayKey, seedHospitalData } from "../../prisma/seed";
 import type {
   Department,
@@ -824,11 +824,7 @@ export async function addDoctor(input: {
   const existingPrefixes = existingDocs.map((d) =>
     d.prefix ? d.prefix : pickUniqueDoctorPrefix(d.name, [])
   );
-  const cleanPrefix = pickUniqueDoctorPrefix(
-    input.name,
-    existingPrefixes,
-    input.prefix
-  );
+  const cleanPrefix = pickNextAlphabetPrefix(existingPrefixes, input.prefix);
   const created = await prisma.doctor.create({
     data: {
       name: input.name.trim(),
