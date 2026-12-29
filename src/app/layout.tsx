@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { AppSplash } from "@/components/AppSplash";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -32,8 +33,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(window.self!==window.top||sessionStorage.getItem("medcueq_splash_seen")==="1"){document.documentElement.classList.add("splash-skip")}}catch(e){}`,
+          }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"
@@ -44,8 +50,24 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
+        <link
+          rel="preload"
+          as="image"
+          href="/images/splash-layer-cross.png"
+        />
+        <link
+          rel="preload"
+          as="image"
+          href="/images/splash-layer-mq.png"
+        />
+        <link
+          rel="preload"
+          as="image"
+          href="/images/splash-layer-token.png"
+        />
       </head>
       <body className="min-h-dvh antialiased overflow-x-hidden selection:bg-[#eaf4f8] selection:text-[#17365d]">
+        <AppSplash />
         {children}
       </body>
     </html>
