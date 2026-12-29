@@ -186,6 +186,46 @@ export function pickUniqueDoctorPrefix(
   return `${first}${Date.now().toString().slice(-2)}`;
 }
 
+/**
+ * Suggest the next unused single-letter prefix in alphabetical order (A, B, C, ..., Z).
+ * If a custom `preferred` prefix is provided, returns it normalized (uppercased alphanumeric).
+ */
+export function pickNextAlphabetPrefix(
+  existingPrefixes: Array<string | null | undefined>,
+  preferred?: string | null
+): string {
+  const cleanPreferred = preferred
+    ?.trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 6);
+  if (cleanPreferred) return cleanPreferred;
+
+  const taken = new Set(
+    existingPrefixes
+      .map((p) =>
+        (p || "")
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "")
+      )
+      .filter(Boolean)
+  );
+
+  for (const ch of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+    if (!taken.has(ch)) return ch;
+  }
+
+  for (const a of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+    for (const b of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+      const pair = `${a}${b}`;
+      if (!taken.has(pair)) return pair;
+    }
+  }
+
+  return "A";
+}
+
 export function playCallChime(urgent = false) {
   if (typeof window === "undefined") return;
   try {
