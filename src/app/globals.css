@@ -325,6 +325,29 @@ html.splash-skip .medcueq-splash {
   }
 }
 
+@keyframes soft-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  18% {
+    transform: translateX(-6px);
+  }
+  38% {
+    transform: translateX(6px);
+  }
+  58% {
+    transform: translateX(-4px);
+  }
+  78% {
+    transform: translateX(4px);
+  }
+}
+
+.animate-soft-shake {
+  animation: soft-shake 0.32s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
 @media print {
   .no-print {
     display: none !important;

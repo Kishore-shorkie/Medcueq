@@ -280,6 +280,13 @@ export default function ConsolePage() {
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [liveNow, setLiveNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setLiveNow(new Date());
+    const id = window.setInterval(() => setLiveNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const [clinicInfo, setClinicInfo] = useState({
     clinicName: "Apollo City OPD",
@@ -764,7 +771,11 @@ export default function ConsolePage() {
               />
             </label>
             {loginError && (
-              <p role="alert" className="rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-3 py-2 text-[12.5px] font-semibold text-[#be123c]">
+              <p
+                key={loginError}
+                role="alert"
+                className="animate-soft-shake rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-3 py-2 text-[12.5px] font-semibold text-[#be123c]"
+              >
                 {loginError}
               </p>
             )}
@@ -819,7 +830,7 @@ export default function ConsolePage() {
           </div>
 
           {/* Primary Navigation */}
-          <nav className="flex flex-col gap-[4px]" aria-label="Receptionist Navigation">
+          <nav className="relative flex flex-col gap-1" aria-label="Receptionist Navigation">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.key;
@@ -828,19 +839,35 @@ export default function ConsolePage() {
                   key={item.key}
                   type="button"
                   onClick={() => setActiveTab(item.key)}
-                  className={`flex min-h-[42px] w-full items-center justify-between rounded-[11px] px-[12px] text-[13.5px] font-semibold transition-colors cursor-pointer ${
+                  className={`relative flex w-full items-center justify-between px-3 py-2.5 rounded-xl font-semibold text-[13px] text-start transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)]/40 ${
                     active
-                      ? "bg-[#0e74e8] text-[var(--text-on-primary)] shadow-xs"
-                      : "text-[#47627e] hover:bg-[#f2f7fb] hover:text-[#17365d]"
+                      ? "text-[var(--text-on-primary)]"
+                      : "text-[#2E4D70] hover:bg-[#F0F7FF]/80"
                   }`}
                 >
-                  <span className="flex items-center gap-[10px]">
-                    <Icon aria-hidden="true" className="h-[17px] w-[17px]" />
+                  {active && (
+                    <motion.span
+                      layoutId="receptionist-sidebar-active-pill"
+                      transition={
+                        prefersReduced
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 420, damping: 36, mass: 0.8 }
+                      }
+                      className="absolute inset-0 rounded-xl bg-[var(--bg-primary)] shadow-[0_6px_16px_rgba(14,116,232,0.24)]"
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-2.5">
+                    <Icon
+                      aria-hidden="true"
+                      className={`h-4 w-4 shrink-0 transition-colors duration-150 ${
+                        active ? "text-[var(--text-on-primary)]" : "text-[#4B6B8F]"
+                      }`}
+                    />
                     <span>{item.label}</span>
                   </span>
                   {typeof item.badge === "number" && (
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                      className={`relative z-10 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                         active ? "bg-[var(--bg-surface)] text-[#0e74e8]" : "bg-[#0e74e8] text-[var(--text-on-primary)]"
                       }`}
                     >
@@ -853,31 +880,29 @@ export default function ConsolePage() {
 
             <Link
               href="/display"
-              className="flex min-h-[42px] w-full items-center gap-[10px] rounded-[11px] px-[12px] text-[13.5px] font-semibold text-[#47627e] transition-colors hover:bg-[#f2f7fb] hover:text-[#17365d]"
+              className="flex w-full items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[#2E4D70] transition-colors duration-150 hover:bg-[#F0F7FF]/80"
             >
-              <MonitorPlay aria-hidden="true" className="h-[17px] w-[17px]" />
+              <MonitorPlay aria-hidden="true" className="h-4 w-4 shrink-0 text-[#4B6B8F]" />
               <span>TV Display</span>
             </Link>
           </nav>
-        </div>
 
-        {/* Bottom Clinic Status + Staff User */}
-        <div className="flex flex-col gap-[12px]">
-          <div className="flex items-center gap-[8px] rounded-[12px] bg-[#d9f4eb] px-[12px] py-[9px] text-[12px] font-bold text-[#146c5c]">
-            <span className="h-[7px] w-[7px] rounded-full bg-[#16a34a] animate-live-dot" />
-            <span>Clinic Open - Live</span>
-          </div>
-
-          <div className="flex items-center justify-between border-t border-[#e6eff4] pt-[12px]">
-            <div className="flex items-center gap-[8px]">
-              <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[#e3f0ff] text-[#0e74e8]">
-                <User aria-hidden="true" className="h-[15px] w-[15px]" />
-              </span>
-              <span className="text-[12.5px] font-bold text-[#17365d]">
-                Reception · Front Desk
-              </span>
-            </div>
-            <ChevronDown aria-hidden="true" className="h-4 w-4 text-[#6b8299]" />
+          {/* Uniform Sign Out Button (matches Admin & Doctor sidebars) */}
+          <div className="pt-3 mt-3 border-t border-[#E6F0FA]">
+            <button
+              type="button"
+              onClick={() => signOut().catch(() => {})}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#FFF1F2] border border-[#FECDD3] text-[#BE123C] hover:bg-[#FFE4E6] hover:border-[#FDA4AF] transition-colors text-start cursor-pointer shadow-2xs"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-6 h-6 rounded-full bg-[#FFE4E6] text-[#BE123C] flex items-center justify-center shrink-0">
+                  <LogOut aria-hidden="true" className="w-3.5 h-3.5" />
+                </div>
+                <span className="text-[12.5px] font-bold text-[#BE123C]">
+                  Sign Out
+                </span>
+              </div>
+            </button>
           </div>
         </div>
       </aside>
@@ -940,22 +965,35 @@ export default function ConsolePage() {
               </p>
             </div>
 
-            <div className="relative flex items-center gap-[10px]">
-              <div className="inline-flex items-center gap-[8px] rounded-full border border-[#dce8f0] bg-[var(--bg-surface)] px-[12px] py-[5px] text-[12px] font-semibold text-[#17365d] shadow-xs">
+            <div className="relative flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex items-center rounded-full bg-white/95 border border-[#DCEAF7] px-2.5 py-1.5 shadow-sm">
                 <ConnectionStatusPill connected={connected || !isLiveBackend} />
-                <span aria-hidden="true" className="text-[#cbd8e4]">|</span>
-                <span className="tabular-nums text-[#47627e]">Today: {todayLabel}</span>
               </div>
 
-              <button
-                type="button"
-                aria-label="Sign out"
-                onClick={() => signOut().catch(() => {})}
-                className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#dce8f0] bg-[var(--bg-surface)] text-[#47627e] shadow-xs hover:bg-[#fff1f2] hover:text-[#be123c] cursor-pointer"
-                title="Sign Out"
-              >
-                <LogOut aria-hidden="true" className="h-[16px] w-[16px]" />
-              </button>
+              <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3.5 py-1.5 shadow-sm text-[12.5px] font-semibold">
+                <Clock className="w-3.5 h-3.5 text-[var(--text-brand)] shrink-0" />
+                {liveNow && (
+                  <>
+                    <span className="tabular-nums text-[var(--text-brand)] font-bold min-w-[82px] whitespace-nowrap">
+                      {liveNow.toLocaleTimeString("en-US", {
+                        timeZone: "Asia/Kolkata",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                      })}
+                    </span>
+                    <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
+                  </>
+                )}
+                <span className="tabular-nums text-[#355273] whitespace-nowrap">
+                  {(liveNow ?? new Date()).toLocaleDateString("en-GB", {
+                    timeZone: "Asia/Kolkata",
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </span>
+              </div>
 
               <button
                 type="button"
@@ -1084,17 +1122,45 @@ export default function ConsolePage() {
                 return (
                   <div
                     role="status"
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[#F5DFA1] bg-[#FEF7E2] px-4 py-2.5 text-[12.5px] font-semibold text-[#92400E]"
+                    className="relative overflow-hidden flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-[#F5DFA1] bg-[#FFFBEB]/95 px-4 py-3 pl-5 shadow-[0_6px_18px_rgba(217,119,6,0.08)]"
                   >
-                    <span className="inline-flex items-center gap-2">
-                      <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0 text-[#D97706]" />
-                      <span>
-                        <strong>{longWaiting.length}</strong> waiting patient
-                        {longWaiting.length === 1 ? " has" : "s have"} exceeded{" "}
-                        <strong>20 min</strong> wait time ({longWaiting.slice(0, 3).map((t) => t.tokenNumber).join(", ")}
-                        {longWaiting.length > 3 ? ` +${longWaiting.length - 3}` : ""}).
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-0 left-0 w-1 bg-[#D97706]"
+                    />
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#B45309]">
+                        <AlertTriangle aria-hidden="true" className="h-[18px] w-[18px]" />
                       </span>
-                    </span>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-extrabold text-[#78350F] leading-tight">
+                          Long Wait Alert ·{" "}
+                          <span className="tabular-nums">
+                            {longWaiting.length} patient{longWaiting.length === 1 ? "" : "s"}
+                          </span>{" "}
+                          waiting over 20 min
+                        </p>
+                        <p className="text-[11.5px] font-medium text-[#92400E]/85 mt-0.5">
+                          Check queue priority or update wait estimates for these tokens.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {longWaiting.slice(0, 4).map((t) => (
+                        <span
+                          key={t.tokenNumber}
+                          className="inline-flex items-center rounded-lg border border-[#F5DFA1] bg-white px-2.5 py-1 text-[12px] font-extrabold text-[#92400E] tabular-nums shadow-2xs"
+                        >
+                          {t.tokenNumber}
+                        </span>
+                      ))}
+                      {longWaiting.length > 4 && (
+                        <span className="inline-flex items-center rounded-lg bg-[#FEF3C7] px-2.5 py-1 text-[11.5px] font-bold text-[#92400E] tabular-nums">
+                          +{longWaiting.length - 4} more
+                        </span>
+                      )}
+                    </div>
                   </div>
                 );
               })()}

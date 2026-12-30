@@ -376,6 +376,9 @@ export default function AdminDashboardPage() {
     return result;
   }, [doctors, extraCabins]);
 
+  const [profileSavedTick, setProfileSavedTick] = useState(false);
+  const [closureSavedTick, setClosureSavedTick] = useState(false);
+
   const handleSaveProfile = async () => {
     const payload = {
       clinicName: bookingStatus.clinicName?.trim() || "",
@@ -402,6 +405,8 @@ export default function AdminDashboardPage() {
       return;
     }
     showToast("Hospital profile saved.");
+    setProfileSavedTick(true);
+    window.setTimeout(() => setProfileSavedTick(false), 1600);
   };
 
   const handleSaveClosure = async (override?: Partial<ClinicBookingStatus>) => {
@@ -434,6 +439,10 @@ export default function AdminDashboardPage() {
         ? "Online token booking is now OPEN."
         : `Online token booking CLOSED (${payload.reason || "Closed"}).`
     );
+    if (!override) {
+      setClosureSavedTick(true);
+      window.setTimeout(() => setClosureSavedTick(false), 1600);
+    }
   };
 
   const showToast = (msg: string) => {
@@ -1004,7 +1013,11 @@ export default function AdminDashboardPage() {
             </label>
 
             {loginError && (
-              <p className="text-[12.5px] font-semibold text-[#BE123C] bg-[#FFF1F2] border border-[#FECDD3] rounded-xl px-3 py-2">
+              <p
+                key={loginError}
+                role="alert"
+                className="animate-soft-shake text-[12.5px] font-semibold text-[#BE123C] bg-[#FFF1F2] border border-[#FECDD3] rounded-xl px-3 py-2"
+              >
                 {loginError}
               </p>
             )}
@@ -1380,9 +1393,20 @@ export default function AdminDashboardPage() {
                     type="button"
                     whileTap={prefersReduced ? undefined : { scale: 0.97 }}
                     onClick={handleSaveProfile}
-                    className="min-h-[40px] rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] px-5 text-[13px] font-bold shadow-[0_6px_16px_rgba(14,116,232,0.2)] transition-colors cursor-pointer"
+                    className={`min-h-[40px] min-w-[126px] inline-flex items-center justify-center gap-1.5 rounded-xl px-5 text-[13px] font-bold shadow-[0_6px_16px_rgba(14,116,232,0.2)] transition-colors cursor-pointer ${
+                      profileSavedTick
+                        ? "bg-[#13A47B] text-white shadow-[0_6px_16px_rgba(19,164,123,0.24)]"
+                        : "bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)]"
+                    }`}
                   >
-                    Save Profile
+                    {profileSavedTick ? (
+                      <>
+                        <Check className="w-4 h-4 stroke-[2.6]" />
+                        <span>Saved</span>
+                      </>
+                    ) : (
+                      <span>Save Profile</span>
+                    )}
                   </motion.button>
                 </div>
               </div>
@@ -1574,9 +1598,20 @@ export default function AdminDashboardPage() {
                           type="button"
                           whileTap={prefersReduced ? undefined : { scale: 0.97 }}
                           onClick={() => handleSaveClosure()}
-                          className="min-h-[40px] rounded-xl bg-[#BE123C] hover:bg-[#9F1239] text-white px-5 text-[13px] font-bold shadow-sm transition-colors cursor-pointer"
+                          className={`min-h-[40px] min-w-[172px] inline-flex items-center justify-center gap-1.5 rounded-xl px-5 text-[13px] font-bold shadow-sm transition-colors cursor-pointer text-white ${
+                            closureSavedTick
+                              ? "bg-[#13A47B]"
+                              : "bg-[#BE123C] hover:bg-[#9F1239]"
+                          }`}
                         >
-                          Save Closure Status
+                          {closureSavedTick ? (
+                            <>
+                              <Check className="w-4 h-4 stroke-[2.6]" />
+                              <span>Saved</span>
+                            </>
+                          ) : (
+                            <span>Save Closure Status</span>
+                          )}
                         </motion.button>
                       </div>
                     </div>
@@ -2717,7 +2752,11 @@ export default function AdminDashboardPage() {
                 </div>
 
                 {addDocError && (
-                  <p className="text-[12px] font-semibold text-[#BE123C] bg-[#FFF1F2] border border-[#FECDD3] rounded-xl px-3.5 py-2.5">
+                  <p
+                    key={addDocError}
+                    role="alert"
+                    className="animate-soft-shake text-[12px] font-semibold text-[#BE123C] bg-[#FFF1F2] border border-[#FECDD3] rounded-xl px-3.5 py-2.5"
+                  >
                     {addDocError}
                   </p>
                 )}

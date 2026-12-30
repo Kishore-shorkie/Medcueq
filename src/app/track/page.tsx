@@ -169,7 +169,11 @@ export default function TrackLookupPage() {
             </div>
 
             {lookupError && (
-              <p role="alert" className="text-[12px] font-semibold text-[var(--status-error)]">
+              <p
+                key={lookupError}
+                role="alert"
+                className="animate-soft-shake text-[12px] font-semibold text-[var(--status-error)]"
+              >
                 {lookupError}
               </p>
             )}
