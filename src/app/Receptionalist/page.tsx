@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import QRCode from "qrcode";
 import { motion, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
@@ -14,6 +15,7 @@ import {
   ChevronDown,
   ClipboardList,
   Clock,
+  Download,
   Filter,
   Footprints,
   Hash,
@@ -22,6 +24,7 @@ import {
   LogOut,
   MonitorPlay,
   Phone,
+  Printer,
   RotateCcw,
   Search,
   Stethoscope,
@@ -30,9 +33,12 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
+import { formatClinicTime, getInternetClientNow, syncClientClockFromServer } from "@/lib/dateUtils";
 import { deriveDoctorPrefix } from "@/lib/utils";
+import { generateTokenSlipPng, triggerBlobDownload } from "@/lib/tokenSlipImage";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
@@ -71,6 +77,21 @@ interface ActivityEntry {
   id: string;
   message: string;
   time: string;
+}
+
+interface IssuedTokenSlip {
+  tokenNumber: string;
+  patientName: string;
+  patientAge?: number | null;
+  patientGender?: string | null;
+  opNumber?: string | null;
+  doctorName: string;
+  departmentName: string;
+  cabin: string;
+  priority: TokenPriority;
+  urgencyNote?: string | null;
+  issuedAtLabel: string;
+  etaLabel: string;
 }
 
 const DEMO_DOCTORS: ConsoleDoctor[] = [
@@ -283,8 +304,13 @@ export default function ConsolePage() {
   const [liveNow, setLiveNow] = useState<Date | null>(null);
 
   useEffect(() => {
-    setLiveNow(new Date());
-    const id = window.setInterval(() => setLiveNow(new Date()), 1000);
+    syncClientClockFromServer(snapshot?.updatedAt);
+    setLiveNow(getInternetClientNow());
+  }, [snapshot?.updatedAt]);
+
+  useEffect(() => {
+    setLiveNow(getInternetClientNow());
+    const id = window.setInterval(() => setLiveNow(getInternetClientNow()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -357,11 +383,47 @@ export default function ConsolePage() {
   const [walkInReason, setWalkInReason] = useState("");
   const [walkInDoctorId, setWalkInDoctorId] = useState("doc-kumar");
   const [walkInPriority, setWalkInPriority] = useState(false);
+  const [walkInPriorityLevel, setWalkInPriorityLevel] = useState<"priority" | "emergency">("priority");
+  const [walkInUrgencyNote, setWalkInUrgencyNote] = useState("");
   const [walkInError, setWalkInError] = useState<string | null>(null);
   const [submittingWalkIn, setSubmittingWalkIn] = useState(false);
+  const [issuedSlip, setIssuedSlip] = useState<IssuedTokenSlip | null>(null);
+  const [slipQrUrl, setSlipQrUrl] = useState<string | null>(null);
+  const [printerRollWidth, setPrinterRollWidth] = useState<"80mm" | "58mm">("80mm");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = window.localStorage.getItem("medcueq_printer_roll");
+    if (saved === "58mm" || saved === "80mm") {
+      setPrinterRollWidth(saved);
+    }
+  }, []);
+
+  const handleSelectRollWidth = (width: "80mm" | "58mm") => {
+    setPrinterRollWidth(width);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("medcueq_printer_roll", width);
+    }
+  };
+
+  useEffect(() => {
+    if (!issuedSlip || typeof window === "undefined") {
+      setSlipQrUrl(null);
+      return;
+    }
+    const trackUrl = `${window.location.origin}/track/${encodeURIComponent(issuedSlip.tokenNumber)}`;
+    QRCode.toDataURL(trackUrl, {
+      width: 120,
+      margin: 1,
+      color: { dark: "#17365d", light: "#ffffff" },
+    })
+      .then((url) => setSlipQrUrl(url))
+      .catch(() => setSlipQrUrl(null));
+  }, [issuedSlip]);
 
   // Filters & Row Menus
   const [doctorFilter, setDoctorFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "waiting" | "called" | "hold">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [openMoreId, setOpenMoreId] = useState<number | null>(null);
   const [busyRowId, setBusyRowId] = useState<number | null>(null);
@@ -451,6 +513,58 @@ export default function ConsolePage() {
       }));
   }, [isLiveBackend, snapshot, demoCompleted]);
 
+  const queueStatsByDoctor = useMemo(() => {
+    const map = new Map<
+      string,
+      { total: number; waiting: number; servingRow: ConsoleRow | null; hasPendingPriority: boolean }
+    >();
+    for (const d of doctors) {
+      map.set(d.id, { total: 0, waiting: 0, servingRow: null, hasPendingPriority: false });
+    }
+    for (const row of liveQueueRows) {
+      if (!row.doctorId) continue;
+      const entry = map.get(row.doctorId) ?? {
+        total: 0,
+        waiting: 0,
+        servingRow: null,
+        hasPendingPriority: false,
+      };
+      entry.total += 1;
+      if (row.status === "waiting") entry.waiting += 1;
+      if ((row.status === "calling" || row.status === "serving") && !entry.servingRow) {
+        entry.servingRow = row;
+      }
+      if (row.priorityStatus === "pending") entry.hasPendingPriority = true;
+      map.set(row.doctorId, entry);
+    }
+    return map;
+  }, [doctors, liveQueueRows]);
+
+  const statusCounts = useMemo(() => {
+    const scoped =
+      doctorFilter === "all"
+        ? liveQueueRows
+        : liveQueueRows.filter((row) => row.doctorId === doctorFilter);
+    return {
+      all: scoped.length,
+      waiting: scoped.filter((r) => r.status === "waiting").length,
+      called: scoped.filter((r) => r.status === "calling" || r.status === "serving").length,
+      hold: scoped.filter((r) => r.status === "hold").length,
+    };
+  }, [liveQueueRows, doctorFilter]);
+
+  const selectedDoctorContext = useMemo(() => {
+    if (doctorFilter === "all") return null;
+    const doctor = doctors.find((d) => d.id === doctorFilter);
+    if (!doctor) return null;
+    const stats = queueStatsByDoctor.get(doctor.id);
+    return {
+      doctor,
+      servingRow: stats?.servingRow ?? null,
+      waiting: stats?.waiting ?? 0,
+    };
+  }, [doctorFilter, doctors, queueStatsByDoctor]);
+
   const filteredLiveRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const rowRank = (r: ConsoleRow) => {
@@ -465,15 +579,21 @@ export default function ConsolePage() {
     return liveQueueRows
       .filter((row) => {
         const matchesDoc = doctorFilter === "all" || row.doctorId === doctorFilter;
+        const matchesStatus =
+          statusFilter === "all"
+            ? true
+            : statusFilter === "called"
+              ? row.status === "calling" || row.status === "serving"
+              : row.status === statusFilter;
         const matchesQ =
           !q ||
           row.tokenNumber.toLowerCase().includes(q) ||
           row.patientName.toLowerCase().includes(q) ||
           row.doctorName.toLowerCase().includes(q);
-        return matchesDoc && matchesQ;
+        return matchesDoc && matchesStatus && matchesQ;
       })
       .sort((a, b) => rowRank(a) - rowRank(b));
-  }, [liveQueueRows, doctorFilter, searchQuery]);
+  }, [liveQueueRows, doctorFilter, statusFilter, searchQuery]);
 
   const pendingPriorityRows = useMemo(
     () => liveQueueRows.filter((row) => row.priorityStatus === "pending"),
@@ -513,11 +633,25 @@ export default function ConsolePage() {
       setWalkInError("Enter the patient's age.");
       return;
     }
-    if (!walkInReason.trim()) {
+    if (!walkInGender.trim()) {
+      setWalkInError("Select the patient's gender.");
+      return;
+    }
+    if (!walkInPriority && !walkInReason.trim()) {
       setWalkInError("Select or enter the reason for visit.");
       return;
     }
     if (!activeWalkInDoctor) return;
+
+    const resolvedPriority: TokenPriority = walkInPriority ? walkInPriorityLevel : "normal";
+    const resolvedUrgencyNote = walkInPriority
+      ? walkInUrgencyNote.trim() ||
+        (walkInPriorityLevel === "emergency" ? "Accident / Emergency" : "Aged / Priority Case")
+      : undefined;
+    const resolvedReason =
+      walkInReason.trim() ||
+      resolvedUrgencyNote ||
+      (walkInPriorityLevel === "emergency" ? "Urgent emergency care" : "Urgent priority care");
 
     setSubmittingWalkIn(true);
     try {
@@ -534,13 +668,32 @@ export default function ConsolePage() {
             patientAge: Number(walkInAge),
             patientGender: walkInGender || null,
             opNumber: walkInType === "existing" ? walkInOpNumber.trim() : null,
-            reason: walkInReason.trim(),
-            priority: walkInPriority ? "priority" : "normal",
+            reason: resolvedReason,
+            priority: resolvedPriority,
+            urgencyNote: resolvedUrgencyNote,
           }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Could not issue token");
-        pushActivity(`Issued ${data.token.tokenNumber} for ${walkInName.trim()}.`);
+        const issued = data.token as Token;
+        pushActivity(`Issued ${issued.tokenNumber} for ${walkInName.trim()}.`);
+        setIssuedSlip({
+          tokenNumber: issued.tokenNumber,
+          patientName: issued.patientName,
+          patientAge: issued.patientAge,
+          patientGender: issued.patientGender,
+          opNumber: issued.opNumber,
+          doctorName: issued.doctorName || activeWalkInDoctor.name,
+          departmentName: issued.departmentName || activeWalkInDoctor.departmentName,
+          cabin: issued.cabin || activeWalkInDoctor.cabin,
+          priority: issued.priority,
+          urgencyNote: issued.urgencyNote,
+          issuedAtLabel: formatClinicTime(issued.createdAt || getInternetClientNow()),
+          etaLabel:
+            issued.estimatedWaitMin !== undefined
+              ? `~${issued.estimatedWaitMin} min`
+              : "Live Queue",
+        });
         await refresh();
       } else {
         const tokNum = `${activeWalkInDoctor.prefix}-${String(demoNextSeq).padStart(3, "0")}`;
@@ -552,12 +705,28 @@ export default function ConsolePage() {
           doctorId: activeWalkInDoctor.id,
           doctorName: activeWalkInDoctor.name,
           cabin: activeWalkInDoctor.cabin,
-          priority: walkInPriority ? "priority" : "normal",
+          priority: resolvedPriority,
+          urgencyNote: resolvedUrgencyNote ?? null,
+          priorityStatus: walkInPriority ? "approved" : "none",
           status: "waiting",
         };
         setDemoActive((prev) => [...prev, newRow]);
         setDemoNextSeq((n) => n + 1);
         pushActivity(`Issued ${tokNum} for ${newRow.patientName} (${activeWalkInDoctor.cabin}).`);
+        setIssuedSlip({
+          tokenNumber: tokNum,
+          patientName: newRow.patientName,
+          patientAge: Number(walkInAge),
+          patientGender: walkInGender || null,
+          opNumber: walkInType === "existing" ? walkInOpNumber.trim() : null,
+          doctorName: activeWalkInDoctor.name,
+          departmentName: activeWalkInDoctor.departmentName,
+          cabin: activeWalkInDoctor.cabin,
+          priority: resolvedPriority,
+          urgencyNote: resolvedUrgencyNote ?? null,
+          issuedAtLabel: formatClinicTime(getInternetClientNow()),
+          etaLabel: "~15 min",
+        });
       }
       setWalkInName("");
       setWalkInPhone("");
@@ -566,10 +735,58 @@ export default function ConsolePage() {
       setWalkInOpNumber("");
       setWalkInReason("");
       setWalkInPriority(false);
+      setWalkInPriorityLevel("priority");
+      setWalkInUrgencyNote("");
     } catch (err) {
       setWalkInError(err instanceof Error ? err.message : "Could not issue token");
     } finally {
       setSubmittingWalkIn(false);
+    }
+  };
+
+  const handleOpenSlipForRow = (row: ConsoleRow) => {
+    setOpenMoreId(null);
+    const matchedToken = snapshot?.tokens.find(
+      (t) => t.id === row.id || t.tokenNumber === row.tokenNumber
+    );
+    const matchedDoctor = doctors.find(
+      (d) => d.id === row.doctorId || d.name === row.doctorName
+    );
+    setIssuedSlip({
+      tokenNumber: row.tokenNumber,
+      patientName: row.patientName,
+      patientAge: matchedToken?.patientAge ?? null,
+      patientGender: matchedToken?.patientGender ?? null,
+      opNumber: matchedToken?.opNumber ?? null,
+      doctorName: row.doctorName,
+      departmentName:
+        matchedToken?.departmentName || matchedDoctor?.departmentName || "General OPD",
+      cabin: row.cabin || matchedDoctor?.cabin || "OPD Cabin",
+      priority: matchedToken?.priority || row.priority || "normal",
+      urgencyNote: matchedToken?.urgencyNote ?? row.urgencyNote ?? null,
+      issuedAtLabel: formatClinicTime(matchedToken?.createdAt || getInternetClientNow()),
+      etaLabel:
+        matchedToken?.estimatedWaitMin !== undefined
+          ? `~${matchedToken.estimatedWaitMin} min`
+          : "Live Queue",
+    });
+  };
+
+  const handleSaveWalkInPng = async () => {
+    if (!issuedSlip) return;
+    try {
+      const blob = await generateTokenSlipPng({
+        tokenNumber: issuedSlip.tokenNumber,
+        doctorName: issuedSlip.doctorName,
+        departmentName: issuedSlip.departmentName,
+        cabin: issuedSlip.cabin,
+        etaLabel: issuedSlip.etaLabel,
+        issuedAtLabel: issuedSlip.issuedAtLabel,
+      });
+      triggerBlobDownload(blob, `MedcueQ-Token-${issuedSlip.tokenNumber}.png`);
+      setNotice(`Saved token slip PNG for ${issuedSlip.tokenNumber}.`);
+    } catch {
+      setNotice("Could not export PNG slip. Use Print Token Slip instead.");
     }
   };
 
@@ -794,15 +1011,16 @@ export default function ConsolePage() {
   }
 
   return (
-    <div
-      style={{
-        backgroundImage: "url('/images/mint-healthcare-bg-desktop.webp')",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }}
-      className="flex min-h-dvh text-[var(--text-primary)]"
-    >
-      {/* Left White Sidebar */}
+    <>
+      <div
+        style={{
+          backgroundImage: "url('/images/mint-healthcare-bg-desktop.webp')",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+        className={`${issuedSlip ? "no-print " : ""}flex min-h-dvh text-[var(--text-primary)]`}
+      >
+        {/* Left White Sidebar */}
       <aside className="hidden lg:flex sticky top-0 h-dvh w-[240px] shrink-0 overflow-y-auto no-scrollbar flex-col justify-between border-r border-[#e3edf2] bg-white/95 p-[18px] backdrop-blur-xs">
         <div className="flex flex-col gap-[18px]">
           {/* MedcueQ Logo */}
@@ -986,7 +1204,7 @@ export default function ConsolePage() {
                   </>
                 )}
                 <span className="tabular-nums text-[#355273] whitespace-nowrap">
-                  {(liveNow ?? new Date()).toLocaleDateString("en-GB", {
+                  {(liveNow ?? getInternetClientNow()).toLocaleDateString("en-GB", {
                     timeZone: "Asia/Kolkata",
                     day: "2-digit",
                     month: "short",
@@ -1374,12 +1592,16 @@ export default function ConsolePage() {
                           </div>
                           <div className="flex flex-col gap-[4px]">
                             <label htmlFor="walkin-gender" className="text-[11.5px] font-bold text-[#17365d]">
-                              Gender
+                              Gender *
                             </label>
                             <select
                               id="walkin-gender"
+                              required
                               value={walkInGender}
-                              onChange={(e) => setWalkInGender(e.target.value)}
+                              onChange={(e) => {
+                                setWalkInGender(e.target.value);
+                                setWalkInError(null);
+                              }}
                               className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] px-2.5 text-[12.5px] font-medium text-[#17365d] outline-none focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
                             >
                               <option value="">Select</option>
@@ -1436,23 +1658,45 @@ export default function ConsolePage() {
                           </div>
                         </div>
 
-                        <div className="flex flex-col gap-[4px]">
-                          <label htmlFor="walkin-phone-ex" className="text-[11.5px] font-bold text-[#17365d]">
-                            Phone Number *
-                          </label>
-                          <div className="relative">
-                            <Phone aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-[14px] w-[14px] -translate-y-1/2 text-[#6b8299]" />
-                            <input
-                              id="walkin-phone-ex"
-                              type="tel"
-                              value={walkInPhone}
+                        <div className="grid grid-cols-[1.35fr_0.9fr] gap-[8px]">
+                          <div className="flex flex-col gap-[4px]">
+                            <label htmlFor="walkin-phone-ex" className="text-[11.5px] font-bold text-[#17365d]">
+                              Phone Number *
+                            </label>
+                            <div className="relative">
+                              <Phone aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-[14px] w-[14px] -translate-y-1/2 text-[#6b8299]" />
+                              <input
+                                id="walkin-phone-ex"
+                                type="tel"
+                                value={walkInPhone}
+                                onChange={(e) => {
+                                  setWalkInPhone(e.target.value);
+                                  setWalkInError(null);
+                                }}
+                                placeholder="+91 98765 43210"
+                                className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-8.5 pe-3 text-[12.5px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-[4px]">
+                            <label htmlFor="walkin-gender-ex" className="text-[11.5px] font-bold text-[#17365d]">
+                              Gender *
+                            </label>
+                            <select
+                              id="walkin-gender-ex"
+                              required
+                              value={walkInGender}
                               onChange={(e) => {
-                                setWalkInPhone(e.target.value);
+                                setWalkInGender(e.target.value);
                                 setWalkInError(null);
                               }}
-                              placeholder="+91 98765 43210"
-                              className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-8.5 pe-3 text-[12.5px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
-                            />
+                              className="min-h-[40px] w-full rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] px-2.5 text-[12.5px] font-medium text-[#17365d] outline-none focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
+                            >
+                              <option value="">Select</option>
+                              <option value="Male">Male</option>
+                              <option value="Female">Female</option>
+                              <option value="Other">Other</option>
+                            </select>
                           </div>
                         </div>
                       </>
@@ -1484,7 +1728,7 @@ export default function ConsolePage() {
                     <div className="flex flex-col gap-[5px]">
                       <label htmlFor="walkin-reason" className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#17365d]">
                         <ClipboardList aria-hidden="true" className="h-[13px] w-[13px] text-[#0e74e8]" />
-                        <span>Reason for Visit *</span>
+                        <span>{walkInPriority ? "Reason for Visit (Optional)" : "Reason for Visit *"}</span>
                       </label>
                       <div className="flex flex-wrap gap-1.5">
                         {REASON_CHIPS.map((chip) => {
@@ -1526,7 +1770,21 @@ export default function ConsolePage() {
                       type="button"
                       role="switch"
                       aria-checked={walkInPriority}
-                      onClick={() => setWalkInPriority((v) => !v)}
+                      onClick={() => {
+                        setWalkInError(null);
+                        setWalkInPriority((prev) => {
+                          const next = !prev;
+                          if (next && !walkInUrgencyNote && Number(walkInAge) >= 60) {
+                            setWalkInPriorityLevel("priority");
+                            setWalkInUrgencyNote("Senior Citizen (60+)");
+                          }
+                          if (!next) {
+                            setWalkInPriorityLevel("priority");
+                            setWalkInUrgencyNote("");
+                          }
+                          return next;
+                        });
+                      }}
                       className={`flex min-h-[48px] w-full items-center justify-between rounded-[11px] border px-[12px] py-[6px] text-start transition-colors cursor-pointer ${
                         walkInPriority
                           ? "border-[#0e74e8] bg-[#eaf4fb]"
@@ -1551,6 +1809,76 @@ export default function ConsolePage() {
                         />
                       </span>
                     </button>
+
+                    {walkInPriority && (
+                      <div className="space-y-2 rounded-[12px] border border-[#C4DFFD] bg-[#F5FAFF] p-2.5">
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setWalkInPriorityLevel("priority")}
+                            className={`rounded-[9px] border px-2 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                              walkInPriorityLevel === "priority"
+                                ? "border-[#F59E0B] bg-[#FEF3C7] text-[#92400E]"
+                                : "border-[#DCEAF7] bg-white text-[#5B7493]"
+                            }`}
+                          >
+                            Aged / Priority Case
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setWalkInPriorityLevel("emergency")}
+                            className={`rounded-[9px] border px-2 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                              walkInPriorityLevel === "emergency"
+                                ? "border-[#E11D48] bg-[#FFE4E6] text-[#9F1239]"
+                                : "border-[#DCEAF7] bg-white text-[#5B7493]"
+                            }`}
+                          >
+                            Accident / Emergency
+                          </button>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1">
+                          {[
+                            { label: "Accident / Trauma", level: "emergency" as const },
+                            { label: "Severe Pain / Bleeding", level: "emergency" as const },
+                            { label: "Chest / Breathing Issue", level: "emergency" as const },
+                            { label: "Senior Citizen (60+)", level: "priority" as const },
+                            { label: "Pregnant / Mobility Need", level: "priority" as const },
+                          ].map((preset) => {
+                            const selected =
+                              walkInUrgencyNote.trim().toLowerCase() === preset.label.toLowerCase();
+                            return (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                onClick={() => {
+                                  setWalkInPriorityLevel(preset.level);
+                                  setWalkInUrgencyNote(selected ? "" : preset.label);
+                                }}
+                                className={`rounded-full border px-2 py-0.5 text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                                  selected
+                                    ? preset.level === "emergency"
+                                      ? "border-[#FDA4AF] bg-[#FFE4E6] text-[#9F1239]"
+                                      : "border-[#FCD34D] bg-[#FEF3C7] text-[#92400E]"
+                                    : "border-[#DCEAF7] bg-white text-[#355273] hover:bg-[#EDF5FD]"
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <input
+                          type="text"
+                          value={walkInUrgencyNote}
+                          onChange={(e) => setWalkInUrgencyNote(e.target.value)}
+                          maxLength={160}
+                          placeholder="Priority reason (e.g. accident, senior care)"
+                          className="min-h-[36px] w-full rounded-[9px] border border-[#DCEAF7] bg-white px-2.5 text-[12px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8]"
+                        />
+                      </div>
+                    )}
 
                     {walkInError && (
                       <p role="alert" className="rounded-[9px] border border-[#fecdd3] bg-[#fff1f2] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#be123c]">
@@ -1590,24 +1918,8 @@ export default function ConsolePage() {
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="Search token or patient"
-                          className="min-h-[38px] w-[185px] rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-8 pe-3 text-[12px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
+                          className="min-h-[38px] w-[210px] rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-8 pe-3 text-[12px] text-[#17365d] outline-none placeholder:text-[#8296aa] focus:border-[#0e74e8] focus:bg-[var(--bg-surface)]"
                         />
-                      </div>
-
-                      <div className="relative flex items-center">
-                        <Filter aria-hidden="true" className="pointer-events-none absolute left-2.5 h-[13px] w-[13px] text-[#6b8299]" />
-                        <select
-                          value={doctorFilter}
-                          onChange={(e) => setDoctorFilter(e.target.value)}
-                          className="min-h-[38px] rounded-[10px] border border-[#dce8f0] bg-[#f4f8fb] ps-7 pe-3 text-[12px] font-semibold text-[#17365d] outline-none focus:border-[#0e74e8]"
-                        >
-                          <option value="all">All Doctors</option>
-                          {doctors.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.name}
-                            </option>
-                          ))}
-                        </select>
                       </div>
 
                       <button
@@ -1615,12 +1927,144 @@ export default function ConsolePage() {
                         onClick={() => {
                           setSearchQuery("");
                           setDoctorFilter("all");
+                          setStatusFilter("all");
                         }}
                         className="min-h-[38px] rounded-[10px] border border-[#0e74e8] bg-[var(--bg-surface)] px-3.5 text-[12px] font-bold text-[#0e74e8] hover:bg-[#eaf4fb] cursor-pointer"
                       >
                         Clear
                       </button>
                     </div>
+                  </div>
+
+                  {/* 1-Click Horizontal Doctor Pills */}
+                  <div
+                    role="tablist"
+                    aria-label="Filter queue by doctor"
+                    className="flex flex-wrap items-center gap-1.5"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={doctorFilter === "all"}
+                      onClick={() => setDoctorFilter("all")}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-bold transition-colors cursor-pointer ${
+                        doctorFilter === "all"
+                          ? "border-[#17365d] bg-[#17365d] text-white shadow-2xs"
+                          : "border-[#dce8f0] bg-[#f4f8fb] text-[#47627e] hover:border-[#b7d0e4] hover:text-[#17365d]"
+                      }`}
+                    >
+                      <Filter aria-hidden="true" className="h-3 w-3" />
+                      <span>All</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-extrabold tabular-nums leading-none ${
+                          doctorFilter === "all"
+                            ? "bg-white/20 text-white"
+                            : "bg-white text-[#17365d]"
+                        }`}
+                      >
+                        {liveQueueRows.length}
+                      </span>
+                    </button>
+
+                    {doctors.map((d) => {
+                      const stats = queueStatsByDoctor.get(d.id);
+                      const count = stats?.total ?? 0;
+                      const isSelected = doctorFilter === d.id;
+                      const dutyDot =
+                        d.status === "active"
+                          ? "bg-[#16a34a]"
+                          : d.status === "break"
+                            ? "bg-[#d97706]"
+                            : "bg-[#94a3b8]";
+                      return (
+                        <button
+                          key={d.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isSelected}
+                          onClick={() => setDoctorFilter(d.id)}
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-bold transition-colors cursor-pointer ${
+                            isSelected
+                              ? "border-[#0e74e8] bg-[#0e74e8] text-white shadow-2xs"
+                              : "border-[#dce8f0] bg-[#f4f8fb] text-[#17365d] hover:border-[#b7d0e4] hover:bg-[#eaf4fb]"
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`h-2 w-2 rounded-full ${
+                              isSelected && d.status === "active" ? "bg-[#86efac]" : dutyDot
+                            }`}
+                          />
+                          <span>{d.name}</span>
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-extrabold tabular-nums leading-none ${
+                              isSelected
+                                ? "bg-white/20 text-white"
+                                : "bg-white text-[#17365d]"
+                            }`}
+                          >
+                            {count}
+                          </span>
+                          {stats?.hasPendingPriority && (
+                            <span
+                              title="Priority approval pending"
+                              className="h-2 w-2 rounded-full bg-[#e11d48]"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Status Filter Chips + Selected Doctor Cabin Summary */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebf2f6] pb-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          { id: "all", label: "All Status", count: statusCounts.all },
+                          { id: "waiting", label: "Waiting", count: statusCounts.waiting },
+                          { id: "called", label: "Called", count: statusCounts.called },
+                          { id: "hold", label: "On Hold", count: statusCounts.hold },
+                        ] as const
+                      ).map((chip) => {
+                        const active = statusFilter === chip.id;
+                        return (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            onClick={() => setStatusFilter(chip.id)}
+                            className={`inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                              active
+                                ? "bg-[#eaf4fb] text-[#0e74e8] ring-1 ring-[#b8dbf4]"
+                                : "bg-transparent text-[#6b8299] hover:bg-[#f4f8fb] hover:text-[#17365d]"
+                            }`}
+                          >
+                            <span>{chip.label}</span>
+                            <span className="text-[10.5px] font-bold tabular-nums opacity-80">
+                              {chip.count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {selectedDoctorContext && (
+                      <div className="inline-flex items-center gap-2 rounded-[8px] border border-[#dce8f0] bg-[#f8fbff] px-2.5 py-1 text-[11.5px] font-semibold text-[#17365d]">
+                        <span className="text-[#5b7493]">{selectedDoctorContext.doctor.cabin}:</span>
+                        {selectedDoctorContext.servingRow ? (
+                          <span className="font-bold text-[#0c7a56]">
+                            Serving {selectedDoctorContext.servingRow.tokenNumber} ·{" "}
+                            {selectedDoctorContext.servingRow.patientName}
+                          </span>
+                        ) : selectedDoctorContext.doctor.status !== "active" ? (
+                          <span className="font-bold text-[#b45309]">
+                            {selectedDoctorContext.doctor.status === "break" ? "On Break" : "Off Duty"}
+                          </span>
+                        ) : (
+                          <span className="text-[#5b7493]">Cabin Ready</span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {pendingPriorityRows.length > 0 && (
@@ -1700,17 +2144,18 @@ export default function ConsolePage() {
                     </div>
                   )}
 
-                  {/* Table Header */}
-                  <div className="hidden md:grid grid-cols-[72px_1.1fr_1.1fr_132px_215px] items-center border-b border-[#ebf2f6] px-[8px] pb-[8px] text-[10.5px] font-bold tracking-wider text-[#6b8299]">
-                    <span>TOKEN</span>
-                    <span>PATIENT</span>
-                    <span>DOCTOR / CABIN</span>
-                    <span>QUEUE STATUS</span>
-                    <span className="text-end">ACTIONS</span>
-                  </div>
+                  {/* Scrollable Queue Table with Sticky Column Headers */}
+                  <div className="max-h-[430px] overflow-y-auto pr-0.5">
+                    <div className="hidden md:grid sticky top-0 z-10 grid-cols-[72px_1.1fr_1.1fr_132px_215px] items-center border-b border-[#ebf2f6] bg-white px-[8px] pb-[8px] pt-[2px] text-[10.5px] font-bold tracking-wider text-[#6b8299]">
+                      <span>TOKEN</span>
+                      <span>PATIENT</span>
+                      <span>DOCTOR / CABIN</span>
+                      <span>QUEUE STATUS</span>
+                      <span className="text-end">ACTIONS</span>
+                    </div>
 
-                  {/* Table Rows */}
-                  <div className="flex flex-col divide-y divide-[#eef4f8]">
+                    {/* Table Rows */}
+                    <div className="flex flex-col divide-y divide-[#eef4f8]">
                     {loading && !snapshot ? (
                       <div aria-busy="true" aria-label="Loading live queue" className="flex flex-col gap-2 py-2 animate-pulse">
                         {[0, 1, 2, 3].map((i) => (
@@ -1724,8 +2169,8 @@ export default function ConsolePage() {
                           No active patients in the queue
                         </p>
                         <p className="text-[12px] font-medium text-[#6b8299]">
-                          {searchQuery || doctorFilter !== "all"
-                            ? "Try clearing your search or doctor filter."
+                          {searchQuery || doctorFilter !== "all" || statusFilter !== "all"
+                            ? "Try clearing your search, doctor, or status filter."
                             : "Issue a walk-in token to add a patient."}
                         </p>
                       </div>
@@ -1906,6 +2351,15 @@ export default function ConsolePage() {
                                       Mark Complete
                                     </button>
                                   )}
+                                  <div className="my-1 border-t border-[#e9eff6]" />
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenSlipForRow(row)}
+                                    className="flex w-full items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-start text-[12px] font-semibold text-[#0b6fe8] hover:bg-[#eef6ff] cursor-pointer"
+                                  >
+                                    <Printer className="h-3.5 w-3.5 shrink-0" />
+                                    Print Token Slip
+                                  </button>
                                 </div>
                               )}
                             </div>
@@ -1913,6 +2367,7 @@ export default function ConsolePage() {
                         );
                       })
                     )}
+                    </div>
                   </div>
 
                   {/* Compact Reopen Latest Action */}
@@ -1981,5 +2436,189 @@ export default function ConsolePage() {
       </main>
       <PortalToast message={notice} />
     </div>
+
+    {issuedSlip && (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Walk-in Token Slip"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f2942]/45 p-4 backdrop-blur-[2px] print:static print:inset-auto print:block print:bg-white print:p-0"
+      >
+        <div
+          className={`${
+            printerRollWidth === "58mm"
+              ? "thermal-roll-58 print:w-[52mm] print:max-w-[52mm]"
+              : "thermal-roll-80 print:w-[72mm] print:max-w-[72mm]"
+          } w-full max-w-[380px] rounded-[20px] border border-[#dce6f2] bg-white p-5 shadow-[0_24px_60px_rgba(15,41,66,0.22)] print:mx-auto print:rounded-none print:border-0 print:p-0 print:shadow-none`}
+        >
+          <div className="no-print mb-3 flex items-center justify-between gap-2">
+            <div className="inline-flex items-center rounded-full border border-[#dce6f2] bg-[#f4f8fc] p-0.5 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => handleSelectRollWidth("58mm")}
+                className={`rounded-full px-2.5 py-1 transition cursor-pointer ${
+                  printerRollWidth === "58mm"
+                    ? "bg-[#17365d] text-white"
+                    : "text-[#5a7490] hover:text-[#17365d]"
+                }`}
+              >
+                58mm (2&quot;)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectRollWidth("80mm")}
+                className={`rounded-full px-2.5 py-1 transition cursor-pointer ${
+                  printerRollWidth === "80mm"
+                    ? "bg-[#17365d] text-white"
+                    : "text-[#5a7490] hover:text-[#17365d]"
+                }`}
+              >
+                80mm (3&quot;)
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIssuedSlip(null)}
+              aria-label="Close token slip"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#6e87a1] hover:bg-[#f1f6fb] hover:text-[#17365d] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div
+            className={`thermal-print-slip rounded-[14px] border-2 border-dashed border-[#c8daec] bg-[#fbfdff] p-4 text-center print:rounded-none print:border-0 print:border-y print:border-dashed print:border-black print:bg-white ${
+              printerRollWidth === "58mm" ? "print:px-1 print:py-2" : "print:px-1.5 print:py-2.5"
+            }`}
+          >
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#0c7a56] print:text-[10px]">
+              {clinicInfo.clinicName || "MedcueQ Clinic"}
+            </p>
+            <p className="mt-0.5 text-[11px] font-medium text-[#6e87a1] print:text-[9.5px]">
+              {clinicInfo.clinicLocation || "OPD Walk-in Counter Slip"}
+            </p>
+
+            <div className="my-3 border-y border-dashed border-[#d7e2ee] py-3 print:my-2 print:py-2">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6e87a1] print:text-[9px]">
+                Token Number
+              </p>
+              <p
+                className={`mt-0.5 text-[46px] font-black leading-none tracking-tight text-[#17365d] ${
+                  printerRollWidth === "58mm" ? "print:text-[34px]" : "print:text-[42px]"
+                }`}
+              >
+                {issuedSlip.tokenNumber}
+              </p>
+              {(issuedSlip.priority === "emergency" ||
+                issuedSlip.priority === "priority" ||
+                issuedSlip.urgencyNote) && (
+                <span
+                  className={`mt-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold print:mt-1.5 print:border print:px-2 print:text-[9.5px] ${
+                    issuedSlip.priority === "emergency"
+                      ? "bg-[#fef2f2] text-[#c81e1e] border border-[#fecaca]"
+                      : "bg-[#fff8eb] text-[#b45309] border border-[#fde68a]"
+                  }`}
+                >
+                  {issuedSlip.urgencyNote ||
+                    (issuedSlip.priority === "emergency"
+                      ? "Accident / Emergency"
+                      : "Priority Case")}
+                </span>
+              )}
+            </div>
+
+            <div
+              className={`space-y-1.5 text-left text-[12px] ${
+                printerRollWidth === "58mm" ? "print:space-y-1 print:text-[10px]" : "print:space-y-1 print:text-[11px]"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="shrink-0 text-[#6e87a1]">Patient</span>
+                <span className="text-right font-bold text-[#17365d]">
+                  {issuedSlip.patientName}
+                  {issuedSlip.patientAge ? ` (${issuedSlip.patientAge}y` : ""}
+                  {issuedSlip.patientAge && issuedSlip.patientGender
+                    ? `, ${issuedSlip.patientGender})`
+                    : issuedSlip.patientAge
+                    ? ")"
+                    : issuedSlip.patientGender
+                    ? ` (${issuedSlip.patientGender})`
+                    : ""}
+                </span>
+              </div>
+              {issuedSlip.opNumber && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="shrink-0 text-[#6e87a1]">OP No</span>
+                  <span className="font-semibold text-[#17365d]">{issuedSlip.opNumber}</span>
+                </div>
+              )}
+              <div className="flex items-start justify-between gap-2">
+                <span className="shrink-0 text-[#6e87a1]">Doctor</span>
+                <span className="text-right font-bold text-[#17365d]">{issuedSlip.doctorName}</span>
+              </div>
+              <div className="flex items-start justify-between gap-2">
+                <span className="shrink-0 text-[#6e87a1]">Cabin</span>
+                <span className="text-right font-semibold text-[#17365d]">
+                  {issuedSlip.cabin} · {issuedSlip.departmentName}
+                </span>
+              </div>
+              <div className="flex items-start justify-between gap-2">
+                <span className="shrink-0 text-[#6e87a1]">Issued</span>
+                <span className="text-right font-semibold text-[#17365d]">
+                  {issuedSlip.issuedAtLabel} · {issuedSlip.etaLabel}
+                </span>
+              </div>
+            </div>
+
+            {slipQrUrl && (
+              <div className="mt-3 flex flex-col items-center border-t border-dashed border-[#d7e2ee] pt-3 print:mt-2 print:pt-2">
+                <img
+                  src={slipQrUrl}
+                  alt={`QR code to track ${issuedSlip.tokenNumber}`}
+                  className={`h-24 w-24 rounded-[8px] border border-[#dce6f2] bg-white p-1 print:rounded-none print:border-0 print:p-0 ${
+                    printerRollWidth === "58mm" ? "print:h-[20mm] print:w-[20mm]" : "print:h-[24mm] print:w-[24mm]"
+                  }`}
+                />
+                <p className="mt-1 text-[10px] font-medium text-[#6e87a1] print:text-[8.5px]">
+                  Scan or watch Lobby TV for {issuedSlip.tokenNumber}
+                </p>
+              </div>
+            )}
+
+            <p className="mt-2.5 text-[10.5px] font-semibold text-[#47627e] print:mt-2 print:text-[9px]">
+              Keep this slip. Wait for TV / counter announcement.
+            </p>
+          </div>
+
+          <div className="no-print mt-4 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-[11px] bg-gradient-to-r from-[#0b6fe8] to-[#0a9396] px-4 py-2.5 text-[13px] font-bold text-white shadow-[0_6px_16px_rgba(11,111,232,0.22)] hover:brightness-105 cursor-pointer"
+            >
+              <Printer className="h-4 w-4" />
+              Print Token Slip
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveWalkInPng}
+              title="Download token slip PNG"
+              className="flex items-center justify-center gap-1.5 rounded-[11px] border border-[#d6e2ef] bg-[#f8fbff] px-3 py-2.5 text-[12.5px] font-bold text-[#17365d] hover:bg-[#eef6ff] cursor-pointer"
+            >
+              <Download className="h-4 w-4" />
+              PNG
+            </button>
+            <button
+              type="button"
+              onClick={() => setIssuedSlip(null)}
+              className="rounded-[11px] border border-[#d6e2ef] px-3 py-2.5 text-[12.5px] font-semibold text-[#47627e] hover:bg-[#f4f8fb] cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

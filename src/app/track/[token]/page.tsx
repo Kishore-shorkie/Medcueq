@@ -114,6 +114,8 @@ export default function TrackTokenPage() {
           nowServing={nowServing}
           etaMinutes={waitingMatch?.estimatedWaitMin ?? 10}
           stage={derivedStage}
+          callAlertKey={`${token.calledAt || ""}|${token.recallCount}`}
+          isUrgent={token.priority === "emergency"}
           connected={connected}
           completedAtLabel={
             token.completedAt
