@@ -43,6 +43,7 @@ import {
 } from "@/lib/dateUtils";
 import { deriveDoctorPrefix } from "@/lib/utils";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
+import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
 import { StaffAvatar } from "@/components/portal/StaffAvatar";
 import type { DoctorStatus, Token, TokenPriority } from "@/lib/types";
@@ -1336,7 +1337,11 @@ export default function DoctorPortalPage() {
             </label>
 
             {loginError && (
-              <p className="text-[12.5px] font-semibold text-[#BE123C] bg-[#FFF1F2] border border-[#FECDD3] rounded-xl px-3 py-2">
+              <p
+                key={loginError}
+                role="alert"
+                className="animate-soft-shake text-[12.5px] font-semibold text-[#BE123C] bg-[#FFF1F2] border border-[#FECDD3] rounded-xl px-3 py-2"
+              >
                 {loginError}
               </p>
             )}
@@ -1727,21 +1732,23 @@ export default function DoctorPortalPage() {
 
             <span aria-hidden="true" className="hidden sm:block h-6 w-px bg-[#D4E6F7]" />
 
-            <div className="flex h-[42px] items-center gap-2.5 rounded-xl bg-white/85 border border-[#E2EEF9] px-3.5 text-[12px] font-semibold text-[var(--text-primary)] shadow-[0_2px_8px_rgba(23,54,93,0.04)]">
-              <span className="inline-flex items-center gap-1.5 font-bold text-[#0E74E8] tabular-nums whitespace-nowrap">
-                <Clock className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {liveClock.toLocaleTimeString("en-US", {
-                    timeZone: "Asia/Kolkata",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    second: "2-digit",
-                    hour12: true,
-                  })}
-                </span>
+            <div className="flex items-center rounded-full bg-white/95 border border-[#DCEAF7] px-2.5 py-1.5 shadow-sm">
+              <ConnectionStatusPill connected={connected || !snapshot?.doctors?.length} />
+            </div>
+
+            <div className="flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-3.5 py-1.5 shadow-sm text-[12.5px] font-semibold">
+              <Clock className="w-3.5 h-3.5 text-[var(--text-brand)] shrink-0" />
+              <span className="tabular-nums text-[var(--text-brand)] font-bold min-w-[82px] whitespace-nowrap">
+                {liveClock.toLocaleTimeString("en-US", {
+                  timeZone: "Asia/Kolkata",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  second: "2-digit",
+                  hour12: true,
+                })}
               </span>
               <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
-              <span className="tabular-nums text-[#476485] whitespace-nowrap">
+              <span className="tabular-nums text-[#355273] whitespace-nowrap">
                 {liveClock.toLocaleDateString("en-GB", {
                   timeZone: "Asia/Kolkata",
                   day: "2-digit",
@@ -1887,8 +1894,9 @@ export default function DoctorPortalPage() {
 
         {callError && (
           <div
+            key={callError}
             role="alert"
-            className="flex items-center justify-between gap-3 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-4 py-2.5 text-[13px] font-semibold text-[#BE123C]"
+            className="animate-soft-shake flex items-center justify-between gap-3 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-4 py-2.5 text-[13px] font-semibold text-[#BE123C]"
           >
             <span>{callError}</span>
             <button

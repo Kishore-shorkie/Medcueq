@@ -10,13 +10,21 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const CLINIC_STATUS_CACHE_TTL_MS = 30_000;
+let cachedClinicStatus: { value: ServerClinicStatus; expiresAt: number } | null = null;
+
 async function readClinicStatus(): Promise<ServerClinicStatus> {
+  const now = Date.now();
+  if (cachedClinicStatus && now < cachedClinicStatus.expiresAt) {
+    return cachedClinicStatus.value;
+  }
+
   if (process.env.DATABASE_URL) {
     const row = await prisma.clinicSettings.findUnique({
       where: { id: "default" },
     });
     if (row) {
-      return {
+      const value: ServerClinicStatus = {
         clinicName: row.clinicName,
         clinicLocation: row.clinicLocation,
         clinicTagline: row.clinicTagline,
@@ -27,6 +35,8 @@ async function readClinicStatus(): Promise<ServerClinicStatus> {
         reopenInfo: row.reopenInfo,
         updatedAt: row.updatedAt.toISOString(),
       };
+      cachedClinicStatus = { value, expiresAt: now + CLINIC_STATUS_CACHE_TTL_MS };
+      return value;
     }
   }
   return { ...DEFAULT_CLINIC_SETTINGS };
@@ -134,6 +144,12 @@ export async function PATCH(req: Request) {
       message: saved.message,
       reopenInfo: saved.reopenInfo,
       updatedAt: saved.updatedAt.toISOString(),
+    };
+
+    // Update cache immediately so GET reflects changes with zero stale reads
+    cachedClinicStatus = {
+      value: updated,
+      expiresAt: Date.now() + CLINIC_STATUS_CACHE_TTL_MS,
     };
 
     // Broadcast live to all open Patient & TV Display clients

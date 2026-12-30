@@ -1774,8 +1774,9 @@ export function PatientStepFlow() {
 
                     {formError && (
                       <p
+                        key={formError}
                         role="alert"
-                        className="rounded-[10px] border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3 py-2 text-[12px] font-semibold text-[var(--status-error)]"
+                        className="animate-soft-shake rounded-[10px] border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-3 py-2 text-[12px] font-semibold text-[var(--status-error)]"
                       >
                         {formError}
                       </p>

@@ -66,6 +66,7 @@ model Doctor {
   department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
   tokens     Token[]
 
+  @@index([departmentId], map: "idx_doctors_department")
   @@map("doctors")
 }
 
@@ -103,6 +104,9 @@ model Token {
 
   @@unique([departmentId, dayKey, sequence], map: "uq_tokens_dept_day_seq")
   @@index([dayKey, status], map: "idx_tokens_day_status")
+  @@index([doctorId, dayKey, status], map: "idx_tokens_doctor_day_status")
+  @@index([patientPhone], map: "idx_tokens_phone")
+  @@index([createdAt], map: "idx_tokens_created_at")
   @@index([tokenNumber], map: "idx_tokens_number")
   @@map("tokens")
 }
