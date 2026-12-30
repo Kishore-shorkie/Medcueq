@@ -18,7 +18,6 @@ import {
   Eye,
   EyeOff,
   FileText,
-  HelpCircle,
   History,
   Info,
   LayoutGrid,
@@ -286,7 +285,6 @@ export default function DoctorPortalPage() {
   const [priorityAlerts, setPriorityAlerts] = useState<PriorityAlertItem[]>([]);
   const seenPriorityRef = useRef<Map<number, TokenPriority>>(new Map());
   const priorityInitRef = useRef(false);
-  const [helpOpen, setHelpOpen] = useState(false);
   const [currentPatient, setCurrentPatient] = useState<DoctorQueueItem | null>(INITIAL_CURRENT);
   const [upNextList, setUpNextList] = useState<DoctorQueueItem[]>(INITIAL_UP_NEXT);
   const [completedList, setCompletedList] = useState<DoctorQueueItem[]>(INITIAL_COMPLETED);
@@ -341,7 +339,6 @@ export default function DoctorPortalPage() {
       else if (downloadReportModalOpen) setDownloadReportModalOpen(false);
       else if (signOutConfirmOpen) setSignOutConfirmOpen(false);
       else if (recallConfirmOpen) setRecallConfirmOpen(false);
-      else if (helpOpen) setHelpOpen(false);
       else if (reportsOpen) setReportsOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
@@ -356,7 +353,6 @@ export default function DoctorPortalPage() {
     downloadReportModalOpen,
     signOutConfirmOpen,
     recallConfirmOpen,
-    helpOpen,
     reportsOpen,
   ]);
   const [pendingAvatarPreview, setPendingAvatarPreview] = useState<string | null>(null);
@@ -1389,7 +1385,7 @@ export default function DoctorPortalPage() {
 
   return (
     <div
-      className="min-h-dvh w-full text-[var(--text-primary)] flex overflow-x-hidden"
+      className="min-h-dvh w-full text-[var(--text-primary)] flex overflow-x-clip"
       style={{
         backgroundImage: "url('/images/mint-healthcare-bg-desktop.webp')",
         backgroundSize: "cover",
@@ -1397,8 +1393,8 @@ export default function DoctorPortalPage() {
       }}
     >
       {/* Left Sidebar */}
-      <aside className="hidden md:flex w-[196px] xl:w-[224px] shrink-0 bg-white/95 backdrop-blur-xs border-r border-[#DCEAF7] flex-col justify-between px-3 xl:px-3.5 py-4 select-none">
-        <div className="space-y-4">
+      <aside className="hidden md:flex sticky top-0 h-dvh w-[240px] shrink-0 overflow-y-auto no-scrollbar bg-white/95 backdrop-blur-xs border-r border-[#e3edf2] flex-col justify-between p-[18px] select-none">
+        <div className="space-y-[18px]">
           {/* Brand */}
           <div className="px-1">
             <img
@@ -1523,7 +1519,7 @@ export default function DoctorPortalPage() {
             [
               { key: "queue", label: "Queue Console" },
               { key: "doctor", label: "Doctor View" },
-              { key: "reports", label: "Download Report" },
+              { key: "reports", label: "Reports" },
             ] as const
           ).map((item) => {
             const active = activeTab === item.key;
@@ -1581,6 +1577,52 @@ export default function DoctorPortalPage() {
                     ? `${activeDoctor.cabin} · Queue is paused — click Resume Queue when ready.`
                     : `${activeDoctor.cabin} · Ready for your patient consultation.`}
               </p>
+              {activeTab === "doctor" && (
+                !snapshot ? (
+                  <div className="mt-1.5 h-5 w-52 rounded-full bg-[#E6F0FA] animate-pulse" aria-hidden="true" />
+                ) : (() => {
+                  const docLive = snapshot.doctors.find((d) => d.id === activeDoctor.id);
+                  const targetMin = docLive?.avgConsultMin ?? 10;
+                  const doneTokens = snapshot.tokens.filter(
+                    (t) =>
+                      t.doctorId === activeDoctor.id &&
+                      t.status === "completed" &&
+                      t.servingAt &&
+                      t.completedAt
+                  );
+                  const avgConsultMin =
+                    doneTokens.length > 0
+                      ? Math.max(
+                          1,
+                          Math.round(
+                            doneTokens.reduce((sum, t) => {
+                              const ms =
+                                new Date(t.completedAt!).getTime() -
+                                new Date(t.servingAt!).getTime();
+                              return sum + (ms > 0 ? ms / 60000 : targetMin);
+                            }, 0) / doneTokens.length
+                          )
+                        )
+                      : targetMin;
+                  const behind = doneTokens.length > 0 && avgConsultMin > targetMin + 2;
+                  return (
+                    <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF4FF] border border-[#CFE4FB] px-2.5 py-0.5 text-[var(--text-brand)] tabular-nums">
+                        {completedList.length} served · {liveUpNext.length} remaining
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 tabular-nums ${
+                          behind
+                            ? "bg-[#FEF7E2] border-[#F5DFA1] text-[#92400E]"
+                            : "bg-[#E7F8F3] border-[#BDECE2] text-[#0D5B4E]"
+                        }`}
+                      >
+                        Pace: {avgConsultMin}m avg (target {targetMin}m)
+                      </span>
+                    </div>
+                  );
+                })()
+              )}
             </div>
           </div>
 
@@ -2960,7 +3002,7 @@ export default function DoctorPortalPage() {
               <button
                 type="button"
                 onClick={() => setDownloadReportModalOpen(false)}
-                className="rounded-xl border border-[#DCEAF7] px-4 py-2 text-[13px] font-semibold text-[#476485] hover:bg-[#F5FAFF]"
+                className="rounded-xl border border-[#DCEAF7] px-4 py-2 text-[13px] font-semibold text-[#476485] hover:bg-[#F5FAFF] cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -3140,7 +3182,7 @@ export default function DoctorPortalPage() {
                   setPendingAvatarPreview(null);
                   setProfilePhotoModalOpen(false);
                 }}
-                className="rounded-xl border border-[#DCEAF7] px-4 py-2 text-[13px] font-semibold text-[#476485] hover:bg-[#F5FAFF]"
+                className="rounded-xl border border-[#DCEAF7] px-4 py-2 text-[13px] font-semibold text-[#476485] hover:bg-[#F5FAFF] cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -3166,7 +3208,6 @@ export default function DoctorPortalPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            onClick={() => setRecallConfirmOpen(false)}
             className="fixed inset-0 z-50 bg-[#0B1F3A]/40 backdrop-blur-sm flex items-center justify-center p-4"
           >
             <motion.div
@@ -3174,7 +3215,6 @@ export default function DoctorPortalPage() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              onClick={(e) => e.stopPropagation()}
               className="w-full max-w-sm rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
@@ -3269,47 +3309,6 @@ export default function DoctorPortalPage() {
                 >
                   Yes, Sign Out
                 </motion.button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Help & Support Modal */}
-      <AnimatePresence>
-        {helpOpen && (
-          <motion.div
-            initial={prefersReduced ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={() => setHelpOpen(false)}
-            className="fixed inset-0 z-50 bg-[#0B1F3A]/40 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <motion.div
-              initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="text-[18px] font-extrabold text-[var(--text-primary)] tracking-tight">Help &amp; Support</h3>
-                <button
-                  type="button"
-                  onClick={() => setHelpOpen(false)}
-                  className="w-8 h-8 rounded-full bg-[#F3F8FE] hover:bg-[#E5F0FB] text-[#355273] flex items-center justify-center cursor-pointer transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="space-y-2 text-[13px] text-[#3C5878]">
-                <p><strong>Reception Front Desk:</strong> Extension 101</p>
-                <p><strong>IT / Queue Display Support:</strong> Extension 204</p>
-                <p className="text-[12px] text-[#5B7493]">
-                  Use <strong>Complete &amp; Call Next</strong> to save notes and call the next patient automatically, or <strong>Pause</strong> when stepping away from {activeDoctor.cabin}.
-                </p>
               </div>
             </motion.div>
           </motion.div>

@@ -792,7 +792,7 @@ export default function ConsolePage() {
       className="flex min-h-dvh text-[var(--text-primary)]"
     >
       {/* Left White Sidebar */}
-      <aside className="hidden lg:flex w-[240px] shrink-0 flex-col justify-between border-r border-[#e3edf2] bg-white/95 p-[18px] backdrop-blur-xs">
+      <aside className="hidden lg:flex sticky top-0 h-dvh w-[240px] shrink-0 overflow-y-auto no-scrollbar flex-col justify-between border-r border-[#e3edf2] bg-white/95 p-[18px] backdrop-blur-xs">
         <div className="flex flex-col gap-[18px]">
           {/* MedcueQ Logo */}
           <Link href="/" className="flex items-center px-1">
@@ -803,22 +803,19 @@ export default function ConsolePage() {
             />
           </Link>
 
-          {/* Clinic Switcher Box */}
-          <div className="flex items-center justify-between rounded-[14px] border border-[#e2edf3] bg-[#f7fafc] px-[12px] py-[10px]">
-            <div className="flex items-center gap-[10px]">
-              <span className="flex h-[32px] w-[32px] items-center justify-center rounded-[8px] bg-[#e3f0ff] text-[#0e74e8]">
-                <Building2 aria-hidden="true" className="h-[17px] w-[17px]" />
-              </span>
-              <div className="leading-tight">
-                <p className="text-[12.5px] font-bold text-[#17365d]">
-                  {clinicInfo.clinicName}
-                </p>
-                <p className="text-[11px] font-medium text-[#6b8299]">
-                  {clinicInfo.clinicLocation}
-                </p>
-              </div>
+          {/* Single Clinic Card (matches Admin & Doctor sidebars) */}
+          <div className="w-full rounded-xl bg-[#EEF6FF] border border-[#D4E6FA] px-2.5 py-2 flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-[var(--bg-primary)] text-[var(--text-on-primary)] flex items-center justify-center shrink-0 shadow-sm">
+              <Building2 aria-hidden="true" className="w-3.5 h-3.5" />
             </div>
-            <ChevronDown aria-hidden="true" className="h-4 w-4 text-[#6b8299]" />
+            <div className="min-w-0">
+              <p className="text-[12px] font-bold text-[var(--text-primary)] truncate leading-tight">
+                {clinicInfo.clinicName}
+              </p>
+              <p className="text-[10.5px] text-[#5B7493] truncate">
+                {clinicInfo.clinicLocation}
+              </p>
+            </div>
           </div>
 
           {/* Primary Navigation */}
@@ -999,8 +996,28 @@ export default function ConsolePage() {
             </div>
           )}
 
-          {/* 4 KPI Cards with Sparkline Waves */}
-          <section className="grid grid-cols-2 gap-[14px] lg:grid-cols-4">
+          {/* 4 KPI Cards with Sparkline Waves (exact-size skeleton while loading) */}
+          {loading && !snapshot ? (
+            <section
+              className="grid grid-cols-2 gap-[14px] lg:grid-cols-4 animate-pulse"
+              aria-hidden="true"
+            >
+              {[1, 2, 3, 4].map((i) => (
+                <div
+                  key={i}
+                  className="h-[108px] rounded-[18px] border border-[#DCEAF7] bg-[var(--bg-surface)] p-[16px] flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="h-3 w-20 rounded-full bg-[#E6F0FA]" />
+                    <div className="h-8 w-8 rounded-xl bg-[#E6F0FA]" />
+                  </div>
+                  <div className="h-7 w-14 rounded-lg bg-[#E0ECF8]" />
+                </div>
+              ))}
+            </section>
+          ) : (
+            <>
+              <section className="grid grid-cols-2 gap-[14px] lg:grid-cols-4">
             {[
               {
                 label: "Tokens Today",
@@ -1057,6 +1074,32 @@ export default function ConsolePage() {
               );
             })}
           </section>
+
+              {(() => {
+                const longWaiting = (snapshot?.waitingTokens ?? []).filter((t) => {
+                  const created = new Date(t.createdAt).getTime();
+                  return Number.isFinite(created) && (Date.now() - created) / 60000 > 20;
+                });
+                if (longWaiting.length === 0) return null;
+                return (
+                  <div
+                    role="status"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[#F5DFA1] bg-[#FEF7E2] px-4 py-2.5 text-[12.5px] font-semibold text-[#92400E]"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0 text-[#D97706]" />
+                      <span>
+                        <strong>{longWaiting.length}</strong> waiting patient
+                        {longWaiting.length === 1 ? " has" : "s have"} exceeded{" "}
+                        <strong>20 min</strong> wait time ({longWaiting.slice(0, 3).map((t) => t.tokenNumber).join(", ")}
+                        {longWaiting.length > 3 ? ` +${longWaiting.length - 3}` : ""}).
+                      </span>
+                    </span>
+                  </div>
+                );
+              })()}
+            </>
+          )}
 
           {/* Main Grid: Quick Walk-in (Left) + Live Queue & Completed (Right) */}
           {activeTab === "completed" ? (

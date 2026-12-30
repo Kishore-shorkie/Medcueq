@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion, useReducedMotion } from "motion/react";
 import { Phone, Search } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
 import { StepProgressHeader } from "@/components/patient/StepProgressHeader";
@@ -16,6 +17,7 @@ interface PhoneLookupMatch {
 }
 
 export default function TrackLookupPage() {
+  const prefersReduced = useReducedMotion();
   const { connected } = useQueueStream();
   const [mode, setMode] = useState<"token" | "phone">("token");
   const [query, setQuery] = useState("");
@@ -83,52 +85,63 @@ export default function TrackLookupPage() {
       >
         <div className="shrink-0">
           <StepProgressHeader
-            step={5}
+            step={1}
             total={5}
             title="Track Your Token"
             subtitle="Search by your token number or phone number."
             onBack={() => router.push("/")}
+            hideProgress
           />
-          <div className="mt-2 flex justify-end">
-            <ConnectionStatusPill connected={connected} />
-          </div>
         </div>
 
         <div className="my-auto flex flex-col gap-[14px] py-4">
           <form onSubmit={handleSubmit} className="medicueq-card flex flex-col gap-[12px] p-[18px]">
-            <div className="grid grid-cols-2 rounded-[12px] bg-[#edf4fa] p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("token");
-                  setQuery("");
-                  setLookupError(null);
-                  setPhoneMatches(null);
-                }}
-                className={`min-h-[40px] rounded-[9px] text-[12.5px] font-bold transition-colors cursor-pointer ${
-                  mode === "token"
-                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                Token Number
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("phone");
-                  setQuery("");
-                  setLookupError(null);
-                  setPhoneMatches(null);
-                }}
-                className={`min-h-[40px] rounded-[9px] text-[12.5px] font-bold transition-colors cursor-pointer ${
-                  mode === "phone"
-                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                Phone Number
-              </button>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-bold text-[var(--text-secondary)]">
+                Lookup Mode
+              </span>
+              <ConnectionStatusPill connected={connected} />
+            </div>
+
+            <div className="relative grid grid-cols-2 rounded-[14px] bg-[#edf4fa] p-1 border border-[var(--border-alpha)]">
+              {(
+                [
+                  { key: "token", label: "Token Number" },
+                  { key: "phone", label: "Phone Number" },
+                ] as const
+              ).map((tab) => {
+                const active = mode === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => {
+                      setMode(tab.key);
+                      setQuery("");
+                      setLookupError(null);
+                      setPhoneMatches(null);
+                    }}
+                    className={`relative min-h-[40px] rounded-[10px] text-[12.5px] font-bold transition-colors cursor-pointer ${
+                      active
+                        ? "text-[#0A57B3]"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="track-mode-pill"
+                        transition={
+                          prefersReduced
+                            ? { duration: 0 }
+                            : { type: "spring", stiffness: 440, damping: 36, mass: 0.75 }
+                        }
+                        className="absolute inset-0 rounded-[10px] border border-[#96C7F8] bg-[#EAF4FF] shadow-2xs"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <label className="text-[12px] font-bold text-[var(--text-primary)]">
@@ -179,7 +192,7 @@ export default function TrackLookupPage() {
                 <Link
                   key={m.tokenNumber}
                   href={`/track/${encodeURIComponent(m.tokenNumber)}`}
-                  className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-selected-card)] px-3.5 py-2.5 text-[13px] hover:border-[var(--bg-primary)]"
+                  className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-selected-card)] px-3.5 py-2.5 text-[13px] transition-all hover:border-[var(--bg-primary)] active:scale-[0.985]"
                 >
                   <span className="font-extrabold text-[var(--text-brand)] tabular-nums">
                     {m.tokenNumber}
