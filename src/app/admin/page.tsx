@@ -254,8 +254,8 @@ export default function AdminDashboardPage() {
   const { data: session, isPending: sessionPending } = useSession();
 
   useEffect(() => {
-    setLiveNow(new Date());
-    const id = window.setInterval(() => setLiveNow(new Date()), 1000);
+    setLiveNow(getInternetClientNow());
+    const id = window.setInterval(() => setLiveNow(getInternetClientNow()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -276,12 +276,50 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     syncClientClockFromServer(snapshot?.updatedAt);
+    setLiveNow(getInternetClientNow());
   }, [snapshot?.updatedAt]);
 
   useEffect(() => {
     const role = (session?.user as { role?: string } | undefined)?.role;
     setAuthenticated(Boolean(session?.user && role === "admin"));
   }, [session]);
+
+  // Re-verify active cookie when switching back to this tab (in case another portal signed in)
+  useEffect(() => {
+    const verifyActiveAdminSession = async () => {
+      try {
+        const res = await fetch("/api/auth/get-session", { cache: "no-store" });
+        const data = res.ok ? await res.json().catch(() => null) : null;
+        const role = (data?.user as { role?: string } | undefined)?.role;
+        const stillAdmin = Boolean(data?.user && role === "admin");
+        setAuthenticated((prev) => {
+          if (prev && !stillAdmin) {
+            setDeleteTargetDoc(null);
+            setLoginError(
+              "Another tab signed in with a non-admin account. Sign back in as Admin."
+            );
+          }
+          return stillAdmin;
+        });
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+    const onFocus = () => {
+      void verifyActiveAdminSession();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void verifyActiveAdminSession();
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
 
   const loadStaffAccounts = async () => {
     try {
@@ -764,6 +802,15 @@ export default function AdminDashboardPage() {
         );
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
+          if (res.status === 401 || res.status === 403) {
+            setDeleteTargetDoc(null);
+            setDeleteConfirmText("");
+            setAuthenticated(false);
+            setLoginError(
+              "Your browser session switched to a non-admin staff account (Doctor/Receptionist). Sign in as admin@medcueq.com to delete doctors."
+            );
+            return;
+          }
           showToast(data.error || "Could not remove doctor.");
           return;
         }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Armchair,
@@ -17,11 +17,14 @@ import {
   Stethoscope,
   UserCheck,
   Users,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { JourneyStepper, type LiveQueueStage } from "./JourneyStepper";
 import { StepProgressHeader } from "./StepProgressHeader";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
+import { announceTokenCall, stopCallAnnouncements, unlockCallAudio } from "@/lib/utils";
 
 export interface LiveQueueViewProps {
   tokenNumber: string;
@@ -32,6 +35,8 @@ export interface LiveQueueViewProps {
   nowServing: string;
   etaMinutes: number;
   stage: LiveQueueStage;
+  callAlertKey?: string | null;
+  isUrgent?: boolean;
   completedAtLabel?: string;
   connected?: boolean;
   onBack?: () => void;
@@ -62,6 +67,8 @@ export function LiveQueueView({
   nowServing,
   etaMinutes,
   stage,
+  callAlertKey,
+  isUrgent = false,
   completedAtLabel,
   connected = true,
   onBack,
@@ -79,6 +86,35 @@ export function LiveQueueView({
   const [cancelLast4, setCancelLast4] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const prevTurnAlertRef = useRef<string | null>(null);
+  const mountedTurnRef = useRef(false);
+
+  useEffect(() => {
+    const unlock = () => unlockCallAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
+
+  useEffect(() => {
+    if (stage !== "turn") {
+      mountedTurnRef.current = true;
+      prevTurnAlertRef.current = null;
+      return;
+    }
+    const alertKey = `${tokenNumber}|${callAlertKey ?? "turn"}`;
+    const isNewOrRecalled = prevTurnAlertRef.current !== alertKey;
+    prevTurnAlertRef.current = alertKey;
+    if (!isNewOrRecalled) return;
+    mountedTurnRef.current = true;
+
+    if (soundEnabled) {
+      announceTokenCall(tokenNumber, cabin, isUrgent, "mobile");
+    }
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate([180, 90, 180]);
+    }
+  }, [stage, callAlertKey, tokenNumber, cabin, isUrgent, soundEnabled]);
 
   useEffect(() => {
     setSecondsAgo(0);
@@ -446,6 +482,32 @@ export function LiveQueueView({
               <p className="mt-[2px] text-[15px] font-semibold text-white/95">
                 Proceed to {cabin}
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  unlockCallAudio();
+                  const next = !soundEnabled;
+                  setSoundEnabled(next);
+                  if (next) {
+                    announceTokenCall(tokenNumber, cabin, isUrgent, "mobile");
+                  } else {
+                    stopCallAnnouncements();
+                  }
+                }}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-1 text-[11.5px] font-bold text-white transition-colors cursor-pointer"
+              >
+                {soundEnabled ? (
+                  <>
+                    <Volume2 aria-hidden="true" className="h-3.5 w-3.5" />
+                    <span>Voice Alert On · Mute</span>
+                  </>
+                ) : (
+                  <>
+                    <VolumeX aria-hidden="true" className="h-3.5 w-3.5" />
+                    <span>Voice Alert Muted · Tap to Enable</span>
+                  </>
+                )}
+              </button>
             </div>
 
             {/* Inner Pure White Token Card */}

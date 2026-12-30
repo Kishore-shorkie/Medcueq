@@ -80,15 +80,20 @@ export async function syncInternetTime(force = false): Promise<void> {
 
 /**
  * Returns the current UTC Date anchored to real internet time (HTTP Date / Neon NTP)
- * rather than the host OS system clock. Never blocks the API request path on external
- * HTTP HEAD calls — refreshes the offset in the background when stale.
+ * rather than the host OS system clock. Awaits initial cold-start sync briefly (<=1.5s)
+ * so the first snapshot already reflects true internet time, then refreshes in background.
  */
 export async function getInternetNow(): Promise<Date> {
   const nowLocal = Date.now();
-  if (lastSyncedAt === 0 || nowLocal - lastSyncedAt >= SYNC_TTL_MS) {
+  if (lastSyncedAt === 0) {
+    await Promise.race([
+      syncInternetTime(),
+      new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+    ]);
+  } else if (nowLocal - lastSyncedAt >= SYNC_TTL_MS) {
     void syncInternetTime();
   }
-  return new Date(nowLocal + cachedOffsetMs);
+  return new Date(Date.now() + cachedOffsetMs);
 }
 
 /**

@@ -226,30 +226,259 @@ export function pickNextAlphabetPrefix(
   return "A";
 }
 
+let sharedAudioCtx: AudioContext | null = null;
+let activeVoiceTimer: number | null = null;
+
+function getSharedAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext })
+      .webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx) {
+    sharedAudioCtx = new AudioCtx();
+  }
+  if (sharedAudioCtx.state === "suspended") {
+    void sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+}
+
+export function unlockCallAudio() {
+  if (typeof window === "undefined") return;
+  try {
+    getSharedAudioContext();
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.getVoices();
+    }
+  } catch {
+    // Ignore autoplay restriction errors
+  }
+}
+
 export function playCallChime(urgent = false) {
   if (typeof window === "undefined") return;
   try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
-        .webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getSharedAudioContext();
+    if (!ctx) return;
     const notes = urgent ? [784, 988, 784, 1046.5] : [587.33, 880];
     notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = urgent ? "triangle" : "sine";
       osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.16);
-      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + i * 0.16 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.42);
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.11, ctx.currentTime + i * 0.18 + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.18 + 0.44);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + i * 0.16);
-      osc.stop(ctx.currentTime + i * 0.16 + 0.45);
+      osc.start(ctx.currentTime + i * 0.18);
+      osc.stop(ctx.currentTime + i * 0.18 + 0.48);
     });
   } catch {
     // Audio playback may be blocked until user interaction
   }
+}
+
+function formatTokenForSpeech(tokenNumber: string): string {
+  const clean = tokenNumber.trim().toUpperCase();
+  const [prefix, rest] = clean.split("-");
+  if (!rest) return clean;
+  const spokenPrefix = prefix.length === 1 ? prefix : prefix.split("").join(" ");
+  const spokenDigits = rest.split("").map((ch) => (ch === "0" ? "zero" : ch)).join(" ");
+  return `${spokenPrefix}, ${spokenDigits}`;
+}
+
+function pickSoftFemaleVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  const english = voices.filter((v) => v.lang?.toLowerCase().startsWith("en"));
+  if (english.length === 0) return undefined;
+
+  const isMale = (name: string) =>
+    /\b(male|david|mark|ravi|prabhat|george|ryan|guy|daniel|oliver|christopher|eric|andrew|steffan|roger|william|thomas|james|richard|sean|brian|alex)\b/i.test(
+      name
+    );
+
+  // Prefer high-quality neural / cloud female voices first (never choppy SAPI voices if neural exists)
+  const neuralOrCloudFemale = [
+    /google uk english female/i,
+    /natural.*(neerja|aria|jenny|sonia|libby|natasha|ava|serena)/i,
+    /(neerja|aria|jenny|sonia|libby|natasha|ava).*natural/i,
+    /microsoft (aria|jenny|neerja|sonia|libby).*online/i,
+    /google us english/i,
+  ];
+
+  for (const pattern of neuralOrCloudFemale) {
+    const match = english.find((v) => pattern.test(v.name) && !isMale(v.name));
+    if (match) return match;
+  }
+
+  const localFemalePriority = [
+    /samantha/i,
+    /veena|lekha/i,
+    /karen|moira|tessa|serena|hazel|susan/i,
+    /neerja|heera|zira|female|woman/i,
+  ];
+
+  for (const pattern of localFemalePriority) {
+    const match = english.find((v) => pattern.test(v.name) && !isMale(v.name));
+    if (match) return match;
+  }
+
+  return (
+    english.find((v) => /^en[-_]IN/i.test(v.lang) && !isMale(v.name)) ??
+    english.find((v) => !isMale(v.name)) ??
+    english.find((v) => /^en[-_](IN|GB|US)/i.test(v.lang)) ??
+    english[0]
+  );
+}
+
+export function speakTokenCall(
+  tokenNumber: string,
+  cabin?: string | null,
+  urgent = false,
+  mode: "tv" | "mobile" = "tv"
+) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  try {
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const spokenToken = formatTokenForSpeech(tokenNumber);
+    const spokenCabin = cabin?.trim() ? cabin.trim() : "the consultation cabin";
+    const text =
+      mode === "mobile"
+        ? urgent
+          ? `Urgent call. Your turn now. Token ${spokenToken}, please proceed to ${spokenCabin}.`
+          : `Your turn now. Token ${spokenToken}, please proceed to ${spokenCabin}.`
+        : urgent
+          ? `Urgent call. Token ${spokenToken}, please proceed to ${spokenCabin}.`
+          : `Token ${spokenToken}, please proceed to ${spokenCabin}.`;
+
+    const utter = new SpeechSynthesisUtterance(text);
+    const preferredVoice = pickSoftFemaleVoice(synth.getVoices());
+    if (preferredVoice) utter.voice = preferredVoice;
+    utter.lang = preferredVoice?.lang || "en-IN";
+    utter.rate = 1.02;
+    utter.pitch = 1.05;
+    utter.volume = 0.94;
+    synth.speak(utter);
+  } catch {
+    // Speech synthesis unsupported or blocked until interaction
+  }
+}
+
+const clientAudioBlobCache = new Map<string, string>();
+let activeHtmlAudio: HTMLAudioElement | null = null;
+let activeCallSequence = 0;
+let geminiTtsUnconfigured = false;
+
+export function stopCallAnnouncements() {
+  activeCallSequence += 1;
+  if (typeof window === "undefined") return;
+  if (activeVoiceTimer !== null) {
+    window.clearTimeout(activeVoiceTimer);
+    activeVoiceTimer = null;
+  }
+  if (activeHtmlAudio) {
+    try {
+      activeHtmlAudio.pause();
+      activeHtmlAudio.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    activeHtmlAudio = null;
+  }
+  if ("speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+async function fetchGeminiVoiceUrl(
+  tokenNumber: string,
+  cabin?: string | null,
+  urgent = false,
+  mode: "tv" | "mobile" = "tv"
+): Promise<string | null> {
+  if (geminiTtsUnconfigured) return null;
+  const key = `${mode}|${urgent ? "1" : "0"}|${tokenNumber.trim().toUpperCase()}|${(cabin || "").trim()}`;
+  const cachedUrl = clientAudioBlobCache.get(key);
+  if (cachedUrl) return cachedUrl;
+
+  try {
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tokenNumber, cabin, urgent, mode }),
+      signal: AbortSignal.timeout(4800),
+    });
+    if (!res.ok) return null;
+    const contentType = res.headers.get("content-type") || "";
+    if (!contentType.startsWith("audio/")) {
+      const json = (await res.json().catch(() => null)) as { configured?: boolean } | null;
+      if (json?.configured === false) {
+        geminiTtsUnconfigured = true;
+      }
+      return null;
+    }
+    const blob = await res.blob();
+    if (!blob.size) return null;
+    const objectUrl = URL.createObjectURL(blob);
+    if (clientAudioBlobCache.size >= 32) {
+      const oldest = clientAudioBlobCache.entries().next().value;
+      if (oldest) {
+        URL.revokeObjectURL(oldest[1]);
+        clientAudioBlobCache.delete(oldest[0]);
+      }
+    }
+    clientAudioBlobCache.set(key, objectUrl);
+    return objectUrl;
+  } catch {
+    return null;
+  }
+}
+
+export function announceTokenCall(
+  tokenNumber: string,
+  cabin?: string | null,
+  urgent = false,
+  mode: "tv" | "mobile" = "tv"
+) {
+  stopCallAnnouncements();
+  const seq = activeCallSequence;
+  playCallChime(urgent);
+  if (typeof window === "undefined") return;
+
+  const chimeDelayMs = urgent ? 740 : 480;
+  const startedAt = Date.now();
+  const geminiPromise = fetchGeminiVoiceUrl(tokenNumber, cabin, urgent, mode);
+
+  activeVoiceTimer = window.setTimeout(async () => {
+    activeVoiceTimer = null;
+    if (seq !== activeCallSequence) return;
+
+    const geminiUrl = await geminiPromise;
+    if (seq !== activeCallSequence) return;
+
+    if (geminiUrl) {
+      try {
+        const audio = new Audio(geminiUrl);
+        audio.volume = 0.92;
+        activeHtmlAudio = audio;
+        await audio.play();
+        return;
+      } catch {
+        activeHtmlAudio = null;
+        // Fall through to local soft female speech if browser blocked Audio element
+      }
+    }
+
+    const elapsed = Date.now() - startedAt;
+    if (seq === activeCallSequence && elapsed < 6000) {
+      speakTokenCall(tokenNumber, cabin, urgent, mode);
+    }
+  }, chimeDelayMs);
 }

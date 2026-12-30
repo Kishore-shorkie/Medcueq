@@ -2087,6 +2087,14 @@ export function PatientStepFlow() {
                 }}
                 onShare={handleShareToken}
                 onStagePreview={(nextStage) => setPreviewStage(nextStage)}
+                callAlertKey={
+                  liveTokenMatch
+                    ? `${liveTokenMatch.calledAt || ""}|${liveTokenMatch.recallCount}`
+                    : previewStage === "turn"
+                      ? "preview-turn"
+                      : null
+                }
+                isUrgent={liveTokenMatch?.priority === "emergency"}
                 connected={connected || !isLiveBackend}
                 showPreviewSwitcher={!isLiveBackend}
               />

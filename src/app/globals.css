@@ -348,9 +348,37 @@ html.splash-skip .medcueq-splash {
   animation: soft-shake 0.32s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
+@page thermal-roll-80 {
+  size: 80mm auto;
+  margin: 2mm;
+}
+
+@page thermal-roll-58 {
+  size: 58mm auto;
+  margin: 1.5mm;
+}
+
+.thermal-roll-80 {
+  page: thermal-roll-80;
+}
+
+.thermal-roll-58 {
+  page: thermal-roll-58;
+}
+
 @media print {
   .no-print {
     display: none !important;
+  }
+  .thermal-print-slip {
+    color: #000 !important;
+    background: #fff !important;
+  }
+  .thermal-print-slip * {
+    color: #000 !important;
+    background-color: transparent !important;
+    border-color: #000 !important;
+    box-shadow: none !important;
   }
   .medicueq-backdrop {
     background: #fff !important;

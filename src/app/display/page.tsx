@@ -21,7 +21,8 @@ import {
   X,
 } from "lucide-react";
 import { useQueueStream } from "@/hooks/useQueueStream";
-import { playCallChime } from "@/lib/utils";
+import { getInternetClientNow, syncClientClockFromServer } from "@/lib/dateUtils";
+import { announceTokenCall, stopCallAnnouncements, unlockCallAudio } from "@/lib/utils";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import {
   DEFAULT_CLINIC_BOOKING_STATUS,
@@ -88,7 +89,7 @@ export default function DisplayBoardPage() {
   const [privacyMode, setPrivacyMode] = useState(true);
   const [viewAllOpen, setViewAllOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [clock, setClock] = useState("");
+  const [liveNow, setLiveNow] = useState<Date | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [bookingStatus, setBookingStatus] = useState<ClinicBookingStatus>(
     DEFAULT_CLINIC_BOOKING_STATUS
@@ -97,30 +98,55 @@ export default function DisplayBoardPage() {
     nowServing: typeof DEMO_NOW_SERVING;
     upNext: DisplayQueueRow[];
   } | null>(null);
-  const lastChimedTokenRef = useRef<string>("D-018");
+  const lastAnnouncedRef = useRef<{ token: string; key: string; ts: number }>({
+    token: "",
+    key: "",
+    ts: 0,
+  });
+  const hydratedSnapshotRef = useRef(false);
 
   const { snapshot, loading, connected } = useQueueStream({
     onEvent: (event) => {
       if (event.type === "token_called" && event.tokenNumber) {
-        lastChimedTokenRef.current = event.tokenNumber;
+        const token = event.tokenNumber;
+        lastAnnouncedRef.current = {
+          token,
+          key: `${token}|${event.timestamp}`,
+          ts: Date.now(),
+        };
         if (soundEnabled) {
-          playCallChime(event.priority === "emergency");
+          announceTokenCall(
+            token,
+            event.cabin,
+            event.priority === "emergency",
+            "tv"
+          );
         }
       }
     },
   });
 
+  // Unlock browser Web Audio & SpeechSynthesis on first interaction anywhere on TV screen
   useEffect(() => {
-    const updateClock = () => {
-      setClock(
-        new Date().toLocaleTimeString("en-US", {
-          hour: "numeric",
-          minute: "2-digit",
-        })
-      );
+    const unlock = () => unlockCallAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
     };
-    updateClock();
-    const timer = window.setInterval(updateClock, 10000);
+  }, []);
+
+  useEffect(() => {
+    syncClientClockFromServer(snapshot?.updatedAt);
+    setLiveNow(getInternetClientNow());
+  }, [snapshot?.updatedAt]);
+
+  useEffect(() => {
+    setLiveNow(getInternetClientNow());
+    const timer = window.setInterval(() => {
+      setLiveNow(getInternetClientNow());
+    }, 1000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -176,10 +202,19 @@ export default function DisplayBoardPage() {
         patientName: top.patientName,
         doctorName: top.doctorName || "Doctor",
         cabin: top.cabin || "Cabin",
+        calledAt: top.calledAt ?? "",
+        recallCount: top.recallCount ?? 0,
+        priority: top.priority,
       };
     }
     if (isLiveBackend) return null;
-    return demoLiveQueue?.nowServing || DEMO_NOW_SERVING;
+    const demo = demoLiveQueue?.nowServing || DEMO_NOW_SERVING;
+    return {
+      ...demo,
+      calledAt: "",
+      recallCount: 0,
+      priority: "normal" as const,
+    };
   }, [snapshot, isLiveBackend, demoLiveQueue]);
 
   const upNextRows: DisplayQueueRow[] = useMemo(() => {
@@ -204,12 +239,31 @@ export default function DisplayBoardPage() {
     return demoLiveQueue?.upNext || DEMO_UP_NEXT;
   }, [snapshot, isLiveBackend, demoLiveQueue]);
 
-  // Play chime whenever the active token changes
+  // Announce whenever active token changes or is recalled (fallback for serverless/poll updates)
   useEffect(() => {
-    if (nowServing && nowServing.tokenNumber !== lastChimedTokenRef.current) {
-      lastChimedTokenRef.current = nowServing.tokenNumber;
-      if (soundEnabled) {
-        playCallChime(false);
+    if (!nowServing) return;
+    const callKey = `${nowServing.tokenNumber}|${nowServing.calledAt}|${nowServing.recallCount}`;
+    if (!hydratedSnapshotRef.current) {
+      hydratedSnapshotRef.current = true;
+      lastAnnouncedRef.current = { token: nowServing.tokenNumber, key: callKey, ts: 0 };
+      return;
+    }
+    if (callKey !== lastAnnouncedRef.current.key) {
+      const recentlyCalledSameToken =
+        lastAnnouncedRef.current.token === nowServing.tokenNumber &&
+        Date.now() - lastAnnouncedRef.current.ts < 2500;
+      lastAnnouncedRef.current = {
+        token: nowServing.tokenNumber,
+        key: callKey,
+        ts: Date.now(),
+      };
+      if (soundEnabled && !recentlyCalledSameToken) {
+        announceTokenCall(
+          nowServing.tokenNumber,
+          nowServing.cabin,
+          nowServing.priority === "emergency",
+          "tv"
+        );
       }
     }
   }, [nowServing, soundEnabled]);
@@ -255,25 +309,52 @@ export default function DisplayBoardPage() {
           <div className="inline-flex items-center gap-2.5 rounded-full bg-white/95 border border-[#DCEAF7] px-3 py-1.5 shadow-sm text-[13px] font-bold text-[var(--text-primary)]">
             <ConnectionStatusPill connected={connected} />
             <span aria-hidden="true" className="text-[#C4D6EA]">|</span>
-            <span className="tabular-nums text-[#355273] font-semibold">
-              Today: {new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+            <span suppressHydrationWarning className="tabular-nums text-[#355273] font-semibold">
+              Today:{" "}
+              {liveNow
+                ? liveNow.toLocaleDateString("en-GB", {
+                    timeZone: "Asia/Kolkata",
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })
+                : "—"}
             </span>
           </div>
 
           <div className="inline-flex items-center gap-2 rounded-full bg-white/95 border border-[#DCEAF7] px-4 py-2 shadow-sm text-[13.5px] font-extrabold text-[var(--text-primary)] tabular-nums">
             <Clock className="w-4 h-4 text-[var(--text-brand)]" />
-            <span>{clock}</span>
+            <span suppressHydrationWarning>
+              {liveNow
+                ? liveNow.toLocaleTimeString("en-US", {
+                    timeZone: "Asia/Kolkata",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                  })
+                : "--:--:--"}
+            </span>
           </div>
 
           <button
             type="button"
             onClick={() => {
+              unlockCallAudio();
               const next = !soundEnabled;
               setSoundEnabled(next);
-              if (next) playCallChime(false);
+              if (next) {
+                announceTokenCall(
+                  nowServing?.tokenNumber || "A-001",
+                  nowServing?.cabin || "Cabin 1",
+                  false,
+                  "tv"
+                );
+              } else {
+                stopCallAnnouncements();
+              }
             }}
-            title={soundEnabled ? "Sound On (Click to mute)" : "Muted (Click to enable chime)"}
-            aria-label={soundEnabled ? "Mute call chime" : "Enable call chime"}
+            title={soundEnabled ? "Voice & Chime On (Click to mute)" : "Muted (Click to enable voice announcement)"}
+            aria-label={soundEnabled ? "Mute voice announcement" : "Enable voice announcement"}
             className={`min-h-[44px] min-w-[44px] rounded-full border shadow-sm flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bg-primary)] ${
               soundEnabled
                 ? "bg-[#E8F8F4] border-[#BDECE2] text-[#0D6B53]"
