@@ -23,6 +23,7 @@ import {
   FileText,
   HelpCircle,
   Info,
+  LayoutDashboard,
   Lock,
   LogOut,
   MessageSquare,
@@ -58,6 +59,7 @@ import {
 } from "@/lib/dateUtils";
 import { deriveDoctorPrefix, pickNextAlphabetPrefix, pickUniqueDoctorPrefix } from "@/lib/utils";
 import { authClient, signIn, signOut, useSession } from "@/lib/auth-client";
+import { AdminOverviewTab } from "@/components/portal/AdminOverviewTab";
 import { ConnectionStatusPill } from "@/components/portal/ConnectionStatusPill";
 import { PortalToast } from "@/components/portal/PortalToast";
 import { StaffAvatar } from "@/components/portal/StaffAvatar";
@@ -79,7 +81,7 @@ import {
   type PortalDoctorAccount,
 } from "@/lib/portalAuth";
 
-type AdminTab = "settings" | "reports" | "display" | "system";
+type AdminTab = "overview" | "settings" | "reports" | "display" | "system";
 type ReportMode = "daily" | "monthly" | "custom";
 
 function ScaledTvPreview() {
@@ -146,7 +148,7 @@ export default function AdminDashboardPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Navigation & Shared Roster (synced directly from Neon snapshot.doctors)
-  const [activeTab, setActiveTab] = useState<AdminTab>("settings");
+  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [localDoctorMeta, setLocalDoctorMeta] = useState<PortalDoctorAccount[]>(DEFAULT_PORTAL_DOCTORS);
   const [staffEmailsByDoctorId, setStaffEmailsByDoctorId] = useState<Record<string, string>>({});
   const setDoctors = setLocalDoctorMeta;
@@ -1022,7 +1024,7 @@ export default function AdminDashboardPage() {
 
   return (
     <div
-      className="min-h-dvh w-full text-[var(--text-primary)] flex overflow-x-hidden"
+      className="min-h-dvh w-full text-[var(--text-primary)] flex overflow-x-clip"
       style={{
         backgroundImage: "url('/images/mint-healthcare-bg-desktop.webp')",
         backgroundSize: "cover",
@@ -1030,8 +1032,8 @@ export default function AdminDashboardPage() {
       }}
     >
       {/* Left Sidebar */}
-      <aside className="hidden md:flex w-[212px] xl:w-[232px] shrink-0 bg-white/92 backdrop-blur-md border-r border-[#DCEAF7] flex-col justify-between px-3.5 py-4 select-none">
-        <div className="space-y-4">
+      <aside className="hidden md:flex sticky top-0 h-dvh w-[240px] shrink-0 overflow-y-auto no-scrollbar bg-white/95 backdrop-blur-xs border-r border-[#e3edf2] flex-col justify-between p-[18px] select-none">
+        <div className="space-y-[18px]">
           {/* Brand */}
           <div className="px-1">
             <img
@@ -1063,7 +1065,8 @@ export default function AdminDashboardPage() {
           <nav className="relative space-y-1">
             {(
               [
-                { key: "settings", label: "Doctors", Icon: Settings },
+                { key: "overview", label: "Overview", Icon: LayoutDashboard },
+                { key: "settings", label: "Doctors", Icon: Stethoscope },
                 { key: "reports", label: "Reports", Icon: FileText },
                 { key: "display", label: "TV Display", Icon: MonitorPlay },
                 { key: "system", label: "System Settings", Icon: SlidersHorizontal },
@@ -1131,6 +1134,7 @@ export default function AdminDashboardPage() {
         >
           {(
             [
+              { key: "overview", label: "Overview" },
               { key: "settings", label: "Doctors" },
               { key: "reports", label: "Reports" },
               { key: "display", label: "TV Display" },
@@ -1179,7 +1183,9 @@ export default function AdminDashboardPage() {
                   transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                   className="flex items-center justify-center text-[var(--text-brand)]"
                 >
-                  {activeTab === "reports" ? (
+                  {activeTab === "overview" ? (
+                    <LayoutDashboard className="w-5 h-5" />
+                  ) : activeTab === "reports" ? (
                     <FileText className="w-5 h-5" />
                   ) : activeTab === "display" ? (
                     <MonitorPlay className="w-5 h-5" />
@@ -1193,22 +1199,26 @@ export default function AdminDashboardPage() {
             </div>
             <div className="min-w-0">
               <h1 className="text-[23px] font-extrabold text-[var(--text-primary)] tracking-tight leading-tight">
-                {activeTab === "reports"
-                  ? "Patient & Attendance Reports"
-                  : activeTab === "display"
-                    ? "TV Display Preview"
-                    : activeTab === "system"
-                      ? "System Settings"
-                      : "Doctors"}
+                {activeTab === "overview"
+                  ? "Clinic Overview"
+                  : activeTab === "reports"
+                    ? "Patient & Attendance Reports"
+                    : activeTab === "display"
+                      ? "TV Display Preview"
+                      : activeTab === "system"
+                        ? "System Settings"
+                        : "Doctors"}
               </h1>
               <p className="text-[13px] text-[#5B7493] font-medium">
-                {activeTab === "reports"
-                  ? "Filter daily, monthly, or custom date ranges and export as PDF or Excel."
-                  : activeTab === "display"
-                    ? "Live waiting-room screen preview. Open fullscreen on the lobby TV monitor."
-                    : activeTab === "system"
-                      ? "Control customer token booking for holidays, closures, and queue maintenance."
-                      : "Manage doctors, cabins, departments, and portal logins."}
+                {activeTab === "overview"
+                  ? "Live clinic pulse, doctor load balance, and peak arrival trends."
+                  : activeTab === "reports"
+                    ? "Filter daily, monthly, or custom date ranges and export as PDF or Excel."
+                    : activeTab === "display"
+                      ? "Live waiting-room screen preview. Open fullscreen on the lobby TV monitor."
+                      : activeTab === "system"
+                        ? "Control customer token booking for holidays, closures, and queue maintenance."
+                        : "Manage doctors, cabins, departments, and portal logins."}
               </p>
             </div>
           </div>
@@ -1252,10 +1262,26 @@ export default function AdminDashboardPage() {
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
           className="flex-1 flex flex-col gap-4 min-h-0"
         >
-        {activeTab === "display" ? (
+        {activeTab === "overview" ? (
+          <AdminOverviewTab
+            snapshot={snapshot}
+            bookingStatus={bookingStatus}
+            onAddDoctor={() => {
+              setAddDocError(null);
+              setNewDocPrefix(pickNextAlphabetPrefix(doctors.map((d) => d.prefix)));
+              setAddDoctorOpen(true);
+            }}
+            onOpenReports={(doctorName) => {
+              setReportDoctorFilter(doctorName || "all");
+              setActiveTab("reports");
+            }}
+            onOpenSettings={() => setActiveTab("system")}
+            onOpenDoctors={() => setActiveTab("settings")}
+          />
+        ) : activeTab === "display" ? (
           /* Embedded TV Display Preview (full 16:9 scaled, zero scrollbars) */
-          <section className="flex-1 flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-[var(--bg-surface)] border border-[#DCEAF7] px-4 py-3 shadow-[0_6px_18px_rgba(23,54,93,0.04)]">
+          <section className="flex-1 flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[20px] bg-[var(--bg-surface)] border border-[#DCEAF7] px-4 py-3 shadow-[0_6px_18px_rgba(23,54,93,0.04)]">
               <div className="flex items-center gap-2 text-[13px] font-semibold text-[#2E4D70]">
                 <span className="w-2 h-2 rounded-full bg-[#13A47B] animate-pulse" />
                 <span>Live Waiting Room Preview</span>
@@ -2723,11 +2749,22 @@ export default function AdminDashboardPage() {
       </AnimatePresence>
 
       {/* Reset Password Modal */}
+      <AnimatePresence>
       {resetModalDoc && (
-        <div className="fixed inset-0 z-50 bg-[#0D2340]/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 bg-[#0B1F3A]/40 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <motion.form
+            initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             onSubmit={handleResetPasswordSubmit}
-            className="w-full max-w-md rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-4"
+            className="w-full max-w-md rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-[17px] font-extrabold text-[var(--text-primary)]">
@@ -2736,7 +2773,7 @@ export default function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => setResetModalDoc(null)}
-                className="w-8 h-8 rounded-lg bg-[#F3F8FE] text-[#355273] flex items-center justify-center"
+                className="w-8 h-8 rounded-full bg-[#F3F8FE] hover:bg-[#E5F0FB] text-[#355273] flex items-center justify-center cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2747,30 +2784,31 @@ export default function AdminDashboardPage() {
             <input
               type="password"
               required
-              minLength={4}
+              minLength={8}
               value={newResetPassword}
               onChange={(e) => setNewResetPassword(e.target.value)}
-              placeholder="New password (min 4 chars)"
-              className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[13.5px]"
+              placeholder="New password (min 8 chars)"
+              className="w-full rounded-xl border border-[#DCEAF7] bg-[#F8FBFE] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-[#0E74E8]/30 focus:bg-white transition-colors"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setResetModalDoc(null)}
-                className="rounded-xl border border-[#DCEAF7] px-4 py-2 text-[13px] font-semibold text-[#476485]"
+                className="rounded-xl border border-[#DCEAF7] hover:bg-[#F3F8FE] px-4 py-2 text-[13px] font-semibold text-[#476485] cursor-pointer transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-[var(--bg-primary)] text-[var(--text-on-primary)] px-4 py-2 text-[13px] font-bold"
+                className="rounded-xl bg-[var(--bg-primary)] hover:bg-[#0A63C9] text-[var(--text-on-primary)] px-4 py-2 text-[13px] font-bold cursor-pointer transition-colors"
               >
                 Save Password
               </button>
             </div>
-          </form>
-        </div>
+          </motion.form>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Mobile Report Filter Bottom Sheet */}
       <AnimatePresence>
@@ -3525,9 +3563,22 @@ export default function AdminDashboardPage() {
       </AnimatePresence>
 
       {/* Reset Day Queue Confirmation Modal */}
+      <AnimatePresence>
       {resetQueueConfirmOpen && (
-        <div className="fixed inset-0 z-[60] bg-[#0D2340]/45 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-2xl p-6 space-y-4">
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-[60] bg-[#0B1F3A]/45 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <motion.div
+            initial={prefersReduced ? false : { opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 6 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-sm rounded-[24px] bg-[var(--bg-surface)] border border-[#DCEAF7] shadow-[0_24px_64px_rgba(11,31,58,0.22)] p-6 space-y-4"
+          >
             <h3 className="text-[17px] font-extrabold text-[var(--text-primary)]">
               Reset today&apos;s queue?
             </h3>
@@ -3538,7 +3589,7 @@ export default function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => setResetQueueConfirmOpen(false)}
-                className="rounded-xl border border-[#DCEAF7] px-4 py-2 text-[13px] font-semibold text-[#476485]"
+                className="rounded-xl border border-[#DCEAF7] hover:bg-[#F3F8FE] px-4 py-2 text-[13px] font-semibold text-[#476485] cursor-pointer transition-colors"
               >
                 Cancel
               </button>
@@ -3546,14 +3597,15 @@ export default function AdminDashboardPage() {
                 type="button"
                 disabled={resettingQueue}
                 onClick={handleResetDayQueue}
-                className="rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white px-4 py-2 text-[13px] font-bold"
+                className="rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white px-4 py-2 text-[13px] font-bold cursor-pointer transition-colors"
               >
                 {resettingQueue ? "Resetting..." : "Yes, Reset Queue"}
               </button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Toast */}
       <PortalToast message={toast} />
